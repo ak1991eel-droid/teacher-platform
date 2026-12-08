@@ -1279,7 +1279,7 @@ function secQuestions() {
   const list = tf ? d.questions.filter(q => q.topic === tf) : d.questions;
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">${list.length} سؤال متاح</div></div></div>
-    <button class="btn btn-primary" onclick="openQModal()">${ico('plus')} سؤال جديد</button>
+    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="openQiStart()">${ico('upload')} استيراد أسئلة</button><button class="btn btn-primary" onclick="openQModal()">${ico('plus')} سؤال جديد</button></div>
   </div>
   ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة مطابقة</h3><p class="text-muted">أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th>نص السؤال</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${esc(q.text)}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
@@ -1313,6 +1313,315 @@ function saveQ(id) {
   DB.save(d); closeModal(); toast('تم حفظ السؤال بنجاح', 'success'); render();
 }
 function delQ(id) { confirmDialog('هل تريد حذف هذا السؤال نهائياً؟', () => { const d = DB.load(); d.questions = d.questions.filter(q => q.id !== id); DB.save(d); toast('تم حذف السؤال', 'success'); render(); }, 'حذف'); }
+/* ===== استيراد الأسئلة إلى بنك الأسئلة من Excel / Word / HTML ===== */
+const QI_AR = { 'أ': 0, 'ا': 0, 'إ': 0, 'ب': 1, 'ج': 2, 'د': 3 };
+const QI_MAXCH = 4;
+const qiNorm = v => String(v ?? '').replace(/ /g, ' ').replace(/[​-‏‪-‮]/g, '').replace(/[ \t]+/g, ' ').trim();
+const qiDig = v => String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const QI_CHOICE = /^\s*[\(\[]?\s*([أاإبجدA-Da-d])\s*[\)\]\-–.:\/]\s*(.+)$/;
+const QI_QNUM = /^\s*(?:السؤال|سؤال|س|Q)?\s*[\(\[]?\s*([0-9٠-٩]+)\s*[\)\]\-–.:\/]\s*(.+)$/i;
+const QI_ANS = /^\s*(?:(?:ال)?(?:إجابة|اجابة|أجابة|جواب|حل)(?:\s*(?:ال)?صحيحة)?|answer|correct|ans)\s*[:：\-=]\s*(.+)$/i;
+const QI_MARK = /^\s*[\*✓✔√]\s*|\s*[\*✓✔√]\s*$|\s*\((?:صح|صحيح|الصحيح|الصحيحة|✓)\)\s*$/;
+const QI_DIFF = v => /صعب|hard/i.test(v) ? 'صعب' : /متوسط|medium/i.test(v) ? 'متوسط' : /سهل|easy/i.test(v) ? 'سهل' : '';
+
+function qiResolve(ans, choices) {
+  const raw = qiNorm(ans); if (!raw) return -1;
+  let i = choices.findIndex(c => qiNorm(c).toLowerCase() === raw.toLowerCase()); if (i >= 0) return i;
+  const a = qiNorm(qiDig(raw)).replace(/^[\(\[]|[\)\]\.\-:]$/g, '').trim();
+  if (/^[A-Da-d]$/.test(a)) return a.toUpperCase().charCodeAt(0) - 65;
+  if (QI_AR[a] !== undefined) return QI_AR[a];
+  if (/^[1-4]$/.test(a)) return +a - 1;
+  const m = raw.match(QI_CHOICE);
+  if (m) { const k = qiResolve(m[1], choices); if (k >= 0) return k; i = choices.findIndex(c => qiNorm(c) === qiNorm(m[2])); if (i >= 0) return i; }
+  return -1;
+}
+function qiFinish(q) {
+  const choices = q.choices.map(qiNorm).filter(Boolean);
+  let correct = -1;
+  if (q.ans != null && q.ans !== '') correct = qiResolve(q.ans, choices);
+  if (correct < 0 && q.mark >= 0) correct = q.mark;
+  if (correct < 0 && q.mk && q.mk.length === 1) correct = q.mk[0];
+  const extra = choices.length > QI_MAXCH;
+  if (correct >= QI_MAXCH) correct = -1;
+  return { text: qiNorm(q.text), choices: choices.slice(0, QI_MAXCH), correct, diff: q.diff || '', extra };
+}
+
+/* جداول: Excel أو جداول Word/HTML — صف لكل سؤال */
+function qiFromRows(rows) {
+  rows = (rows || []).map(r => (r || []).map(qiNorm)).filter(r => r.some(Boolean));
+  if (!rows.length) return [];
+  const head = rows[0], isHead = head.some(h => /سؤال|السؤال|question/i.test(h));
+  const out = [];
+  if (isHead) {
+    const fi = re => head.findIndex(h => re.test(h));
+    const qc = fi(/سؤال|question|نص/i), ac = fi(/إجاب|اجاب|جواب|صحيح|correct|answer/i), dc = fi(/صعوب|مستوى|difficulty|level/i);
+    const skip = new Set([qc, ac, dc]);
+    let cc = head.map((h, i) => i).filter(i => !skip.has(i) && /^(أ|ا|ب|ج|د|A|B|C|D)$|خيار|بديل|option|choice/i.test(head[i]));
+    if (!cc.length) cc = head.map((h, i) => i).filter(i => !skip.has(i) && !/^(#|ت|م|رقم|التسلسل|no\.?|n)$/i.test(head[i]));
+    rows.slice(1).forEach(r => {
+      const text = r[qc] || ''; if (!text) return;
+      out.push(qiFinish({ text, choices: cc.map(i => r[i] || ''), ans: ac >= 0 ? r[ac] : '', mark: -1, diff: dc >= 0 ? QI_DIFF(r[dc] || '') : '' }));
+    });
+    return out.filter(q => q.choices.length >= 2);
+  }
+  rows.forEach(r0 => {
+    let r = r0.slice(); while (r.length && !r[r.length - 1]) r.pop();
+    if (r.length && /^[0-9٠-٩]+[.)-]?$/.test(r[0])) r.shift();
+    if (r.length < 3) return;
+    const text = r[0]; let rest = r.slice(1).filter(Boolean), diff = '', ans = '';
+    if (rest.length > 2 && QI_DIFF(rest[rest.length - 1]) && rest[rest.length - 1].length <= 8) diff = QI_DIFF(rest.pop());
+    const last = rest[rest.length - 1];
+    if (rest.length >= 3 && (last.length <= 3 || rest.slice(0, -1).some(c => c === last))) { ans = rest.pop(); }
+    let mark = -1;
+    rest = rest.map((c, i) => { if (QI_MARK.test(c)) { mark = i; return c.replace(QI_MARK, ''); } return c; });
+    out.push(qiFinish({ text, choices: rest, ans, mark, diff }));
+  });
+  return out.filter(q => q.choices.length >= 2);
+}
+
+/* تقسيم سطر فيه عدة خيارات: «أ- نعم  ب- لا  ج- ربما» — فقط إذا جاءت الحروف متتالية */
+function qiSplitInline(raw) {
+  const ord = l => { l = l.toUpperCase(); return QI_AR[l] !== undefined ? QI_AR[l] : /[A-D]/.test(l) ? l.charCodeAt(0) - 65 : -1; };
+  const re = /(^|\s)[\(\[]?([أاإبجدA-Da-d])\s*[\)\]\-–.:]\s*/g; const cuts = []; let m, want = 0;
+  while ((m = re.exec(raw))) { const o = ord(m[2]); if (o === want) { cuts.push(m.index + m[1].length); want++; } }
+  if (cuts.length < 2) return [qiNorm(raw)].filter(Boolean);
+  return cuts.map((c, i) => qiNorm(raw.slice(c, cuts[i + 1]))).filter(Boolean);
+}
+
+/* نص: فقرات Word/HTML/TXT — السؤال ثم خياراته */
+function qiFromLines(items) {
+  items = items.map(x => ({ ...x, raw: String(x.t ?? '').replace(/\u00a0/g, ' ').trim(), t: qiNorm(x.t) }));
+  const isCh = x => x.h === 'c' || (QI_CHOICE.test(x.t) && !QI_QNUM.test(x.t));
+  const labeled = items.some(isCh);
+  const nested = items.some(x => x.h === 'c');
+  const out = []; let cur = null;
+  const newQ = t => { cur = { text: t, choices: [], mark: -1, mk: [], ans: null, diff: '' }; out.push(cur); };
+  const addCh = (t, mk) => {
+    if (QI_MARK.test(t)) { cur.mark = cur.choices.length; t = t.replace(QI_MARK, ''); }
+    if (mk) cur.mk.push(cur.choices.length);
+    cur.choices.push(t);
+  };
+  for (const x of items) {
+    const t = x.t;
+    if (!t) { if (cur && cur.choices.length >= 2) cur = null; continue; }
+    const am = t.match(QI_ANS);
+    if (am && cur) { cur.ans = am[1]; continue; }
+    if (cur && x.h !== 'q' && isCh(x)) {
+      // خيارات متعددة بنفس السطر: أ) ...   ب) ...
+      const parts = x.h === 'c' ? [t] : qiSplitInline(x.raw);
+      parts.forEach(p => { const m = p.match(QI_CHOICE); addCh(m && x.h !== 'c' ? m[2] : p, x.mk); });
+      continue;
+    }
+    const qm = t.match(QI_QNUM);
+    if (x.h === 'q' || (x.h === 'n' && (nested || labeled))) { newQ(qm ? qm[2] : t); continue; }
+    if (qm) { newQ(qm[2]); continue; }
+    if (!cur || (cur.choices.length >= 2 && labeled)) { newQ(t); continue; }
+    if (labeled) { if (cur.choices.length) newQ(t); else cur.text += ' ' + t; continue; }
+    // بدون حروف للخيارات: الكتلة المفصولة بسطر فارغ = سؤال ثم خياراته
+    addCh(t, x.mk);
+  }
+  return out.map(qiFinish).filter(q => q.text && q.choices.length >= 2);
+}
+
+/* قراءة ملف Word (docx) */
+async function qiDocx(file) {
+  const get = await xlUnzip(await file.arrayBuffer());
+  const xml = await get('word/document.xml'); if (!xml) throw new Error('ملف Word غير صالح');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const at = (el, n) => el.getAttributeNS(W, n) ?? el.getAttribute('w:' + n);
+  const pText = p => { let s = ''; for (const e of p.getElementsByTagName('*')) { if (e.localName === 'delText') continue; if (e.localName === 't' && e.namespaceURI === W) s += e.textContent; else if (e.localName === 'tab') s += '\t'; else if (e.localName === 'br' || e.localName === 'cr') s += '\n'; } return s; };
+  const isOn = el => { if (!el) return false; const v = at(el, 'val'); return !v || !/^(0|false|none|off)$/i.test(v); };
+  const pMk = p => {
+    const runs = [...p.getElementsByTagNameNS(W, 'r')].filter(r => [...r.getElementsByTagNameNS(W, 't')].some(t => t.textContent.trim()));
+    return runs.length > 0 && runs.every(r => {
+      const pr = r.getElementsByTagNameNS(W, 'rPr')[0]; if (!pr) return false;
+      const c = pr.getElementsByTagNameNS(W, 'color')[0], cv = c ? (at(c, 'val') || '').toLowerCase() : '';
+      return isOn(pr.getElementsByTagNameNS(W, 'b')[0]) || isOn(pr.getElementsByTagNameNS(W, 'u')[0]) || !!pr.getElementsByTagNameNS(W, 'highlight')[0] || (cv && cv !== 'auto' && cv !== '000000');
+    });
+  };
+  const lines = [], rows = [];
+  const proc = node => {
+    for (const ch of node.children) {
+      if (ch.localName === 'p') {
+        const np = ch.getElementsByTagNameNS(W, 'numPr')[0];
+        let h = '';
+        if (np) { const il = np.getElementsByTagNameNS(W, 'ilvl')[0]; h = il && +at(il, 'val') > 0 ? 'c' : 'n'; }
+        const mk = pMk(ch);
+        pText(ch).split('\n').forEach((t, i) => lines.push({ t, h: i ? '' : h, mk }));
+      } else if (ch.localName === 'tbl') {
+        for (const tr of ch.getElementsByTagNameNS(W, 'tr')) rows.push([...tr.getElementsByTagNameNS(W, 'tc')].map(tc => [...tc.getElementsByTagNameNS(W, 'p')].map(pText).join(' ')));
+        lines.push({ t: '' });
+      } else if (ch.localName === 'sdt' || ch.localName === 'sdtContent' || ch.localName === 'body') proc(ch);
+    }
+  };
+  proc(doc.getElementsByTagNameNS(W, 'body')[0] || doc.documentElement);
+  return [...qiFromRows(rows), ...qiFromLines(lines)];
+}
+
+/* قراءة صفحة HTML */
+function qiHtml(text) {
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  doc.querySelectorAll('script,style,head,noscript').forEach(e => e.remove());
+  const rows = [];
+  doc.querySelectorAll('table').forEach(tb => {
+    if (tb.parentElement && tb.parentElement.closest('table')) return;
+    tb.querySelectorAll('tr').forEach(tr => rows.push([...tr.children].map(td => td.textContent)));
+  });
+  doc.querySelectorAll('table').forEach(tb => tb.remove());
+  doc.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+  const BL = 'p,li,h1,h2,h3,h4,h5,h6,div,dt,dd,pre,blockquote,section,article';
+  const leaves = [...doc.body.querySelectorAll(BL)].filter(e => !e.querySelector(BL) || (e.tagName === 'LI' && e.querySelector('ol,ul')));
+  const ownText = el => { if (el.tagName !== 'LI' || !el.querySelector('ol,ul')) return el.textContent; const c = el.cloneNode(true); c.querySelectorAll('ol,ul').forEach(x => x.remove()); return c.textContent; };
+  const lines = [];
+  if (!leaves.length) doc.body.textContent.split('\n').forEach(t => lines.push({ t }));
+  leaves.forEach(el => {
+    const depth = el.tagName === 'LI' ? (() => { let n = 0, p = el.parentElement; while (p) { if (p.tagName === 'OL' || p.tagName === 'UL') n++; p = p.parentElement; } return n; })() : 0;
+    const h = el.tagName === 'LI' ? (depth >= 2 ? 'c' : 'n') : '';
+    const txt = ownText(el), all = txt.replace(/\s/g, '');
+    const fm = el.closest('b,strong,mark,u') || (all && [...el.querySelectorAll('b,strong,mark,u')].filter(x => !x.closest('ol ol,ul ul,ol ul,ul ol') || x.closest('li') === el).map(x => x.textContent).join('').replace(/\s/g, '') === all);
+    txt.split('\n').forEach((t, i) => lines.push({ t, h: i ? '' : h, mk: !!fm }));
+  });
+  return [...qiFromRows(rows), ...qiFromLines(lines)];
+}
+
+async function qiRead(f) {
+  const nm = f.name.toLowerCase();
+  if (f.size > 15 * 1024 * 1024) throw new Error('الملف كبير جداً (أكثر من 15 ميغابايت)');
+  if (/\.(xlsx|xlsm|csv)$/.test(nm)) {
+    const x = await readSheetFile(f);
+    return x.sheets.flatMap(sh => qiFromRows(sh.rows));
+  }
+  if (nm.endsWith('.docx')) return qiDocx(f);
+  if (/\.(html?|mht|doc|txt)$/.test(nm)) {
+    const t = (await f.text()).replace(/^﻿/, '');
+    if (/<html|<body|<p[\s>]|<table|<div/i.test(t.slice(0, 5000))) return qiHtml(t);
+    if (nm.endsWith('.doc')) throw new Error('صيغة doc القديمة غير مدعومة — افتح الملف في Word واحفظه بصيغة docx');
+    return qiFromLines(t.split(/\r?\n/).map(x => ({ t: x })));
+  }
+  if (nm.endsWith('.xls')) throw new Error('صيغة xls القديمة غير مدعومة — احفظ الملف بصيغة xlsx');
+  throw new Error('صيغة الملف غير مدعومة — استخدم Excel أو Word (docx) أو HTML');
+}
+
+function openQiStart() {
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('upload')} استيراد أسئلة إلى بنك الأسئلة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+  <div class="modal-body">
+    <p class="hint mb-16">اختر ملفاً من جهازك، وستظهر لك الأسئلة للمراجعة قبل إضافتها. يمكنك تصحيح الإجابة الصحيحة لأي سؤال بالضغط على الخيار.</p>
+    <div class="quick-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+      <button class="quick-btn" onclick="qiPick('.xlsx,.xlsm,.csv')"><span class="qi">${ico('calc')}</span><span class="qt">ملف Excel</span></button>
+      <button class="quick-btn" onclick="qiPick('.docx,.doc')"><span class="qi">${ico('fileText')}</span><span class="qt">ملف Word</span></button>
+      <button class="quick-btn" onclick="qiPick('.html,.htm,.txt')"><span class="qi">${ico('code')}</span><span class="qt">ملف HTML</span></button>
+    </div>
+    <div class="card" style="background:var(--surface2);padding:14px;margin-bottom:10px">
+      <b>${ico('calc')} Excel:</b> صف لكل سؤال بالأعمدة: <span class="badge badge-gray">السؤال</span> <span class="badge badge-gray">أ</span> <span class="badge badge-gray">ب</span> <span class="badge badge-gray">ج</span> <span class="badge badge-gray">د</span> <span class="badge badge-gray">الإجابة</span> <span class="badge badge-gray">المستوى (اختياري)</span>
+      <div class="hint mt-8">عمود الإجابة: حرف (أ/ب/ج/د أو A/B/C/D) أو رقم (1-4) أو نص الخيار الصحيح.</div>
+      <button class="btn btn-sm btn-secondary mt-8" onclick="qiTemplateXl()">${ico('download')} تنزيل نموذج Excel</button>
+    </div>
+    <div class="card" style="background:var(--surface2);padding:14px">
+      <b>${ico('fileText')} Word و HTML:</b> اكتب كل سؤال ثم خياراته تحته، وحدّد الإجابة بإحدى الطرق: سطر «الإجابة: ب»، أو نجمة * بجانب الخيار الصحيح، أو اجعله <b>غامقاً</b>. الجداول مدعومة أيضاً بنفس أعمدة Excel.
+      <pre dir="rtl" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:8px;font-family:inherit;white-space:pre-wrap;line-height:1.8">1. كم بت يتكوّن منه البايت؟
+أ) 4
+ب) 8 *
+ج) 16
+د) 32
+
+2. أيّ مما يلي وحدة إدخال؟
+أ) الشاشة
+ب) الطابعة
+ج) لوحة المفاتيح
+د) السمّاعات
+الإجابة: ج</pre>
+      <button class="btn btn-sm btn-secondary mt-8" onclick="qiTemplateWord()">${ico('download')} تنزيل نموذج Word</button>
+    </div>
+  </div>
+  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+function qiPick(accept) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+  i.onchange = async () => {
+    const f = i.files[0]; if (!f) return;
+    try {
+      const list = await qiRead(f);
+      if (!list.length) { toast('لم أجد أسئلة بالصيغة المطلوبة في الملف', 'error'); return; }
+      const d = DB.load(), have = new Set(d.questions.map(q => qiNorm(q.text).toLowerCase())), seen = new Set();
+      state.qi = { file: f.name, diff: 'سهل', skipDup: true, items: list.map(q => { const k = q.text.toLowerCase(); const dup = have.has(k) || seen.has(k); seen.add(k); return { ...q, dup, on: true }; }) };
+      openQiModal();
+    } catch (e) { console.error(e); toast(e.message || 'تعذّر قراءة الملف', 'error'); }
+  };
+  i.click();
+}
+function qiTemplateXl() {
+  exportCSV('نموذج-أسئلة.csv', ['السؤال', 'أ', 'ب', 'ج', 'د', 'الإجابة', 'المستوى'], [
+    ['كم بت يتكوّن منه البايت؟', '4', '8', '16', '32', 'ب', 'سهل'],
+    ['أيّ مما يلي وحدة إدخال؟', 'الشاشة', 'الطابعة', 'لوحة المفاتيح', 'السمّاعات', 'ج', 'سهل'],
+    ['ما ناتج 1010 + 0011 بالنظام الثنائي؟', '1100', '1101', '1110', '1011', 'ب', 'متوسط']
+  ]);
+}
+function qiTemplateWord() {
+  const html = `<html dir="rtl"><head><meta charset="utf-8"><title>نموذج أسئلة</title></head><body dir="rtl" style="font-family:Arial;font-size:14pt">
+<p>1. كم بت يتكوّن منه البايت؟</p><p>أ) 4</p><p>ب) 8 *</p><p>ج) 16</p><p>د) 32</p><p>&nbsp;</p>
+<p>2. أيّ مما يلي وحدة إدخال؟</p><p>أ) الشاشة</p><p>ب) الطابعة</p><p>ج) لوحة المفاتيح</p><p>د) السمّاعات</p><p>الإجابة: ج</p><p>&nbsp;</p>
+<p>3. ما الوظيفة الأساسية لوحدة المعالجة المركزية؟</p><p>أ) تخزين الملفات</p><p><b>ب) معالجة البيانات وتنفيذ التعليمات</b></p><p>ج) عرض الرسوميات</p><p>د) تزويد الطاقة</p></body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + html], { type: 'application/msword' }));
+  a.download = 'نموذج-أسئلة.doc'; a.click();
+  toast('تم تنزيل نموذج Word', 'success');
+}
+function qiCount() {
+  const x = state.qi;
+  const ok = x.items.filter(q => q.on && q.correct >= 0 && !(x.skipDup && q.dup));
+  return { ok: ok.length, noAns: x.items.filter(q => q.on && q.correct < 0).length, dup: x.items.filter(q => q.dup).length };
+}
+function qiCard(i) {
+  const q = state.qi.items[i], skip = state.qi.skipDup && q.dup;
+  return `<div class="exam-q" id="qi-${i}" style="padding:14px;margin-bottom:10px;${q.on && !skip ? '' : 'opacity:.5'}">
+    <div class="row between wrap" style="gap:8px;margin-bottom:8px">
+      <label class="row" style="gap:8px;margin:0;cursor:pointer;color:var(--txt)"><input type="checkbox" style="width:auto" ${q.on ? 'checked' : ''} onchange="qiToggle(${i},this.checked)"><span class="qn" style="width:26px;height:26px;font-size:.8rem">${i + 1}</span></label>
+      <div class="row" style="gap:6px">${q.dup ? '<span class="badge badge-amber">مكرر</span>' : ''}${q.extra ? '<span class="badge badge-amber">أكثر من 4 خيارات — أُخذت أول 4</span>' : ''}${q.correct < 0 ? '<span class="badge badge-rose">حدّد الإجابة الصحيحة</span>' : '<span class="badge badge-emerald">جاهز</span>'}${q.diff ? `<span class="badge badge-gray">${esc(q.diff)}</span>` : ''}</div>
+    </div>
+    <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>
+    ${q.choices.map((c, ci) => `<div class="opt-row ${ci === q.correct ? 'sel' : ''}" style="padding:7px 10px;margin-bottom:5px;${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12)' : ''}" onclick="qiSetAns(${i},${ci})"><span class="ol" style="${ci === q.correct ? 'background:var(--emerald);color:#fff;border-color:transparent' : ''}">${String.fromCharCode(65 + ci)}</span><span style="flex:1">${esc(c)}</span>${ci === q.correct ? '<span class="text-emerald">✓ الصحيحة</span>' : ''}</div>`).join('')}
+  </div>`;
+}
+function qiSummary() {
+  const n = qiCount(), x = state.qi;
+  return `<div class="row wrap" style="gap:8px">
+    <span class="badge badge-gray">في الملف: ${x.items.length}</span>
+    <span class="badge badge-emerald">جاهز للإضافة: ${n.ok}</span>
+    ${n.noAns ? `<span class="badge badge-rose">بدون إجابة: ${n.noAns} (اضغط الخيار الصحيح)</span>` : ''}
+    ${n.dup ? `<span class="badge badge-amber">مكرر: ${n.dup}</span>` : ''}
+  </div>`;
+}
+function qiRefresh(i) {
+  const c = document.getElementById('qi-' + i); if (c) c.outerHTML = qiCard(i);
+  const s = document.getElementById('qi-sum'); if (s) s.innerHTML = qiSummary();
+  const b = document.getElementById('qi-go'); if (b) { const n = qiCount().ok; b.disabled = !n; b.innerHTML = `${ico('check')} إضافة ${n} سؤال إلى البنك`; }
+}
+function qiSetAns(i, ci) { state.qi.items[i].correct = ci; state.qi.items[i].on = true; qiRefresh(i); }
+function qiToggle(i, on) { state.qi.items[i].on = on; qiRefresh(i); }
+function qiSetDup(on) { state.qi.skipDup = on; state.qi.items.forEach((_, i) => qiRefresh(i)); }
+function openQiModal() {
+  const x = state.qi, n = qiCount();
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('upload')} مراجعة الأسئلة — ${esc(x.file)}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+  <div class="modal-body">
+    <div id="qi-sum" style="margin-bottom:12px">${qiSummary()}</div>
+    <div class="row wrap" style="gap:14px;margin-bottom:12px">
+      <div class="field" style="margin:0;min-width:200px"><label>المستوى للأسئلة التي لم يُحدَّد مستواها</label><select onchange="state.qi.diff=this.value">${DIFFS.map(t => `<option ${x.diff === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${n.dup ? `<label class="row" style="gap:6px;margin:18px 0 0;cursor:pointer;color:var(--txt)"><input type="checkbox" style="width:auto" ${x.skipDup ? 'checked' : ''} onchange="qiSetDup(this.checked)"> تخطّي الأسئلة المكررة</label>` : ''}
+    </div>
+    <p class="hint mb-16">اضغط على أي خيار لجعله الإجابة الصحيحة، وأزل التأشير عن السؤال الذي لا تريده. الأسئلة بدون إجابة صحيحة لن تُضاف.</p>
+    ${x.items.map((_, i) => qiCard(i)).join('')}
+  </div>
+  <div class="modal-foot"><button class="btn btn-primary" id="qi-go" ${n.ok ? '' : 'disabled'} onclick="qiImport()">${ico('check')} إضافة ${n.ok} سؤال إلى البنك</button><button class="btn btn-ghost" onclick="openQiStart()">ملف آخر</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+function qiImport() {
+  const x = state.qi, d = DB.load();
+  const list = x.items.filter(q => q.on && q.correct >= 0 && !(x.skipDup && q.dup));
+  if (!list.length) { toast('لا توجد أسئلة جاهزة للإضافة', 'error'); return; }
+  list.forEach(q => d.questions.push({ id: uid(), text: q.text, choices: q.choices, correct: q.correct, difficulty: q.diff || x.diff, topic: TOPICS[0] }));
+  DB.save(d); state.qi = null; closeModal();
+  toast(`تمت إضافة ${list.length} سؤال إلى بنك الأسئلة`, 'success'); render();
+}
 
 /* ===== الصفوف والشعب ===== */
 function secClasses() {
