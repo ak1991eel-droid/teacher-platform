@@ -848,12 +848,7 @@ function viewLanding() {
     <div class="logo-big">${ico('code', 'xl')}</div>
     <h1>منصة مدرّس الحاسوب</h1>
     <p>منصّة تعليمية متكاملة لإدارة الاختبارات التفاعلية، سجل الدرجات الذكي، الحضور اليومي، والتقارير الإحصائية الدقيقة بتجربة عصرية سريعة.</p>
-    <div class="role-grid">
-      <div class="role-card" onclick="go('teacherLogin')">
-        <span class="ico">${ico('school', 'lg')}</span>
-        <h3>بوابة المدرّس</h3>
-        <p>إدارة الصفوف، بنك الأسئلة، الاختبارات، السجلات والتقارير</p>
-      </div>
+    <div class="role-grid" style="max-width:420px;margin:10px auto 0">
       <div class="role-card" onclick="go('studentPortal')">
         <span class="ico">${ico('award', 'lg')}</span>
         <h3>بوابة الطالب</h3>
@@ -868,7 +863,7 @@ const TEACHER_AUTH = true;
 function viewTeacherLogin() {
   return `<header class="topbar"><div class="container topbar-inner">
     <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>منصة مدرّس الحاسوب</span></div>
-    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="go('landing')">رجوع</button></div>
+    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="try{history.replaceState(null,'',location.pathname+location.search)}catch(e){};go('landing')">رجوع</button></div>
   </div></header>
   <div class="form-wrap card cut glow">
     <h2 style="margin-bottom:6px">تسجيل دخول المدرّس</h2>
@@ -901,6 +896,7 @@ async function teacherLogin() {
 }
 function teacherLogout() {
   setRegister('grades');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = 'landing'; render(); }
 
@@ -2863,10 +2859,17 @@ function viewStudentResult() {
 }
 
 /* ===== التهيئة عند التشغيل ===== */
+/* بوابة المدرّس مخفية عن الصفحة الرئيسية: تُفتح فقط من الرابط الخاص  /#teacher */
+const TEACHER_HASH = '#teacher';
+function openTeacherFromHash() {
+  if (location.hash === TEACHER_HASH && state.view !== 'teacher') { state.view = 'teacherLogin'; render(); }
+}
+window.addEventListener('hashchange', openTeacherFromHash);
 function safeInitApp() {
   try {
     Theme.init();
     DB.init();
+    if (location.hash === TEACHER_HASH) state.view = 'teacherLogin';
     render();
     initServer();
   } catch (err) {
