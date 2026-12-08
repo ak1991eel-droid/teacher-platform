@@ -1163,10 +1163,10 @@ function gradesStudents() {
     return true;
   }));
 }
-function distinctStages() { return [...new Set(DB.load().classes.map(c => c.name).filter(Boolean))]; }
+function distinctStages() { return [...new Set(DB.load().classes.map(c => c.name).filter(Boolean))].sort(compareStage); }
 function distinctSections() {
   const st = state.gradesStage;
-  return [...new Set(DB.load().classes.filter(c => !st || c.name === st).map(c => c.section).filter(Boolean))];
+  return [...new Set(DB.load().classes.filter(c => !st || c.name === st).map(c => c.section).filter(Boolean))].sort(AR_COL.compare);
 }
 function gradesFilterName() {
   const st = state.gradesStage, se = state.gradesSection;
@@ -1347,7 +1347,21 @@ function delClass(id) {
 /* ===== الفرز الأبجدي (أ ← ي) في كل القوائم ===== */
 const AR_COL = new Intl.Collator('ar', { sensitivity: 'base', numeric: true });
 const sortStud = a => a.slice().sort((x, y) => AR_COL.compare(x.name || '', y.name || '') * (state.sortDir || 1));
-const sortCls = a => a.slice().sort((x, y) => AR_COL.compare((x.name || '') + ' ' + (x.section || ''), (y.name || '') + ' ' + (y.section || '')));
+/* ترتيب الصفوف حسب المرحلة الدراسية: الابتدائي ← المتوسط ← الإعدادي، ثم الأول ← الثاني ← ... ثم الشعبة أبجدياً */
+const STAGE_ORD = ['اول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس', 'سابع', 'ثامن', 'تاسع', 'عاشر'];
+function stageKey(name) {
+  const n = String(name || '').replace(/[أإآ]/g, 'ا');
+  const lvl = /ابتدا/.test(n) ? 0 : /متوسط/.test(n) ? 1 : /اعداد|علمي|ادبي|ثانوي/.test(n) ? 2 : 1;
+  const m = n.match(/[0-9٠-٩]+/);
+  let o = m ? +m[0].replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)) : 99;
+  if (!m) { const i = STAGE_ORD.findIndex(w => new RegExp('(^|\\s|ال)' + w).test(n)); if (i >= 0) o = i + 1; }
+  return [lvl, o];
+}
+function compareStage(a, b) {
+  const ka = stageKey(a), kb = stageKey(b);
+  return (ka[0] - kb[0]) || (ka[1] - kb[1]) || AR_COL.compare(a || '', b || '');
+}
+const sortCls = a => a.slice().sort((x, y) => compareStage(x.name, y.name) || AR_COL.compare(x.section || '', y.section || ''));
 const stName = (d, r) => (d.students.find(s => s.id === r.studentId) || {}).name || '';
 const sortRes = (d, a) => a.slice().sort((x, y) => AR_COL.compare(stName(d, x), stName(d, y)) * (state.sortDir || 1));
 const sortMark = () => (state.sortDir || 1) === 1 ? '▲ أ←ي' : '▼ ي←أ';
@@ -2340,7 +2354,7 @@ function attPeriodView(d) {
   <div class="table-wrap mt-16"><table><thead><tr><th>#</th><th>اسم الطالب</th>${R.grid.map(x => `<th><div>${ATT_DN[new Date(x + 'T00:00:00').getDay()]}</div><small>${attDay(x)}</small><div class="row" style="gap:3px;justify-content:center;margin-top:3px"><button class="btn btn-sm btn-ghost" style="padding:0 6px" title="الكل حاضر" onclick="markDay('${x}','حاضر')">✓</button><button class="btn btn-sm btn-ghost" style="padding:0 6px" title="الكل غائب" onclick="markDay('${x}','غائب')">✗</button></div></th>`).join('')}<th>حاضر</th><th>غائب</th><th>متأخر</th></tr></thead><tbody>${R.rows.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td>${R.grid.map(x => { const st = r.m[x], v = ATT_SYM[st]; return `<td style="padding:2px"><button class="btn btn-sm btn-ghost" style="min-width:34px;${st ? 'background:' + cellBg[st] : ''}" onclick="cycleAtt('${r.s.id}','${x}')">${v ? `<b class="${v[1]}">${v[0]}</b>` : '<span class="text-muted">·</span>'}</button></td>`; }).join('')}<td><b class="text-emerald">${r.p}</b></td><td><b class="text-rose">${r.a}</b></td><td><b class="text-amber">${r.l}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 function secAttendance() {
-  const d = DB.load(); const gc = state.attClass || (d.classes[0]?.id || '');
+  const d = DB.load(); const gc = state.attClass || (sortCls(d.classes)[0]?.id || '');
   if (!state.attClass && gc) state.attClass = gc;
   const dt = state.attDate, per = state.attPeriod || 'day';
   const studs = sortStud(d.students.filter(s => s.classId === gc));
