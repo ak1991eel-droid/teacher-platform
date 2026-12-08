@@ -1,0 +1,114 @@
+import { neon } from '@neondatabase/serverless';
+import crypto from 'node:crypto';
+
+/* ===== الإعدادات (من متغيرات البيئة في Vercel) ===== */
+const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+export const configured = () =>
+  !!(DB_URL && process.env.TEACHER_USERNAME && process.env.TEACHER_PASSWORD && (process.env.SESSION_SECRET || '').length >= 16);
+
+let _sql = null;
+export const sql = () => (_sql ||= neon(DB_URL));
+
+/* إنشاء الجداول تلقائياً عند أول طلب */
+let _ready = null;
+export function ready() {
+  if (!_ready) _ready = (async () => {
+    const q = sql();
+    await q`CREATE TABLE IF NOT EXISTS app_data (id int PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz DEFAULT now())`;
+    await q`CREATE TABLE IF NOT EXISTS results (id text PRIMARY KEY, student_id text NOT NULL, exam_id text NOT NULL, data jsonb NOT NULL, created_at timestamptz DEFAULT now(), UNIQUE (student_id, exam_id))`;
+    await q`CREATE TABLE IF NOT EXISTS attempts (student_id text NOT NULL, exam_id text NOT NULL, started_at timestamptz DEFAULT now(), PRIMARY KEY (student_id, exam_id))`;
+    await q`CREATE TABLE IF NOT EXISTS rl (k text NOT NULL, ts timestamptz DEFAULT now())`;
+    await q`CREATE INDEX IF NOT EXISTS rl_k ON rl (k, ts)`;
+  })().catch(e => { _ready = null; throw e; });
+  return _ready;
+}
+
+export async function loadData() {
+  const r = await sql()`SELECT data FROM app_data WHERE id = 1`;
+  return r[0] ? r[0].data : null;
+}
+export async function allResults() {
+  const r = await sql()`SELECT data FROM results ORDER BY created_at, id`;
+  return r.map(x => x.data);
+}
+
+/* ===== جلسة المدرّس: كوكي موقّع HttpOnly ===== */
+const COOKIE = 'ct_s';
+const HOURS = 3; // أقصى مدة للجلسة
+// المفتاح مرتبط بكلمة المرور: تغيير كلمة المرور في Vercel يُخرج كل الجلسات القديمة
+const key = () => crypto.createHash('sha256').update(process.env.SESSION_SECRET + '|' + process.env.TEACHER_USERNAME + '|' + process.env.TEACHER_PASSWORD).digest();
+const sign = p => crypto.createHmac('sha256', key()).update(p).digest();
+
+export function makeSession(res) {
+  const p = Buffer.from(JSON.stringify({ exp: Date.now() + HOURS * 3600e3, n: crypto.randomBytes(8).toString('hex') })).toString('base64url');
+  res.setHeader('Set-Cookie', `${COOKIE}=${p}.${sign(p).toString('base64url')}; Path=/; HttpOnly; Secure; SameSite=Strict`); // بلا Max-Age: تنتهي عند إغلاق المتصفح
+}
+export function clearSession(res) {
+  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+}
+function cookies(req) {
+  const o = {};
+  (req.headers.cookie || '').split(';').forEach(c => {
+    const i = c.indexOf('=');
+    if (i > 0) { try { o[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); } catch {} }
+  });
+  return o;
+}
+export function isTeacher(req) {
+  if (!configured()) return false;
+  const raw = cookies(req)[COOKIE]; if (!raw) return false;
+  const [p, s] = raw.split('.'); if (!p || !s) return false;
+  const want = sign(p), got = Buffer.from(s, 'base64url');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return false;
+  try { return JSON.parse(Buffer.from(p, 'base64url').toString()).exp > Date.now(); } catch { return false; }
+}
+export function checkCreds(user, pw) {
+  const h = v => crypto.createHash('sha256').update(String(v ?? '')).digest();
+  const u = crypto.timingSafeEqual(h(String(user ?? '').trim().toLowerCase()), h(process.env.TEACHER_USERNAME.trim().toLowerCase()));
+  const p = crypto.timingSafeEqual(h(pw), h(process.env.TEACHER_PASSWORD));
+  return u && p;
+}
+
+/* ===== تحديد عدد المحاولات الفاشلة ===== */
+export const ip = req => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'x').trim();
+export async function tooMany(k, max, minutes) {
+  const r = await sql()`SELECT count(*)::int AS n FROM rl WHERE k = ${k} AND ts > now() - make_interval(mins => ${minutes})`;
+  return r[0].n >= max;
+}
+export async function fail(...keys) {
+  for (const k of keys) await sql()`INSERT INTO rl (k) VALUES (${k})`;
+  if (Math.random() < 0.05) await sql()`DELETE FROM rl WHERE ts < now() - interval '1 day'`;
+}
+
+/* ===== حارس الطلبات ===== */
+export function body(req) { return req.body && typeof req.body === 'object' ? req.body : {}; }
+export function guard(req, res, methods) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!methods.includes(req.method)) { res.status(405).json({ error: 'طريقة غير مسموحة' }); return false; }
+  if (req.method !== 'GET') {
+    if (!String(req.headers['content-type'] || '').includes('application/json')) { res.status(415).json({ error: 'نوع الطلب غير مدعوم' }); return false; }
+    const o = req.headers.origin;
+    if (o) { let ok = false; try { ok = new URL(o).host === req.headers.host; } catch {} if (!ok) { res.status(403).json({ error: 'مصدر الطلب مرفوض' }); return false; } }
+  }
+  if (!configured()) { res.status(503).json({ error: 'الخادم غير مهيّأ — راجع متغيرات البيئة في Vercel' }); return false; }
+  return true;
+}
+export async function run(res, fn) {
+  try { await ready(); await fn(); }
+  catch (e) { console.error(e); if (!res.headersSent) res.status(500).json({ error: 'خطأ في الخادم — حاول مجدداً' }); }
+}
+
+/* ===== منطق الطالب ===== */
+export function studentByCode(d, code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!d || !/^[A-Z0-9]{3,12}$/.test(code)) return null;
+  return (d.students || []).find(s => String(s.code || '').toUpperCase() === code) || null;
+}
+export const examQuestions = (d, ex) => (ex.questionIds || []).map(id => (d.questions || []).find(q => q.id === id)).filter(Boolean);
+export const classExams = (d, st) => (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && examQuestions(d, x).length);
+export async function takenIds(studentId) {
+  const r = await sql()`SELECT exam_id FROM results WHERE student_id = ${studentId}`;
+  return new Set(r.map(x => x.exam_id));
+}
+export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' });
+export const GRACE_SEC = 180; // مهلة إضافية للتسليم بعد انتهاء الوقت (تأخر الشبكة)

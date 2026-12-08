@@ -869,7 +869,7 @@ function viewTeacherLogin() {
     <h2 style="margin-bottom:6px">تسجيل دخول المدرّس</h2>
     <p class="hint mb-16">${SRV.on ? 'أدخل اسم المستخدم وكلمة المرور' : (TEACHER_AUTH ? 'أدخل بيانات الاعتماد للوصول إلى لوحة الإدارة' : 'اضغط للدخول إلى لوحة الإدارة')}</p>
     <div class="form-error" id="err"></div>
-    ${SRV.on ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="username"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
+    ${SRV.on ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
     ${!SRV.on && TEACHER_AUTH ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" placeholder="admin" autocomplete="off"></div>
     <div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
     <button class="btn btn-primary btn-block btn-lg" onclick="teacherLogin()">${SRV.on || TEACHER_AUTH ? 'تسجيل الدخول' : 'دخول'}</button>
@@ -883,6 +883,7 @@ async function teacherLogin() {
       const r = await J('/api/login', { username: un, password: pw });
       if (!r.ok) { const j = await r.json().catch(() => ({})); e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
       SRV.teacher = true; await srvLoad();
+      try { sessionStorage.setItem('ct_tab', '1'); history.replaceState(null, '', location.pathname + location.search + TEACHER_HASH); } catch (x) {}
       state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
       state.view = 'teacher'; state.currentSection = 'dashboard'; render();
     } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
@@ -896,7 +897,7 @@ async function teacherLogin() {
 }
 function teacherLogout() {
   setRegister('grades');
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  try { sessionStorage.removeItem('ct_tab'); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = 'landing'; render(); }
 
@@ -1022,9 +1023,16 @@ async function initServer() {
     SRV.on = !!j.configured; SRV.teacher = !!j.teacher;
     if (!SRV.on) return;
     if (SRV.teacher) {
-      await srvLoad();
-      state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
-      state.view = 'teacher'; state.currentSection = 'dashboard';
+      let tabOk = false; try { tabOk = sessionStorage.getItem('ct_tab') === '1'; } catch (e) {}
+      if (!tabOk) {
+        // تبويب أو نافذة جديدة: يجب إدخال كلمة المرور من جديد
+        await J('/api/logout').catch(() => {}); SRV.teacher = false;
+      } else if (location.hash === TEACHER_HASH) {
+        // إعادة تحميل الصفحة داخل نفس التبويب: تبقى داخل اللوحة
+        await srvLoad();
+        state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
+        state.view = 'teacher'; state.currentSection = 'dashboard';
+      }
     }
     setInterval(srvPollResults, 20000); render();
   } catch (e) {}
