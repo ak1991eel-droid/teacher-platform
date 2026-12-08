@@ -1,0 +1,37 @@
+import crypto from 'node:crypto';
+import { guard, run, body, ip, tooMany, fail, sql, loadData, studentByCode, classExams, examQuestions, takenIds, today } from '../../lib/core.js';
+
+export default async function handler(req, res) {
+  if (!guard(req, res, ['POST'])) return;
+  await run(res, async () => {
+    const k = 's:' + ip(req);
+    if (await tooMany(k, 20, 10)) return res.status(429).json({ error: 'محاولات خاطئة كثيرة — انتظر 10 دقائق' });
+    const b = body(req), d = await loadData();
+    const st = studentByCode(d, b.code);
+    if (!st) { await fail(k); return res.status(404).json({ error: 'كود الطالب غير موجود' }); }
+
+    const ex = classExams(d, st).find(x => x.id === b.examId);
+    if (!ex) return res.status(404).json({ error: 'الاختبار غير متاح' });
+    if ((await takenIds(st.id)).has(ex.id)) return res.status(409).json({ error: 'سبق أن سلّمت هذا الاختبار' });
+
+    // وقت البدء يُحفظ أول مرة فقط: إعادة تحميل الصفحة لا تعيد العدّاد
+    await sql()`INSERT INTO attempts (student_id, exam_id) VALUES (${st.id}, ${ex.id}) ON CONFLICT DO NOTHING`;
+    const a = await sql()`SELECT extract(epoch FROM now() - started_at)::int AS el FROM attempts WHERE student_id = ${st.id} AND exam_id = ${ex.id}`;
+    const qs = examQuestions(d, ex);
+    const remaining = (+ex.duration || 15) * 60 - a[0].el;
+
+    if (remaining <= 0) {
+      // انتهى الوقت دون تسليم: تُسجّل نتيجة صفر، ويستطيع المدرّس حذفها ليسمح بالإعادة
+      const total = Math.round(+ex.grade || qs.length);
+      const res0 = { id: crypto.randomUUID(), examId: ex.id, studentId: st.id, score: 0, total, rawScore: 0, rawTotal: qs.length, answers: qs.map(() => null), date: today(), expired: true };
+      await sql()`INSERT INTO results (id, student_id, exam_id, data) VALUES (${res0.id}, ${st.id}, ${ex.id}, ${JSON.stringify(res0)}::jsonb) ON CONFLICT DO NOTHING`;
+      return res.status(410).json({ error: 'انتهى وقت هذا الاختبار — راجع المدرّس إن أردت إعادته' });
+    }
+
+    res.status(200).json({
+      exam: { id: ex.id, title: ex.title, duration: ex.duration, grade: ex.grade },
+      questions: qs.map(q => ({ id: q.id, text: q.text, choices: q.choices })), // بدون الإجابة الصحيحة
+      remaining
+    });
+  });
+}
