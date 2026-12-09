@@ -1,8 +1,9 @@
-import { guard, run, body, isTeacher, sql, loadData, allResults } from '../lib/core.js';
+import { guard, run, body, isTeacher, makeSession, sql, loadData, allResults } from '../lib/core.js';
 
 export default async function handler(req, res) {
   if (!guard(req, res, ['GET', 'PUT'])) return;
   if (!isTeacher(req)) return res.status(401).json({ error: 'غير مصرّح — سجّل الدخول' });
+  makeSession(res); // تمديد الجلسة مع كل استخدام
 
   await run(res, async () => {
     if (req.method === 'GET') {

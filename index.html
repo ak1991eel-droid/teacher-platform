@@ -893,8 +893,14 @@ async function teacherLogin() {
   if (!t) { const e = $('#err'); e.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة'; e.classList.add('show'); return; }
   state.teacher = t; state.view = 'teacher'; state.currentSection = 'dashboard'; render();
 }
-function teacherLogout() {
+function teacherLogout(force) {
+  if (SRV.on && !force && (isDirty() || _pending)) {
+    confirmDialog('بعض التعديلات لم تصل للخادم بعد. إن خرجت الآن ستضيع. انتظر حتى تظهر «✓ محفوظ على الخادم» ثم اخرج. هل تريد الخروج رغم ذلك؟', () => teacherLogout(true), 'خروج وفقدان التعديلات');
+    return;
+  }
   setRegister('grades');
+  setDirty(false); state.sync = null;
+  state.teacher = null; state.view = 'landing';
   try { sessionStorage.removeItem('ct_tab'); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = 'landing'; render(); }
@@ -945,6 +951,7 @@ function viewTeacherApp() {
             <span class="kbd">Ctrl+K</span>
           </button>
           ${Theme.btn()}
+          ${syncBadge()}
           <span class="badge badge-cyan">${d.students.length} طالب</span>
         </div>
       </div></header>
@@ -983,19 +990,74 @@ const SRV = { on: false, teacher: false };
 const J = (u, body, method = 'POST') => fetch(u, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
 let _pushT = null, _pending = false;
 DB.known = new Set();
+/* ===== مزامنة آمنة مع الخادم: لا تضيع أي تعديل ===== */
+const isDirty = () => { try { return localStorage.getItem('ct_dirty') === '1'; } catch (e) { return false; } };
+const setDirty = v => { try { v ? localStorage.setItem('ct_dirty', '1') : localStorage.removeItem('ct_dirty'); } catch (e) {} };
+function syncUI(st) {
+  state.sync = st;
+  const el = document.getElementById('sync-badge'); if (el) el.outerHTML = syncBadge();
+}
+function syncBadge() {
+  if (!SRV.on) return '<span id="sync-badge"></span>';
+  const m = { ok: ['badge-emerald', '✓ محفوظ على الخادم'], saving: ['badge-amber', '⏳ جارٍ الحفظ...'], err: ['badge-rose', '⚠ غير محفوظ على الخادم'] }[state.sync || (isDirty() ? 'err' : 'ok')];
+  return `<span id="sync-badge" class="badge ${m[0]}" ${state.sync === 'err' || (!state.sync && isDirty()) ? 'style="cursor:pointer" title="اضغط لإعادة المحاولة" onclick="retrySync()"' : ''}>${m[1]}</span>`;
+}
+function retrySync() { if (!SRV.teacher) return openReloginModal(); if (DB.data) DB.saveLocal(); }
+let _retryT = null;
 DB.queuePush = function (str) {
-  if (!(SRV.on && SRV.teacher)) return;
-  _pending = true; clearTimeout(_pushT);
+  if (!SRV.on) return;
+  if (!SRV.teacher) {
+    // المدرّس يعمل لكن الجلسة انتهت: احفظ محلياً واطلب كلمة المرور ثم ارفع
+    if (state.view === 'teacher' && state.teacher) { setDirty(true); syncUI('err'); openReloginModal(); }
+    return;
+  }
+  _pending = true; setDirty(true); syncUI('saving'); clearTimeout(_pushT); clearTimeout(_retryT);
   _pushT = setTimeout(async () => {
     try {
       const r = await fetch('/api/data', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"data":' + str + ',"knownResultIds":' + JSON.stringify([...DB.known]) + '}' });
-      if (r.status === 401) { SRV.teacher = false; toast('انتهت الجلسة — سجّل الدخول من جديد', 'error'); return; }
+      if (r.status === 401) { SRV.teacher = false; syncUI('err'); openReloginModal(); return; }
+      if (!r.ok) throw new Error('save ' + r.status);
       const j = await r.json();
       if (j.results && DB.data) { DB.data.results = j.results; DB.known = new Set(j.results.map(x => x.id)); }
-    } catch (e) {} finally { _pending = false; }
+      setDirty(false); syncUI('ok');
+    } catch (e) {
+      syncUI('err'); toast('تعذّر الحفظ على الخادم — ستُعاد المحاولة تلقائياً', 'error');
+      _retryT = setTimeout(() => { if (DB.data && SRV.teacher) DB.saveLocal(); }, 8000);
+    } finally { _pending = false; }
   }, 700);
 };
+function openReloginModal() {
+  if (document.getElementById('relogin')) return;
+  openModal(`<div class="modal" id="relogin"><div class="modal-head"><h3>${ico('lock')} انتهت الجلسة</h3></div>
+    <div class="modal-body">
+      <p class="hint mb-16">تعديلاتك محفوظة على هذا الجهاز ولم تصل للخادم بعد. أدخل بياناتك لرفعها — لا تُغلق الصفحة.</p>
+      <div class="form-error" id="rl-err"></div>
+      <div class="field"><label>اسم المستخدم</label><input id="rl-user" autocomplete="off"></div>
+      <div class="field"><label>كلمة المرور</label><input id="rl-pass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')doRelogin()"></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="doRelogin()">${ico('check')} دخول ورفع التعديلات</button></div></div>`);
+  $('#modal-root').onclick = null;
+  setTimeout(() => $('#rl-user')?.focus(), 40);
+}
+async function doRelogin() {
+  const e = $('#rl-err');
+  try {
+    const r = await J('/api/login', { username: $('#rl-user').value.trim(), password: $('#rl-pass').value });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); e.textContent = j.error || 'تعذّر الدخول'; e.classList.add('show'); return; }
+    SRV.teacher = true; try { sessionStorage.setItem('ct_tab', '1'); } catch (x) {}
+    closeModal(); DB.saveLocal(); toast('تم الدخول — جارٍ رفع التعديلات', 'success');
+  } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
+}
 async function srvLoad() {
+  // تعديلات على هذا الجهاز لم تصل للخادم (انقطاع أو انتهاء جلسة): تُرفع أولاً ولا تُستبدل
+  if (isDirty()) {
+    let local = null; try { local = JSON.parse(localStorage.getItem(DB.KEY)); } catch (e) {}
+    if (local && Array.isArray(local.teachers)) {
+      DB.known = new Set(); DB.init();
+      toast('وُجدت تعديلات على هذا الجهاز لم تصل للخادم — جارٍ رفعها', 'success');
+      return;
+    }
+  }
   const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw new Error('load');
   const j = await r.json();
   if (j.data && Array.isArray(j.data.teachers)) {
@@ -2227,7 +2289,7 @@ function secGrades() {
       const c = dc.col;
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
-      return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" placeholder="—"></td>`;
+      return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—"></td>`;
     }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}<td></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
@@ -2517,6 +2579,15 @@ function delColumn(id) {
   }, 'حذف');
 }
 
+/* حفظ تلقائي للخانة فور تغييرها (بدون إعادة رسم الصفحة) */
+function saveCell(inp) {
+  const d = DB.load(); if (!d.grades.cells) d.grades.cells = {};
+  const sid = inp.dataset.sid, cid = inp.dataset.cid, raw = inp.value.trim();
+  const row = d.grades.cells[sid] || (d.grades.cells[sid] = {});
+  if (raw === '') delete row[cid];
+  else if (!isNaN(+raw)) { const col = getAllLeafCols(d.grades.columns).find(c => c.id === cid); row[cid] = clamp(+raw, 0, col ? +col.max : 100); inp.value = row[cid]; }
+  DB.save(d);
+}
 function saveCells() {
   const d = DB.load();
   if (!d.grades || !d.grades.cells) d.grades = { columns: (d.grades && d.grades.columns) || [], cells: {}, result: (d.grades && d.grades.result) || { type: 'avg', label: '' } };
@@ -3156,7 +3227,7 @@ function buildStudentCard(d, st, results) {
 function viewStudentGrades() {
   const c = state.card || { registers: [], exams: [] };
   const exit = "studentExitAll()", back = state.stu ? "state.card=null;go('studentHome')" : exit;
-  const val = (v, max) => v === null || v === undefined ? '<span class="text-muted">—</span>' : `<b class="${max && +v < max / 2 ? 'text-rose' : ''}">${esc(v)}</b>${max ? `<span class="text-muted"> / ${max}</span>` : ''}`;
+  const val = (v, max) => v === null || v === undefined ? `<span class="text-muted">—${max ? ' / ' + max : ''}</span>` : `<b class="${max && +v < max / 2 ? 'text-rose' : ''}">${esc(v)}</b>${max ? `<span class="text-muted"> / ${max}</span>` : ''}`;
   const regHtml = r => `<div class="card cut-sm mt-16"><h3 style="margin-bottom:12px">${ico('calc')} ${esc(r.title)}</h3>
     ${r.cols.map(x => `<div class="row between" style="padding:10px 4px;border-bottom:1px solid var(--border)"><span style="font-weight:600">${esc(x.name)}</span><span style="font-size:1.05rem">${val(x.val, x.max)}</span></div>`).join('')}
     ${r.result ? `<div class="row between" style="padding:12px;margin-top:10px;border-radius:10px;background:${r.result.pass === false ? 'rgba(225,29,72,.1)' : 'rgba(5,150,105,.1)'}"><b>${esc(r.result.label)}</b><b style="font-size:1.25rem" class="${r.result.pass === false ? 'text-rose' : 'text-emerald'}">${r.result.val ?? '—'}</b></div>` : ''}
