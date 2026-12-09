@@ -931,6 +931,7 @@ function viewTeacherApp() {
         <div class="side-nav-label">التقييم الأكاديمي</div>
         ${navBtn('grades', 'calc', 'سجل الدرجات')}
         ${navBtn('school', 'calc', 'سجل المدرسة')}
+        ${(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => navBtn('reg_' + r.id, 'calc', esc(r.name))).join('')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
         ${navBtn('exams', 'clipboard', 'الاختبارات')}
         ${navBtn('portal', 'award', 'بوابة الطالب')}
@@ -973,24 +974,33 @@ function navBtn(key, iconName, label) {
 function toggleSidebar() { $('#side')?.classList.toggle('open'); $('#scrim')?.classList.toggle('show'); }
 function closeSidebar() { $('#side')?.classList.remove('open'); $('#scrim')?.classList.remove('show'); }
 /* سجل المدرسة: سجل ثانٍ مستقل بنفس بنية سجل الدرجات؛ يُبدَّل d.grades بين السجلين عند التنقل */
+/* السجلات: 'grades' (الأساسي) و'school' و'x:<id>' (سجلات مضافة بالاستنساخ في d.extraRegs) */
+const extraReg = (d, k) => (d && d.extraRegs || []).find(r => 'x:' + r.id === k);
+function regSlotGet(d, k) { return k === 'school' ? d.schoolReg : (extraReg(d, k) || {}).reg; }
+function regSlotPut(d, k, v) { if (k === 'school') d.schoolReg = v; else { const r = extraReg(d, k); if (r) r.reg = v; } }
+function regName(k) { k = k || state.regKey || 'grades'; return k === 'school' ? 'سجل المدرسة' : k.startsWith('x:') ? ((extraReg(DB.data, k) || {}).name || 'سجل') : 'سجل الدرجات'; }
+const secToReg = s => s === 'school' ? 'school' : /^reg_/.test(s || '') ? 'x:' + s.slice(4) : 'grades';
 function setRegister(k) {
   const d = DB.load(), cur = state.regKey || 'grades';
   if (cur === k) return;
-  if (cur === 'school') { d.schoolReg = d.grades; d.grades = d._main; delete d._main; }
-  if (k === 'school') { d._main = d.grades; d.grades = d.schoolReg || { columns: [], cells: {}, result: { type: 'avg', label: '' } }; }
+  if (cur !== 'grades' && d._main) { regSlotPut(d, cur, d.grades); d.grades = d._main; delete d._main; }
+  if (k !== 'grades') {
+    if (k !== 'school' && !extraReg(d, k)) k = 'grades';
+    else { d._main = d.grades; d.grades = regSlotGet(d, k) || { columns: [], cells: {}, result: { type: 'avg', label: '' } }; regSlotPut(d, k, d.grades); }
+  }
   state.regKey = k;
 }
 function withCanon(fn, ctx) {
-  const d = ctx.data;
-  if ((state.regKey || 'grades') !== 'school' || !d || !d._main) return fn.call(ctx);
+  const d = ctx.data, k = state.regKey || 'grades';
+  if (k === 'grades' || !d || !d._main) return fn.call(ctx);
   const act = d.grades, main = d._main;
-  d.grades = main; d.schoolReg = act; delete d._main;
+  d.grades = main; regSlotPut(d, k, act); delete d._main;
   try { return fn.call(ctx); } finally { d.grades = act; d._main = main; }
 }
 (() => { const sl = DB.saveLocal, ex = DB.export, ini = DB.init;
   DB.saveLocal = function () { return withCanon(function () { sl.call(this); DB.queuePush(JSON.stringify(this.data)); }, this); };
   DB.export = function () { return withCanon(ex, this); };
-  DB.init = function () { state.regKey = 'grades'; return ini.apply(this, arguments); };
+  DB.init = function () { state.regKey = 'grades'; const r = ini.apply(this, arguments); try { const k = secToReg(state.currentSection); if (k !== 'grades' && this.data) setRegister(k); } catch (e) {} return r; };
 })();
 /* ===== الوضع المحمي (Vercel + Neon): المدرّس بكلمة مرور من الخادم، والطالب بكوده فقط ===== */
 const APP_LOGO = 'data:image/png;base64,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';
@@ -1129,7 +1139,7 @@ async function srvLoad() {
 /* ===== الترحيل التلقائي لدرجات الاختبار إلى سجل الدرجات ===== */
 function applyAutoPosts() {
   const d = DB.data; if (!d || !Array.isArray(d.results)) return false;
-  const main = (state.regKey === 'school' && d._main) ? d._main : d.grades;
+  const main = ((state.regKey || 'grades') !== 'grades' && d._main) ? d._main : d.grades;
   if (!main || !Array.isArray(main.columns)) return false;
   d.autoApplied = d.autoApplied || {}; let ch = false;
   const leaves = getAllLeafCols(main.columns);
@@ -1221,14 +1231,14 @@ async function initServer() {
     setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); render(); if (liveWanted()) startLive();
   } catch (e) {}
 }
-function setSection(s) { setRegister(s === 'school' ? 'school' : 'grades'); state.currentSection = s; if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
+function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
     studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات', school: 'سجل المدرسة',
     attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', portal: 'بوابة الطالب', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
   };
-  return m[state.currentSection] || '';
+  return m[state.currentSection] || (/^reg_/.test(state.currentSection || '') ? regName() : '');
 }
 function teacherSection() {
   const map = {
@@ -1236,6 +1246,7 @@ function teacherSection() {
     studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades, school: secGrades,
     attendance: secAttendance, exams: secExams, portal: secPortal, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
   };
+  if (/^reg_/.test(state.currentSection || '') && (state.regKey || '').startsWith('x:')) return secGrades();
   return (map[state.currentSection] || secDashboard)();
 }
 
@@ -2166,12 +2177,50 @@ function doneExamsOf(d, st) {
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
   return (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && taken.has(x.id)).map(x => ({ id: x.id, title: x.title }));
 }
+function openCloneReg() {
+  openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>${ico('plus')} إضافة سجل جديد</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body"><p class="hint mb-16">يُنشأ سجل جديد بنفس أعمدة وإعدادات «${esc(regName())}» (استنساخ)، ويظهر في القائمة الجانبية باسمه.</p>
+      <div class="field"><label>اسم السجل الجديد</label><input id="nr-name" value="${esc(regName())} 2" onkeydown="if(event.key==='Enter')doCloneReg()"></div>
+      <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input id="nr-cells" type="checkbox" style="width:auto"> نسخ الدرجات المدخلة أيضاً (وإلا يكون السجل فارغاً بنفس الأعمدة)</label></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="doCloneReg()">${ico('plus')} إنشاء السجل</button><button class="btn btn-secondary" onclick="closeModal()">إلغاء</button></div></div>`);
+  setTimeout(() => { const i = $('#nr-name'); if (i) { i.focus(); i.select(); } }, 50);
+}
+function doCloneReg() {
+  const name = ($('#nr-name').value || '').trim(), withCells = $('#nr-cells').checked;
+  if (!name) { toast('اكتب اسم السجل', 'error'); return; }
+  const d = DB.load();
+  if (['سجل الدرجات', 'سجل المدرسة'].includes(name) || (d.extraRegs || []).some(r => !r.deleted && r.name === name)) { toast('يوجد سجل بهذا الاسم — اختر اسماً آخر', 'error'); return; }
+  const reg = JSON.parse(JSON.stringify(d.grades || { columns: [], cells: {}, result: { type: 'avg', label: '' } }));
+  if (!withCells) reg.cells = {};
+  const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  d.extraRegs = d.extraRegs || []; d.extraRegs.push({ id, name, reg, created: new Date().toISOString() });
+  DB.save(d); closeModal(); toast('تم إنشاء «' + name + '»', 'success'); setSection('reg_' + id);
+}
+function openRenameReg() {
+  const r = extraReg(DB.load(), state.regKey); if (!r) return;
+  openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('edit')} تسمية السجل</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body"><div class="field"><label>الاسم</label><input id="rn-name" value="${esc(r.name)}" onkeydown="if(event.key==='Enter')doRenameReg()"></div></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="doRenameReg()">حفظ</button><button class="btn btn-secondary" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+function doRenameReg() {
+  const d = DB.load(), r = extraReg(d, state.regKey), name = ($('#rn-name').value || '').trim(); if (!r) return;
+  if (!name) { toast('اكتب الاسم', 'error'); return; }
+  r.name = name; DB.save(d); closeModal(); toast('تم تغيير الاسم', 'success'); render();
+}
+function deleteReg() {
+  const r = extraReg(DB.load(), state.regKey); if (!r) return;
+  confirmDialog('حذف «' + r.name + '» من القائمة؟ (تبقى درجاته محفوظة في النسخ التلقائية)', () => {
+    const d = DB.load(), k = state.regKey; setRegister('grades');
+    const x = extraReg(d, k); if (x) { x.deleted = true; x.deletedAt = new Date().toISOString(); }
+    DB.save(d); toast('تم حذف السجل', 'success'); setSection('grades');
+  }, 'حذف');
+}
 function portalStuState(d, st) {
   const P = Object.assign({}, PORTAL_DEF, d.portal || {});
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
   const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
   return { code: st.code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
-    gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
+    gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
 }
 function portalPreview() {
   const id = ($('#pp-stu') || {}).value, d = DB.load(), st = d.students.find(s => s.id === id);
@@ -2180,7 +2229,7 @@ function portalPreview() {
 }
 function secPortal() {
   const d = DB.load(), P = Object.assign({}, PORTAL_DEF, d.portal || {});
-  const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.school || P.exams);
+  const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id]));
   const active = d.exams.filter(x => x.active);
   const clsName = id => { const c = d.classes.find(c => c.id === id); return c ? c.name + (c.section ? ' - ' + c.section : '') : 'كل الصفوف'; };
   const hidCols = getAllLeafCols((d.grades && d.grades.columns) || []).filter(c => c.hidden).length;
@@ -2214,7 +2263,7 @@ function secPortal() {
     <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('barChart')} معاينة الدرجات</h3>${pill(grOn)}</div>
       <div class="mb-16">${gradesVisBtn()}</div>
       <p class="hint mb-8">ما يظهر داخل صفحة الدرجات:</p>
-      ${chk('grades', 'سجل الدرجات (الشهرية والفصلية)')}${chk('school', 'سجل المدرسة')}${chk('exams', 'نتائج الاختبارات الإلكترونية')}
+      ${chk('grades', 'سجل الدرجات (الشهرية والفصلية)')}${chk('school', 'سجل المدرسة')}${(d.extraRegs || []).filter(r => !r.deleted).map(r => chk('reg_' + r.id, esc(r.name))).join('')}${chk('exams', 'نتائج الاختبارات الإلكترونية')}
       <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
       ${chk('lockDuringExam', 'قفل المعاينة أثناء وجود اختبار مفعّل لم يسلّمه الطالب')}
       <p class="hint mt-8">${hidCols ? hidCols + ' عمود مخفي عن الطلاب في سجل الدرجات.' : 'كل أعمدة سجل الدرجات ظاهرة.'} لإخفاء عمود: من سجل الدرجات ⚙ ← «إخفاء الدرجة».</p>
@@ -2540,8 +2589,10 @@ function secGrades() {
   const dataCols = getRenderDataCols(columns);
 
   return `<div class="page-head">
-    <div class="ttl-row"><div class="page-head-ico">${ico('calc', 'lg')}</div><div><h2>${state.regKey === 'school' ? 'سجل المدرسة' : 'سجل الدرجات'}</h2><div class="desc">ورقة درجات هرمية قابلة للتخصيص — قسّم الأعمدة إلى فروع وحدّد طريقة احتساب النتيجة</div></div></div>
+    <div class="ttl-row"><div class="page-head-ico">${ico('calc', 'lg')}</div><div><h2>${esc(regName())}</h2><div class="desc">ورقة درجات هرمية قابلة للتخصيص — قسّم الأعمدة إلى فروع وحدّد طريقة احتساب النتيجة</div></div></div>
     <div class="row wrap" style="gap:8px">
+      <button class="btn btn-primary" onclick="openCloneReg()">${ico('plus')} إضافة سجل</button>
+      ${(state.regKey || '').startsWith('x:') ? `<button class="btn btn-secondary" onclick="openRenameReg()">${ico('edit')} تسمية السجل</button><button class="btn btn-secondary" onclick="deleteReg()">${ico('trash')} حذف السجل</button>` : ''}
       <button class="btn btn-secondary" onclick="exportGradesCSV()">${ico('download')} تصدير Excel</button>
       <button class="btn btn-secondary" onclick="printTemplate('grades','')">${ico('printer')} طباعة A4</button>
     </div>
@@ -3147,7 +3198,7 @@ function secSettings() {
   </div>`}
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('award')} صفحة درجات الطالب</h3>
     <p class="hint mb-16">عندما يُدخل الطالب كوده ولا يوجد اختبار مفعّل لصفه، تُفتح له صفحة درجاته. اختر ما يظهر فيها:</p>
-    ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ['school', 'سجل المدرسة'], ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
+    ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ['school', 'سجل المدرسة'], ...(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => ['reg_' + r.id, r.name]), ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
     <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
     <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('visible') !== false ? 'checked' : ''} onchange="setPortal('visible',this.checked)"> إظهار معاينة الدرجات للطلاب</label>
     <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('lockDuringExam') ? 'checked' : ''} onchange="setPortal('lockDuringExam',this.checked)"> قفل معاينة الدرجات أثناء وجود اختبار مفعّل لم يسلّمه الطالب</label>
@@ -3221,7 +3272,7 @@ window.addEventListener('resize', () => { if (typeof xlDraw === 'function') xlDr
 function backToTeacher() { state.view = 'teacher'; render(); }
 function viewPrint() {
   const d = DB.load(); const t = state.teacher || d.teachers[0];
-  const titles = { studentAffairs: 'سجل شؤون الطلاب', oral: 'السجل الشفهي', affairs: 'السجل الخاص', grades: state.regKey === 'school' ? 'سجل المدرسة' : 'ورقة الدرجات', results: 'نتائج الاختبارات', attendance: 'الحضور والغياب', cards: 'بطاقات دخول الطلاب' };
+  const titles = { studentAffairs: 'سجل شؤون الطلاب', oral: 'السجل الشفهي', affairs: 'السجل الخاص', grades: (state.regKey || 'grades') !== 'grades' ? regName() : 'ورقة الدرجات', results: 'نتائج الاختبارات', attendance: 'الحضور والغياب', cards: 'بطاقات دخول الطلاب' };
   return `<div class="print-wrap"><style id="print-fit"></style>
     <div class="print-toolbar"><button class="btn btn-ghost btn-sm" onclick="backToTeacher()">رجوع للوحة</button><div class="print-tt">${titles[state.printTab] || ''}</div><button class="btn btn-primary btn-sm" onclick="window.print()">${ico('printer')} طباعة A4</button></div>
     ${printDocFor(state.printTab, state.printClass, t, d)}
@@ -3297,7 +3348,7 @@ function printDocFor(tab, cls, t, d) {
   }
   if (tab === 'grades') {
     const sch = PRINT_INFO;
-    const hd = `<div class="pd-hd"><div class="r"><div>${esc(sch.admin)}</div><div>${esc(sch.school)}</div></div><div class="c"><div>${esc(state.regKey === 'school' ? 'سجل المدرسة' : sch.title)}</div><div>السنة الدراسية ${esc(sch.year)}</div></div><div class="l"><div>الصف: ${esc(state.gradesStage || 'الكل')}</div><div>الشعبة: ${esc(state.gradesSection || 'الكل')}</div></div></div>`;
+    const hd = `<div class="pd-hd"><div class="r"><div>${esc(sch.admin)}</div><div>${esc(sch.school)}</div></div><div class="c"><div>${esc((state.regKey || 'grades') !== 'grades' ? regName() : sch.title)}</div><div>السنة الدراسية ${esc(sch.year)}</div></div><div class="l"><div>الصف: ${esc(state.gradesStage || 'الكل')}</div><div>الشعبة: ${esc(state.gradesSection || 'الكل')}</div></div></div>`;
     const ft = `<div class="pd-ft"><div>المدرّس: ${esc(sch.teacher)}</div><div>المدير: ${esc(sch.principal)}</div></div>`;
     return `<div class="print-doc">${hd}${body}${ft}</div>`;
   }
@@ -3366,7 +3417,7 @@ async function studentEnter() {
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
       const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
-      state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam };
+      state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam };
     }
     state.pendingCode = code; state.view = 'studentHome';
     if (!state.stu.exams.length && (state.stu.done || []).length) setTimeout(() => toast('عزيزي الطالب، أنت ممتحن — سبق أن أدّيت هذا الاختبار', 'info'), 300);
@@ -3386,7 +3437,7 @@ async function studentRefresh() {
       const st = d.students.find(x => x.id === u.student.id) || {};
       u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
       u.done = doneExamsOf(d, st);
-      const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.school || P.exams); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
+      const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
     }
     if (state.view === 'studentGrades' && (!u.gradesOn || (u.exams.length && u.lockDuringExam))) { state.view = 'studentHome'; state.card = null; toast(u.gradesOn ? 'تم تفعيل اختبار لك — أكمل اختبارك أولاً' : 'أخفى المدرس معاينة الدرجات حالياً', 'info'); render(); return; }
     if (state.view === 'studentHome' && !document.querySelector('#modal-root')) render();
@@ -3588,12 +3639,13 @@ function buildStudentCard(d, st, results) {
   const registers = [];
   if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over); if (r) registers.push(r); }
   if (P.school) { const r = reg(d.schoolReg, 'سجل المدرسة'); if (r) registers.push(r); }
+  (d.extraRegs || []).forEach(x => { if (!x.deleted && P['reg_' + x.id]) { const r = reg(x.reg, x.name || 'سجل'); if (r) registers.push(r); } });
   const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => {
     const ex = (d.exams || []).find(e => e.id === r.examId) || {}, m = ex.showAns || 'after';
     return { examId: r.examId, title: ex.title || 'اختبار', score: r.score, total: r.total, date: r.date, canReview: !!ex.id && (m === 'now' || (m === 'after' && !ex.active)) };
   }) : [];
   return {
-    enabled: P.visible !== false && !!(P.grades || P.school || P.exams),
+    enabled: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])),
     name: st.name, cls: cls ? cls.name + (cls.section ? ' - ' + cls.section : '') : '',
     school: d.schoolName || '', registers, exams
   };
