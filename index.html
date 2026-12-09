@@ -2162,11 +2162,15 @@ function examsVisBtn() {
   const on = portalOpt('examsOn') !== false;
   return `<button class="btn ${on ? 'btn-secondary' : 'btn-ghost'}" title="إظهار أو إخفاء الاختبار في واجهة الطالب" onclick="setPortal('examsOn', ${!on})">${ico(on ? 'eye' : 'eyeOff')} الاختبار: ${on ? 'ظاهر' : 'مخفي'}</button>`;
 }
+function doneExamsOf(d, st) {
+  const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
+  return (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && taken.has(x.id)).map(x => ({ id: x.id, title: x.title }));
+}
 function portalStuState(d, st) {
   const P = Object.assign({}, PORTAL_DEF, d.portal || {});
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
   const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
-  return { code: st.code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
+  return { code: st.code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
     gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
 }
 function portalPreview() {
@@ -3355,16 +3359,17 @@ async function studentEnter() {
     if (SRV.on) {
       const r = await J('/api/student/login', { code }); const j = await r.json().catch(() => ({}));
       if (!r.ok) { err(j.error || 'تعذّر الدخول'); return; }
-      state.stu = { code, student: j.student, exams: j.exams || [], gradesOn: j.gradesOn !== false, lockDuringExam: !!j.lockDuringExam, examsOn: j.examsOn !== false };
+      state.stu = { code, student: j.student, exams: j.exams || [], done: j.done || [], gradesOn: j.gradesOn !== false, lockDuringExam: !!j.lockDuringExam, examsOn: j.examsOn !== false };
     } else {
       const d = DB.load(), st = d.students.find(s => String(s.code).toUpperCase() === code);
       if (!st) { err('كود الطالب غير موجود'); return; }
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
       const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
-      state.stu = { code, student: { id: st.id, name: st.name }, examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam };
+      state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam };
     }
     state.pendingCode = code; state.view = 'studentHome';
+    if (!state.stu.exams.length && (state.stu.done || []).length) setTimeout(() => toast('عزيزي الطالب، أنت ممتحن — سبق أن أدّيت هذا الاختبار', 'info'), 300);
     try { sessionStorage.setItem('stu_code', code); } catch (x) {}
     render();
   } catch (x) { err('تعذّر الاتصال بالخادم'); }
@@ -3375,11 +3380,12 @@ async function studentRefresh() {
   try {
     if (SRV.on && !state.stuPreview) {
       const r = await J('/api/student/login', { code: u.code }); if (!r.ok) return;
-      const j = await r.json(); u.exams = j.exams || []; u.gradesOn = j.gradesOn !== false; u.lockDuringExam = !!j.lockDuringExam; u.examsOn = j.examsOn !== false;
+      const j = await r.json(); u.exams = j.exams || []; u.done = j.done || []; u.gradesOn = j.gradesOn !== false; u.lockDuringExam = !!j.lockDuringExam; u.examsOn = j.examsOn !== false;
     } else {
       const d = DB.load(), taken = new Set((d.results || []).filter(r => r.studentId === u.student.id).map(r => r.examId));
       const st = d.students.find(x => x.id === u.student.id) || {};
       u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
+      u.done = doneExamsOf(d, st);
       const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.school || P.exams); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
     }
     if (state.view === 'studentGrades' && (!u.gradesOn || (u.exams.length && u.lockDuringExam))) { state.view = 'studentHome'; state.card = null; toast(u.gradesOn ? 'تم تفعيل اختبار لك — أكمل اختبارك أولاً' : 'أخفى المدرس معاينة الدرجات حالياً', 'info'); render(); return; }
@@ -3417,7 +3423,7 @@ function viewStudentHome() {
     <h1 style="font-size:clamp(1.6rem,5vw,2.2rem)">أهلاً ${esc(u.student.name.split(' ')[0])}</h1>
     <p style="margin-bottom:18px">اختر ما تريد</p>
     <div class="role-grid">
-      ${tile(hasExam, 'clipboard', 'الاختبار الإلكتروني', u.exams.length > 1 ? u.exams.length + ' اختبارات متاحة' : esc(u.exams[0] ? u.exams[0].title : ''), 'stuOpenExam()', u.examsOn === false ? 'الاختبار مخفي حالياً من قبل المدرس' : 'لا يوجد اختبار مفعّل لك الآن')}
+      ${tile(hasExam, 'clipboard', 'الاختبار الإلكتروني', u.exams.length > 1 ? u.exams.length + ' اختبارات متاحة' : esc(u.exams[0] ? u.exams[0].title : ''), 'stuOpenExam()', (u.done || []).length ? 'عزيزي الطالب، أنت ممتحن ✓ — سبق أن أدّيت ' + esc(u.done.map(x => x.title).join('، ')) : u.examsOn === false ? 'الاختبار مخفي حالياً من قبل المدرس' : 'لا يوجد اختبار مفعّل لك الآن')}
       ${tile(!gradesLocked, 'barChart', 'معاينة الدرجات', 'درجاتك الشهرية والفصلية ونتائج الاختبارات', 'stuOpenGrades()', examLock ? 'مقفلة أثناء وجود اختبار مفعّل — أكمل اختبارك أولاً' : 'مخفية حالياً من قبل المدرس')}
     </div>
   </div></div>`;
