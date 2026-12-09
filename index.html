@@ -832,6 +832,7 @@ function render() {
   else if (state.view === 'studentResult') html = viewStudentResult();
   else if (state.view === 'studentPortal') html = viewStudentPortal();
   else if (state.view === 'studentGrades') html = viewStudentGrades();
+  else if (state.view === 'studentHome') html = viewStudentHome();
   else if (state.view === 'print') html = viewPrint();
   const appEl = $('#app');
   if (appEl) appEl.innerHTML = html;
@@ -842,25 +843,20 @@ function go(v) { state.view = v; render(); }
 /* ===== صفحات الدخول والهبوط ===== */
 function viewLanding() {
   return `<header class="topbar"><div class="container topbar-inner">
-    <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>منصة مدرّس الحاسوب</span></div>
+    <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>بوابة الطالب</span></div>
     <div class="row">${Theme.btn()}</div>
   </div></header>
-  <div class="landing"><div class="hero">
-    <div class="hero-pill">${ico('sparkles')} <span>نظام إدارة التعليم والاختبارات الإلكترونية</span></div>
-    <div class="logo-big">${ico('code', 'xl')}</div>
-    <h1>منصة مدرّس الحاسوب</h1>
-    <p>منصّة تعليمية متكاملة لإدارة الاختبارات التفاعلية، سجل الدرجات الذكي، الحضور اليومي، والتقارير الإحصائية الدقيقة بتجربة عصرية سريعة.</p>
-    <div class="role-grid" style="max-width:420px;margin:10px auto 0">
-      <div class="role-card" onclick="go('studentPortal')">
-        <span class="ico">${ico('award', 'lg')}</span>
-        <h3>بوابة الطالب</h3>
-        <p>أداء الاختبارات المباشرة بكود الطالب</p>
-      </div>
+  <div class="landing"><div class="hero" style="max-width:440px;width:100%">
+    <div class="logo-big">${ico('award', 'xl')}</div>
+    <h1 style="font-size:clamp(1.8rem,6vw,2.4rem)">بوابة الطالب</h1>
+    <p style="margin-bottom:20px">منصة مادة الحاسوب — أدخل كودك الخاص للدخول</p>
+    <div class="card cut glow" style="text-align:right">
+      <div class="form-error" id="err"></div>
+      <div class="field"><label>كود الطالب</label><input id="st-code" placeholder="ABC12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Courier New',monospace;text-transform:uppercase;font-size:1.1rem;letter-spacing:.08em;text-align:center" onkeydown="if(event.key==='Enter')studentEnter()"></div>
+      <button class="btn btn-primary btn-block btn-lg" id="st-go" onclick="studentEnter()">دخول</button>
     </div>
   </div></div>`;
 }
-
-/* مفتاح رمز المدرّس: false = الدخول بدون رمز (مؤقت)، true = إعادة طلب اسم المستخدم وكلمة المرور */
 const TEACHER_AUTH = true;
 function viewTeacherLogin() {
   return `<header class="topbar"><div class="container topbar-inner">
@@ -2934,25 +2930,7 @@ function printDocFor(tab, cls, t, d) {
 }
 
 /* ===== بوابة الطالب ===== */
-function viewStudentPortal() {
-  return `<header class="topbar"><div class="container topbar-inner">
-    <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>بوابة الطالب</span></div>
-    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="go('landing')">الرئيسية</button></div>
-  </div></header>
-  <div class="landing"><div class="hero">
-    <div class="logo-big">${ico('award', 'xl')}</div>
-    <h1>بوابة الطالب الذكية</h1>
-    <p>أدخل كودك الخاص: إن كان لديك اختبار مفعّل يبدأ مباشرة، وإلا تظهر لك درجاتك.</p>
-    <div class="role-grid">
-      <div class="role-card" onclick="go('studentLogin')">
-        <span class="ico">${ico('clipboard', 'lg')}</span>
-        <h3>دخول الطالب</h3>
-        <p>الاختبار الإلكتروني ودرجاتي الشهرية والفصلية</p>
-      </div>
-    </div>
-  </div></div>`;
-}
-
+function viewStudentPortal() { return viewLanding(); }
 function openStudentLookupModal() {
   openModal(`<div class="modal"><div class="modal-head"><h3>${ico('search')} الاستعلام عن السجل الأكاديمي</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
@@ -2993,20 +2971,66 @@ function renderStudentAcademicCard(st) {
   </div>`;
 }
 
-function viewStudentLogin() {
-  return `<header class="topbar"><div class="container topbar-inner">
-    <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>دخول الطالب</span></div>
-    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="go('studentPortal')">رجوع</button></div>
-  </div></header>
-  <div class="form-wrap card cut glow">
-    <h2 style="margin-bottom:6px">دخول الطالب</h2>
-    <p class="hint mb-16">أدخل كود الطالب الخاص بك — يبدأ الاختبار إن كان مفعّلاً، وإلا تظهر درجاتك</p>
-    <div class="form-error" id="err"></div>
-    <div class="field"><label>كود الطالب</label><input id="st-code" placeholder="ABC12" style="font-family:'Courier New',monospace;text-transform:uppercase" onkeydown="if(event.key==='Enter')startExam()"></div>
-    <button class="btn btn-primary btn-block btn-lg" onclick="startExam()">دخول</button>
-  </div>`;
+function viewStudentLogin() { return viewLanding(); }
+/* ===== واجهة الطالب: الاختبار + معاينة الدرجات (بنفس الكود) ===== */
+const PORTAL_DEF = { grades: true, school: false, exams: true };
+async function studentEnter() {
+  const e = $('#err'), btn = $('#st-go');
+  const err = m => { if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
+  const code = (($('#st-code') || {}).value || '').trim().toUpperCase();
+  if (!code) { err('يرجى إدخال كود الطالب'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحقق...'; }
+  try {
+    if (SRV.on) {
+      const r = await J('/api/student/login', { code }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) { err(j.error || 'تعذّر الدخول'); return; }
+      state.stu = { code, student: j.student, exams: j.exams || [], gradesOn: j.gradesOn !== false };
+    } else {
+      const d = DB.load(), st = d.students.find(s => String(s.code).toUpperCase() === code);
+      if (!st) { err('كود الطالب غير موجود'); return; }
+      const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
+      const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
+      const P = Object.assign({}, PORTAL_DEF, d.portal || {});
+      state.stu = { code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: !!(P.grades || P.school || P.exams) };
+    }
+    state.pendingCode = code; state.view = 'studentHome'; render();
+  } catch (x) { err('تعذّر الاتصال بالخادم'); }
+  finally { const b = $('#st-go'); if (b) { b.disabled = false; b.textContent = 'دخول'; } }
 }
-
+function studentExitAll() { stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
+function viewStudentHome() {
+  const u = state.stu; if (!u) return viewLanding();
+  const hasExam = u.exams.length > 0, gradesLocked = hasExam || !u.gradesOn;
+  const tile = (on, icon, title, sub, click, lockMsg) => `<div class="role-card" style="${on ? '' : 'opacity:.6;pointer-events:none;box-shadow:none'}" ${on ? `onclick="${click}"` : 'aria-disabled="true"'}>
+      <span class="ico" style="${on ? '' : 'background:var(--surface3);color:var(--muted)'}">${ico(on ? icon : 'lock', 'lg')}</span>
+      <h3>${title}</h3>
+      <p>${on ? sub : lockMsg}</p>
+      ${on ? '' : '<span class="badge badge-gray" style="margin-top:10px;position:relative">🔒 مقفلة</span>'}
+    </div>`;
+  return `<header class="topbar"><div class="container topbar-inner">
+    <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>${esc(u.student.name)}</span></div>
+    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="studentExitAll()">${ico('logout')} خروج</button></div>
+  </div></header>
+  <div class="landing"><div class="hero" style="max-width:760px;width:100%">
+    <h1 style="font-size:clamp(1.6rem,5vw,2.2rem)">أهلاً ${esc(u.student.name.split(' ')[0])}</h1>
+    <p style="margin-bottom:18px">اختر ما تريد</p>
+    <div class="role-grid">
+      ${tile(hasExam, 'clipboard', 'الاختبار الإلكتروني', u.exams.length > 1 ? u.exams.length + ' اختبارات متاحة' : esc(u.exams[0] ? u.exams[0].title : ''), 'stuOpenExam()', 'لا يوجد اختبار مفعّل لك الآن')}
+      ${tile(!gradesLocked, 'barChart', 'معاينة الدرجات', 'درجاتك الشهرية والفصلية ونتائج الاختبارات', 'stuOpenGrades()', hasExam ? 'مقفلة أثناء وجود اختبار مفعّل — أكمل اختبارك أولاً' : 'غير متاحة حالياً')}
+    </div>
+  </div></div>`;
+}
+function stuOpenExam() {
+  const u = state.stu; if (!u || !u.exams.length) return;
+  if (u.exams.length === 1) return startExam(u.exams[0].id);
+  openModal(`<div class="modal"><div class="modal-head"><h3>${ico('clipboard')} اختر الاختبار</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${u.exams.map(x => `<button class="btn btn-secondary btn-block" style="margin-bottom:8px;justify-content:flex-start" onclick="closeModal();startExam('${x.id}')">${esc(x.title)} · ${x.duration} د</button>`).join('')}</div></div>`);
+}
+async function stuOpenGrades() {
+  const u = state.stu; if (!u) return;
+  if (SRV.on) return srvShowGrades(u.code, m => toast(m, 'error'));
+  const d = DB.load(), st = d.students.find(s => s.id === u.student.id); if (!st) return;
+  state.card = buildStudentCard(d, st, d.results || []); state.view = 'studentGrades'; render();
+}
 async function srvStartExam(examId) {
   const err = m => { const e = $('#err'); if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
   const code = ($('#st-code') ? $('#st-code').value : (state.pendingCode || '')).trim().toUpperCase();
@@ -3037,7 +3061,7 @@ async function srvSubmit() {
   const { exam, questions } = state.activeExam;
   try {
     const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, answers: state.answers }); const j = await r.json();
-    if (!r.ok) { toast(j.error || 'تعذّر تسليم الاختبار', 'error'); state.view = 'studentPortal'; render(); return; }
+    if (!r.ok) { toast(j.error || 'تعذّر تسليم الاختبار', 'error'); studentExitAll(); return; }
     state.lastResult = { res: j.res, review: j.review, exam, questions: questions.map((q, i) => ({ ...q, correct: (j.review[i] || {}).correct })) }; state.view = 'studentResult'; render();
   } catch (e) { toast('تعذّر الاتصال بالخادم — حاول التسليم مرة أخرى', 'error'); startExamTimer(60); }
 }
@@ -3131,7 +3155,7 @@ function buildStudentCard(d, st, results) {
 
 function viewStudentGrades() {
   const c = state.card || { registers: [], exams: [] };
-  const exit = "state.card=null;state.pendingCode='';go('studentPortal')";
+  const exit = "studentExitAll()", back = state.stu ? "state.card=null;go('studentHome')" : exit;
   const val = (v, max) => v === null || v === undefined ? '<span class="text-muted">—</span>' : `<b class="${max && +v < max / 2 ? 'text-rose' : ''}">${esc(v)}</b>${max ? `<span class="text-muted"> / ${max}</span>` : ''}`;
   const regHtml = r => `<div class="card cut-sm mt-16"><h3 style="margin-bottom:12px">${ico('calc')} ${esc(r.title)}</h3>
     ${r.cols.map(x => `<div class="row between" style="padding:10px 4px;border-bottom:1px solid var(--border)"><span style="font-weight:600">${esc(x.name)}</span><span style="font-size:1.05rem">${val(x.val, x.max)}</span></div>`).join('')}
@@ -3143,19 +3167,19 @@ function viewStudentGrades() {
   const empty = !c.registers.length && !c.exams.length;
   return `<header class="topbar"><div class="container topbar-inner">
     <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>درجاتي</span></div>
-    <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="${exit}">${ico('logout')} خروج</button></div>
+    <div class="row">${Theme.btn()}${state.stu ? `<button class="btn btn-ghost btn-sm" onclick="${back}">رجوع</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="${exit}">${ico('logout')} خروج</button></div>
   </div></header>
   <div class="container" style="max-width:720px;margin:20px auto 40px">
     <div class="card cut glow" style="text-align:center;padding:22px">
       <div class="empty-ico" style="margin-bottom:10px">${ico('award', 'xl')}</div>
       <h2 style="font-size:1.35rem">${esc(c.name || '')}</h2>
       <div class="hint">${esc(c.cls || '')}${c.school ? ' · ' + esc(c.school) : ''}</div>
-      <p class="hint mt-8">لا يوجد اختبار مفعّل لك الآن — هذه درجاتك المسجّلة حتى اليوم.</p>
+      <p class="hint mt-8">درجاتك المسجّلة حتى اليوم</p>
     </div>
     ${c.registers.map(regHtml).join('')}
     ${exHtml}
     ${empty ? `<div class="card empty cut mt-16"><div class="empty-ico">${ico('fileText', 'xl')}</div><h3>لا توجد درجات منشورة بعد</h3></div>` : ''}
-    <div class="text-center mt-24"><button class="btn btn-primary btn-lg" onclick="${exit}">${ico('logout')} خروج</button></div>
+    <div class="text-center mt-24 row" style="justify-content:center;gap:10px">${state.stu ? `<button class="btn btn-secondary btn-lg" onclick="${back}">رجوع</button>` : ''}<button class="btn btn-primary btn-lg" onclick="${exit}">${ico('logout')} خروج</button></div>
   </div>`;
 }
 
@@ -3254,7 +3278,7 @@ function viewStudentResult() {
   const r = state.lastResult; const st = state.student;
   const pct = Math.round(r.res.score / r.res.total * 100);
   const pass = pct >= 50;
-  const exitTarget = state.isPreview ? "state.isPreview=false;go('teacher')" : "go('studentPortal')";
+  const exitTarget = state.isPreview ? "state.isPreview=false;go('teacher')" : "studentExitAll()";
 
   return `<header class="topbar"><div class="container topbar-inner">
     <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>نتيجة الاختبار</span></div>

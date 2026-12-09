@@ -16,7 +16,8 @@ export default async function handler(req, res) {
 
     res.status(200).json({
       student: { id: st.id, name: st.name },
-      exams: avail.map(x => ({ id: x.id, title: x.title, duration: x.duration }))
+      exams: avail.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
+      gradesOn: (() => { const P = Object.assign({ grades: true, school: false, exams: true }, d.portal || {}); return !!(P.grades || P.school || P.exams); })()
     });
   });
 }
