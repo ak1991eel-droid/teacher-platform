@@ -10,11 +10,9 @@ export default async function handler(req, res) {
     const st = studentByCode(d, body(req).code);
     if (!st) { await fail(k); return res.status(404).json({ error: 'كود الطالب غير موجود' }); }
 
-    const ok = classExams(d, st);
-    if (!ok.length) return res.status(404).json({ error: 'لا يوجد اختبار مفعّل لصفك حالياً' });
+    // إن لم يوجد اختبار متاح تُرجع قائمة فارغة، فيفتح المتصفح صفحة درجات الطالب
     const taken = await takenIds(st.id);
-    const avail = ok.filter(x => !taken.has(x.id));
-    if (!avail.length) return res.status(409).json({ error: 'لقد قمت بتسليم جميع الاختبارات المتاحة' });
+    const avail = classExams(d, st).filter(x => !taken.has(x.id));
 
     res.status(200).json({
       student: { id: st.id, name: st.name },
