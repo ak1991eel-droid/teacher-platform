@@ -6,8 +6,8 @@ export default async function handler(req, res) {
 
   await run(res, async () => {
     if (req.method === 'GET') {
-      const d = await loadData();
-      if (d) d.results = await allResults();
+      const [d, results] = await Promise.all([loadData(), allResults()]);
+      if (d) d.results = results;
       return res.status(200).json({ data: d });
     }
 
