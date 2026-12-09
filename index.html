@@ -2283,7 +2283,7 @@ function secMonitor() {
   const pick = (key, label, val) => `<button class="btn ${val ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="openResPick('${key}', ${JSON.stringify(scopeIds).replace(/"/g, "'")}, 'monStage')">${ico('school')} ${esc(val || label)}</button>`;
   return head + `<div class="card cut-sm mb-16"><div class="row between wrap" style="gap:12px">
       <div class="row wrap" style="gap:8px;flex:1;min-width:260px"><div class="field" style="margin:0;min-width:220px;flex:1"><select onchange="state.monExam=this.value;MON.tick=0;render()">${exams.map(e => `<option value="${e.id}" ${e.id === ex.id ? 'selected' : ''}>${e.active ? '● ' : '○ '}${esc(e.title)}</option>`).join('')}</select></div>
-        ${pick('monStage', 'المرحلة', stg)}${pick('monSec', 'الشعبة', sec)}${filtered ? `<button class="btn btn-ghost btn-sm" onclick="state.monStage='';state.monSec='';render()">✕ إلغاء التصفية</button>` : ''}</div>
+        ${pick('monStage', 'المرحلة', stg)}${pick('monSec', 'الشعبة', sec)}</div>
       <div class="row wrap" style="gap:8px">
         <button class="btn ${ex.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleExamActive('${ex.id}')">${ex.active ? 'إيقاف الاختبار' : 'تفعيل الاختبار'}</button>
         <button class="btn btn-secondary btn-sm" onclick="monExtend('',5)">+5 د ${filtered ? 'للمعروضين' : 'للجميع'}</button>
