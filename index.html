@@ -520,6 +520,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
   alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
@@ -2148,11 +2149,15 @@ function saveBulkStudents() {
 }
 
 /* ===== الاختبارات والنتائج والشفهي ===== */
+function gradesVisBtn() {
+  const on = portalOpt('visible') !== false;
+  return `<button class="btn ${on ? 'btn-secondary' : 'btn-ghost'}" title="إظهار أو إخفاء معاينة الدرجات في واجهة الطالب" onclick="setPortal('visible', ${!on})">${ico(on ? 'eye' : 'eyeOff')} معاينة الدرجات: ${on ? 'ظاهرة' : 'مخفية'}</button>`;
+}
 function secExams() {
   const d = DB.load();
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('clipboard', 'lg')}</div><div><h2>الاختبارات الإلكترونية</h2><div class="desc">${d.exams.length} اختبار منشأ</div></div></div>
-    <button class="btn btn-primary" onclick="openExamModal()">${ico('plus')} إنشاء اختبار</button>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${gradesVisBtn()}<button class="btn btn-primary" onclick="openExamModal()">${ico('plus')} إنشاء اختبار</button></div>
   </div>
   ${d.exams.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3><p class="text-muted">أنشئ اختباراً إلكترونياً من أسئلة بنك الأسئلة</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th>عنوان الاختبار</th><th>الصف</th><th>الأسئلة</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>${d.exams.map((e, i) => {
@@ -3075,6 +3080,9 @@ function secSettings() {
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('award')} صفحة درجات الطالب</h3>
     <p class="hint mb-16">عندما يُدخل الطالب كوده ولا يوجد اختبار مفعّل لصفه، تُفتح له صفحة درجاته. اختر ما يظهر فيها:</p>
     ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ['school', 'سجل المدرسة'], ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
+    <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
+    <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('visible') !== false ? 'checked' : ''} onchange="setPortal('visible',this.checked)"> إظهار معاينة الدرجات للطلاب</label>
+    <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('lockDuringExam') ? 'checked' : ''} onchange="setPortal('lockDuringExam',this.checked)"> قفل معاينة الدرجات أثناء وجود اختبار مفعّل لم يسلّمه الطالب</label>
     <p class="hint mt-8">لإخفاء عمود معيّن عن الطلاب (مثل درجة لم تكتمل بعد): من سجل الدرجات اضغط ⚙ ← «إخفاء الدرجة» بجانب العمود.</p>
   </div>
   ${SRV.on ? `<div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('clock')} النسخ التلقائية (حماية البيانات)</h3>
@@ -3092,10 +3100,11 @@ function secSettings() {
     <button class="btn btn-danger" onclick="resetData()">${ico('trash')} إعادة ضبط المصنع (بيانات افتراضية)</button>
   </div>`;
 }
-const portalOpt = k => Object.assign({ grades: true, school: false, exams: true }, DB.load().portal || {})[k];
+const portalOpt = k => Object.assign({}, PORTAL_DEF, DB.load().portal || {})[k];
 function setPortal(k, v) {
-  const d = DB.load(); d.portal = Object.assign({ grades: true, school: false, exams: true }, d.portal || {}, { [k]: v });
-  DB.save(d); toast('تم حفظ إعدادات صفحة الطالب', 'success');
+  const d = DB.load(); d.portal = Object.assign({}, PORTAL_DEF, d.portal || {}, { [k]: v });
+  DB.save(d); toast(k === 'visible' ? (v ? 'معاينة الدرجات ظاهرة للطلاب الآن' : 'تم إخفاء معاينة الدرجات عن الطلاب') : 'تم حفظ إعدادات صفحة الطالب', 'success');
+  if (k === 'visible') render();
 }
 function saveSettings() {
   const d = DB.load(); d.schoolName = $('#set-school').value.trim();
@@ -3271,7 +3280,7 @@ function renderStudentAcademicCard(st) {
 
 function viewStudentLogin() { return viewLanding(); }
 /* ===== واجهة الطالب: الاختبار + معاينة الدرجات (بنفس الكود) ===== */
-const PORTAL_DEF = { grades: true, school: false, exams: true };
+const PORTAL_DEF = { grades: true, school: false, exams: true, visible: true, lockDuringExam: false };
 async function studentEnter() {
   const e = $('#err'), btn = $('#st-go');
   const err = m => { if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
@@ -3282,14 +3291,14 @@ async function studentEnter() {
     if (SRV.on) {
       const r = await J('/api/student/login', { code }); const j = await r.json().catch(() => ({}));
       if (!r.ok) { err(j.error || 'تعذّر الدخول'); return; }
-      state.stu = { code, student: j.student, exams: j.exams || [], gradesOn: j.gradesOn !== false };
+      state.stu = { code, student: j.student, exams: j.exams || [], gradesOn: j.gradesOn !== false, lockDuringExam: !!j.lockDuringExam };
     } else {
       const d = DB.load(), st = d.students.find(s => String(s.code).toUpperCase() === code);
       if (!st) { err('كود الطالب غير موجود'); return; }
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
       const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
-      state.stu = { code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: !!(P.grades || P.school || P.exams) };
+      state.stu = { code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam };
     }
     state.pendingCode = code; state.view = 'studentHome';
     try { sessionStorage.setItem('stu_code', code); } catch (x) {}
@@ -3302,19 +3311,21 @@ async function studentRefresh() {
   try {
     if (SRV.on) {
       const r = await J('/api/student/login', { code: u.code }); if (!r.ok) return;
-      const j = await r.json(); u.exams = j.exams || []; u.gradesOn = j.gradesOn !== false;
+      const j = await r.json(); u.exams = j.exams || []; u.gradesOn = j.gradesOn !== false; u.lockDuringExam = !!j.lockDuringExam;
     } else {
       const d = DB.load(), taken = new Set((d.results || []).filter(r => r.studentId === u.student.id).map(r => r.examId));
       const st = d.students.find(x => x.id === u.student.id) || {};
       u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
+      const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.school || P.exams); u.lockDuringExam = !!P.lockDuringExam;
     }
+    if (state.view === 'studentGrades' && (!u.gradesOn || (u.exams.length && u.lockDuringExam))) { state.view = 'studentHome'; state.card = null; toast(u.gradesOn ? 'تم تفعيل اختبار لك — أكمل اختبارك أولاً' : 'أخفى المدرس معاينة الدرجات حالياً', 'info'); render(); return; }
     if (state.view === 'studentHome' && !document.querySelector('#modal-root')) render();
   } catch (e) {}
 }
 /* تحديث لحظي لواجهة الطالب: كل ثانيتين يسأل الخادم «هل تغيّر شيء؟» (طلب صغير جداً)، فإن تغيّر تتحدث الواجهة فوراً */
 let _pulseBusy = false;
 setInterval(async () => {
-  if (state.view !== 'studentHome' || document.hidden || _pulseBusy || !state.stu) return;
+  if ((state.view !== 'studentHome' && state.view !== 'studentGrades') || document.hidden || _pulseBusy || !state.stu) return;
   if (!SRV.on) return studentRefresh();
   _pulseBusy = true;
   try {
@@ -3326,7 +3337,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 function studentExitAll() { try { sessionStorage.removeItem('stu_code'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
 function viewStudentHome() {
   const u = state.stu; if (!u) return viewLanding();
-  const hasExam = u.exams.length > 0, gradesLocked = hasExam || !u.gradesOn;
+  const hasExam = u.exams.length > 0, examLock = hasExam && u.lockDuringExam, gradesLocked = examLock || !u.gradesOn;
   const tile = (on, icon, title, sub, click, lockMsg) => `<div class="role-card" style="${on ? '' : 'opacity:.6;pointer-events:none;box-shadow:none'}" ${on ? `onclick="${click}"` : 'aria-disabled="true"'}>
       <span class="ico" style="${on ? '' : 'background:var(--surface3);color:var(--muted)'}">${ico(on ? icon : 'lock', 'lg')}</span>
       <h3>${title}</h3>
@@ -3342,7 +3353,7 @@ function viewStudentHome() {
     <p style="margin-bottom:18px">اختر ما تريد</p>
     <div class="role-grid">
       ${tile(hasExam, 'clipboard', 'الاختبار الإلكتروني', u.exams.length > 1 ? u.exams.length + ' اختبارات متاحة' : esc(u.exams[0] ? u.exams[0].title : ''), 'stuOpenExam()', 'لا يوجد اختبار مفعّل لك الآن')}
-      ${tile(!gradesLocked, 'barChart', 'معاينة الدرجات', 'درجاتك الشهرية والفصلية ونتائج الاختبارات', 'stuOpenGrades()', hasExam ? 'مقفلة أثناء وجود اختبار مفعّل — أكمل اختبارك أولاً' : 'غير متاحة حالياً')}
+      ${tile(!gradesLocked, 'barChart', 'معاينة الدرجات', 'درجاتك الشهرية والفصلية ونتائج الاختبارات', 'stuOpenGrades()', examLock ? 'مقفلة أثناء وجود اختبار مفعّل — أكمل اختبارك أولاً' : 'مخفية حالياً من قبل المدرس')}
     </div>
   </div></div>`;
 }
@@ -3373,7 +3384,8 @@ async function stuOpenGrades() {
   const u = state.stu; if (!u) return;
   if (SRV.on) return srvShowGrades(u.code, m => toast(m, 'error'));
   await studentRefresh();
-  if (state.stu.exams.length) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); return; }
+  if (state.stu.exams.length && state.stu.lockDuringExam) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); return; }
+  if (!state.stu.gradesOn) { toast('معاينة الدرجات مخفية حالياً من قبل المدرس', 'info'); return; }
   const d = DB.load(), st = d.students.find(s => s.id === u.student.id); if (!st) return;
   state.card = buildStudentCard(d, st, d.results || []); state.view = 'studentGrades'; render();
 }
@@ -3509,7 +3521,7 @@ function buildStudentCard(d, st, results) {
     return { examId: r.examId, title: ex.title || 'اختبار', score: r.score, total: r.total, date: r.date, canReview: !!ex.id && (m === 'now' || (m === 'after' && !ex.active)) };
   }) : [];
   return {
-    enabled: !!(P.grades || P.school || P.exams),
+    enabled: P.visible !== false && !!(P.grades || P.school || P.exams),
     name: st.name, cls: cls ? cls.name + (cls.section ? ' - ' + cls.section : '') : '',
     school: d.schoolName || '', registers, exams
   };
