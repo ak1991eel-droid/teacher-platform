@@ -3378,8 +3378,14 @@ function viewStudentResult() {
 /* ===== التهيئة عند التشغيل ===== */
 /* بوابة المدرّس مخفية عن الصفحة الرئيسية: تُفتح فقط من الرابط الخاص  /#teacher */
 const TEACHER_HASH = '#teacher';
-function openTeacherFromHash() {
-  if (location.hash === TEACHER_HASH && state.view !== 'teacher') { state.view = 'teacherLogin'; render(); }
+async function openTeacherFromHash() {
+  if (location.hash !== TEACHER_HASH || state.view === 'teacher') return;
+  let tabOk = false; try { tabOk = sessionStorage.getItem('ct_tab') === '1'; } catch (e) {}
+  // جلسة صالحة في نفس التبويب: ادخل مباشرة بدون كلمة المرور
+  if (SRV.on && SRV.teacher && tabOk) {
+    try { await srvLoad(); state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' }; state.view = 'teacher'; state.currentSection = 'dashboard'; render(); return; } catch (e) {}
+  }
+  state.view = 'teacherLogin'; render();
 }
 window.addEventListener('hashchange', openTeacherFromHash);
 function safeInitApp() {
