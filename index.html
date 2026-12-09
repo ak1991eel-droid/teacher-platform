@@ -2317,9 +2317,8 @@ function openResPick(key, onlyClassIds, stageKey) {
   if (!isStage && stageKey && state[stageKey]) cls = cls.filter(c => c.name === state[stageKey]);
   const items = [...new Set(cls.map(c => (c[isStage ? 'name' : 'section'] || '').trim()).filter(Boolean))];
   const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
-  openModal(`<div class="modal sheet"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+  openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body" style="max-height:60vh;overflow:auto">${row('', isStage ? 'كل المراحل' : 'كل الشعب')}${items.length ? items.map(n => row(n, n)).join('') : '<p class="text-muted">لا توجد خيارات مسجّلة</p>'}</div></div>`);
-  $('#modal-root').classList.add('bottom');
 }
 function secResults() {
   const d = DB.load(); const r = resFiltered(d);
