@@ -880,7 +880,7 @@ async function teacherLogin() {
     try {
       const r = await J('/api/login', { username: un, password: pw });
       if (!r.ok) { const j = await r.json().catch(() => ({})); e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
-      SRV.teacher = true; await srvLoad();
+      SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
       try { sessionStorage.setItem('ct_tab', '1'); history.replaceState(null, '', location.pathname + location.search + TEACHER_HASH); } catch (x) {}
       state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
       state.view = 'teacher'; state.currentSection = 'dashboard'; render();
@@ -1004,8 +1004,10 @@ function syncBadge() {
 }
 function retrySync() { if (!SRV.teacher) return openReloginModal(); if (DB.data) DB.saveLocal(); }
 let _retryT = null;
+const getVer = () => { try { const v = parseInt(localStorage.getItem('ct_ver'), 10); return Number.isInteger(v) ? v : 0; } catch (e) { return 0; } };
+const setVer = v => { try { localStorage.setItem('ct_ver', String(v | 0)); } catch (e) {} };
 DB.queuePush = function (str) {
-  if (!SRV.on) return;
+  if (!SRV.on || DB._mute) return;
   if (!SRV.teacher) {
     // المدرّس يعمل لكن الجلسة انتهت: احفظ محلياً واطلب كلمة المرور ثم ارفع
     if (state.view === 'teacher' && state.teacher) { setDirty(true); syncUI('err'); openReloginModal(); }
@@ -1014,10 +1016,14 @@ DB.queuePush = function (str) {
   _pending = true; setDirty(true); syncUI('saving'); clearTimeout(_pushT); clearTimeout(_retryT);
   _pushT = setTimeout(async () => {
     try {
-      const r = await fetch('/api/data', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"data":' + str + ',"knownResultIds":' + JSON.stringify([...DB.known]) + '}' });
+      const arch = !!DB._archive; DB._archive = false;
+      const r = await fetch('/api/data', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"data":' + str + ',"knownResultIds":' + JSON.stringify([...DB.known]) + ',"baseVer":' + getVer() + ',"archive":' + arch + '}' });
       if (r.status === 401) { SRV.teacher = false; syncUI('err'); openReloginModal(); return; }
+      if (r.status === 409) { const j = await r.json(); syncUI('err'); openConflictModal(j); return; }
+      if (r.status === 426) { syncUI('err'); toast('هذه الصفحة قديمة — اضغط F5 لتحديثها، وتعديلاتك محفوظة', 'error'); return; }
       if (!r.ok) throw new Error('save ' + r.status);
       const j = await r.json();
+      if (Number.isInteger(j.ver)) setVer(j.ver);
       if (j.results && DB.data) { DB.data.results = j.results; DB.known = new Set(j.results.map(x => x.id)); }
       setDirty(false); syncUI('ok');
     } catch (e) {
@@ -1026,6 +1032,50 @@ DB.queuePush = function (str) {
     } finally { _pending = false; }
   }, 700);
 };
+/* تعارض: الخادم فيه نسخة أحدث (من جهاز آخر). لا شيء يضيع: نسخة هذا الجهاز حُفظت في سجل الخادم */
+function openConflictModal(j) {
+  if (document.getElementById('conflict')) return;
+  window._conflict = j;
+  openModal(`<div class="modal" id="conflict"><div class="modal-head"><h3>${ico('alert')} يوجد تعديل أحدث على الخادم</h3></div>
+    <div class="modal-body"><p style="line-height:1.8">البيانات على الخادم تغيّرت من جهاز أو صفحة أخرى بعد أن فتحت هذه الصفحة. <b>لم يُحذف شيء</b>: نسختك ونسخة الخادم محفوظتان معاً في «النسخ التلقائية».</p>
+    <p class="hint mt-8">اختر أي نسخة تريد العمل عليها الآن، ويمكنك استعادة الأخرى لاحقاً من الإعدادات ← النسخ التلقائية.</p></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="resolveConflict('server')">استخدام نسخة الخادم</button><button class="btn btn-secondary" onclick="resolveConflict('mine')">اعتماد نسخة هذا الجهاز</button></div></div>`);
+  $('#modal-root').onclick = null;
+}
+function resolveConflict(which) {
+  const j = window._conflict || {}; closeModal();
+  setVer(j.ver || 0);
+  if (which === 'mine') { DB._archive = true; DB.saveLocal(); toast('جارٍ اعتماد نسخة هذا الجهاز', 'success'); return; }
+  if (j.data && Array.isArray(j.data.teachers)) {
+    DB._mute = true;
+    try { localStorage.setItem(DB.KEY, JSON.stringify(j.data)); DB.init(); } finally { DB._mute = false; }
+    DB.known = new Set((j.data.results || []).map(x => x.id));
+    setDirty(false); syncUI('ok'); render(); toast('تم تحميل نسخة الخادم', 'success');
+  }
+}
+async function openHistoryModal() {
+  try {
+    const r = await fetch('/api/history', { cache: 'no-store' });
+    if (r.status === 401) { SRV.teacher = false; return openReloginModal(); }
+    const j = await r.json(); const list = j.list || [];
+    const RS = { auto: 'تلقائية', override: 'قبل الاستبدال', 'conflict-local': 'نسخة جهاز (تعارض)', 'before-restore': 'قبل الاستعادة' };
+    const fmt = t => new Date(t).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' });
+    openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('clock')} النسخ التلقائية</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+      <div class="modal-body"><p class="hint mb-16">يحفظ النظام نسخة تلقائياً كل 10 دقائق من العمل، وفوراً قبل أي حذف أو استبدال. تبقى آخر 200 نسخة، ونسخة واحدة لكل يوم دائماً. عند الاستعادة تُحفظ النسخة الحالية أولاً، فيمكنك التراجع.</p>
+      ${list.length ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الطلاب</th><th>الصفوف</th><th>الأسئلة</th><th>طلاب لهم درجات</th><th></th></tr></thead><tbody>${list.map(h => `<tr><td>${fmt(h.created_at)}</td><td><span class="badge badge-gray">${RS[h.reason] || esc(h.reason || '')}</span></td><td>${h.students}</td><td>${h.classes}</td><td>${h.questions}</td><td>${h.graded}</td><td><button class="btn btn-sm btn-secondary" onclick="restoreHistory(${h.id})">استعادة</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">لا توجد نسخ بعد — ستظهر هنا بعد أول حفظ.</p>'}
+      </div></div>`);
+  } catch (e) { toast('تعذّر تحميل النسخ', 'error'); }
+}
+function restoreHistory(id) {
+  confirmDialog('استعادة هذه النسخة؟ ستُحفظ النسخة الحالية أولاً في السجل، فيمكنك الرجوع إليها.', async () => {
+    try {
+      const r = await J('/api/history', { id }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.error || 'تعذّرت الاستعادة', 'error'); return; }
+      setDirty(false); await srvLoad();
+      state.teacher = (DB.data.teachers || [])[0] || state.teacher; render(); toast('تمت استعادة النسخة', 'success');
+    } catch (e) { toast('تعذّر الاتصال بالخادم', 'error'); }
+  }, 'استعادة');
+}
 function openReloginModal() {
   if (document.getElementById('relogin')) return;
   openModal(`<div class="modal" id="relogin"><div class="modal-head"><h3>${ico('lock')} انتهت الجلسة</h3></div>
@@ -1060,10 +1110,56 @@ async function srvLoad() {
   }
   const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw new Error('load');
   const j = await r.json();
+  setVer(j.ver || 0);
   if (j.data && Array.isArray(j.data.teachers)) {
-    try { localStorage.setItem(DB.KEY, JSON.stringify(j.data)); } catch (e) {}
-    DB.init(); DB.known = new Set((j.data.results || []).map(x => x.id));
+    DB._mute = true;
+    try { localStorage.setItem(DB.KEY, JSON.stringify(j.data)); DB.init(); } catch (e) {} finally { DB._mute = false; }
+    DB.known = new Set((j.data.results || []).map(x => x.id));
   } else { DB.known = new Set(); DB.queuePush(JSON.stringify(DB.data)); }
+}
+/* ===== النتائج المباشرة: تصل للمدرّس خلال أجزاء من الثانية ===== */
+const LIVE = { on: false, cursor: '', inprog: new Map(), fresh: new Set(), ok: false };
+const liveSleep = ms => new Promise(r => setTimeout(r, ms));
+const liveWanted = () => SRV.on && SRV.teacher && state.view === 'teacher';
+function liveRerender() {
+  if (!['results', 'dashboard'].includes(state.currentSection) || document.querySelector('#modal-root')) return;
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+async function startLive() {
+  if (LIVE.on) return; LIVE.on = true;
+  while (liveWanted()) {
+    if (document.hidden) { await liveSleep(800); continue; }
+    try {
+      const r = await fetch('/api/live?since=' + encodeURIComponent(LIVE.cursor), { cache: 'no-store' });
+      if (r.status === 401) { SRV.teacher = false; break; }
+      if (!r.ok) throw new Error('live');
+      const j = await r.json(); LIVE.ok = true;
+      if (j.snapshot) { LIVE.inprog = new Map(); }
+      (j.attempts || []).forEach(a => LIVE.inprog.set(a.student_id + '|' + a.exam_id, a.started_at));
+      const cur = DB.data.results || (DB.data.results = []), have = new Set(cur.map(x => x.id));
+      const added = (j.results || []).filter(x => x && !have.has(x.id));
+      (j.results || []).forEach(x => LIVE.inprog.delete(x.studentId + '|' + x.examId));
+      added.forEach(x => { cur.push(x); DB.known.add(x.id); LIVE.fresh.add(x.id); });
+      LIVE.cursor = j.cursor || LIVE.cursor;
+      if (added.length) {
+        const d = DB.data, x = added[added.length - 1], st = d.students.find(s => s.id === x.studentId);
+        toast(added.length > 1 ? `📥 ${added.length} نتائج جديدة` : `📥 ${st ? st.name : 'طالب'}: ${x.score} / ${x.total}`, 'success');
+        setTimeout(() => { added.forEach(a => LIVE.fresh.delete(a.id)); liveRerender(); }, 6000);
+      }
+      if (added.length || (j.attempts || []).length || j.snapshot) liveRerender();
+    } catch (e) { LIVE.ok = false; await liveSleep(2000); }
+  }
+  LIVE.on = false; LIVE.cursor = '';
+}
+function liveBox() {
+  if (!SRV.on) return '';
+  const d = DB.load(), done = new Set((d.results || []).map(r => r.studentId + '|' + r.examId));
+  const prog = [...LIVE.inprog.keys()].filter(k => !done.has(k));
+  const names = prog.map(k => (d.students.find(s => s.id === k.split('|')[0]) || {}).name).filter(Boolean);
+  return `<div class="card cut-sm mb-16" style="padding:14px 18px"><div class="row between wrap" style="gap:10px">
+    <div class="row" style="gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:${LIVE.ok ? '#10b981' : '#f59e0b'};box-shadow:0 0 0 4px ${LIVE.ok ? 'rgba(16,185,129,.2)' : 'rgba(245,158,11,.2)'}"></span><b>${LIVE.ok ? 'مباشر — النتائج تصل فور التسليم' : 'جارٍ الاتصال المباشر...'}</b></div>
+    <div class="row wrap" style="gap:8px"><span class="badge badge-amber">يمتحن الآن: ${prog.length}</span><span class="badge badge-emerald">سلّم: ${(d.results || []).length}</span></div>
+  </div>${names.length ? `<div class="hint mt-8">⏳ ${names.slice(0, 40).map(esc).join('، ')}${names.length > 40 ? ' … +' + (names.length - 40) : ''}</div>` : ''}</div>`;
 }
 async function srvPollResults() {
   if (!(SRV.on && SRV.teacher) || _pending || state.view !== 'teacher') return;
@@ -1094,10 +1190,10 @@ async function initServer() {
         state.view = 'teacher'; state.currentSection = 'dashboard';
       }
     }
-    setInterval(srvPollResults, 20000); render();
+    setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); render(); if (liveWanted()) startLive();
   } catch (e) {}
 }
-function setSection(s) { setRegister(s === 'school' ? 'school' : 'grades'); state.currentSection = s; if (s === 'results') srvPollResults(); closeSidebar(); render(); }
+function setSection(s) { setRegister(s === 'school' ? 'school' : 'grades'); state.currentSection = s; if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
@@ -2107,10 +2203,12 @@ function secResults() {
     <div class="ttl-row"><div class="page-head-ico">${ico('barChart', 'lg')}</div><div><h2>نتائج الاختبارات</h2><div class="desc">${r.length} نتيجة مسجّلة</div></div></div>
     <div class="row wrap" style="gap:6px">${clsBtns}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
   </div>
+  ${liveBox()}
   ${r.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('barChart', 'xl')}</div><h3>${(d.results || []).length ? 'لا توجد نتائج لهذا الاختيار' : 'لا توجد نتائج بعد'}</h3><p class="text-muted">${(d.results || []).length ? 'غيّر المرحلة أو الشعبة لعرض نتائج أخرى' : 'ستظهر نتائج الطلاب تلقائياً فور تسليم اختباراتهم'}</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th style="cursor:pointer" title="تغيير اتجاه الفرز" onclick="toggleSort()">الطالب ${sortMark()}</th><th>الدرجة</th><th>التاريخ</th><th></th></tr></thead><tbody>${sortRes(d, r).map((x, i) => {
     const st = d.students.find(s => s.id === x.studentId); const ex = d.exams.find(e => e.id === x.examId);
-    return `<tr><td>${i + 1}</td><td><b>${esc(st ? st.name : '—')}</b></td><td>${x.score}/${x.total}</td><td class="text-muted">${x.date}</td><td><button class="icon-btn del" onclick="delResult('${x.id}')">${ico('trash')}</button></td></tr>`;
+    const fr = LIVE.fresh.has(x.id), pct = x.total ? Math.round(x.score / x.total * 100) : 0;
+    return `<tr style="${fr ? 'background:rgba(16,185,129,.16);transition:background 1s' : ''}"><td>${i + 1}</td><td><b>${esc(st ? st.name : '—')}</b>${fr ? ' <span class="badge badge-emerald">جديد</span>' : ''}${ex ? `<br><small class="text-muted">${esc(ex.title)}</small>` : ''}</td><td><b>${x.score}/${x.total}</b> <span class="badge ${pct >= 50 ? 'badge-emerald' : 'badge-rose'}">${pct}%</span></td><td class="text-muted">${x.date}</td><td><button class="icon-btn del" onclick="delResult('${x.id}')">${ico('trash')}</button></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 /* ===== ترحيل درجات الاختبار إلى سجل الدرجات ===== */
@@ -2854,12 +2952,16 @@ function secSettings() {
     ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ['school', 'سجل المدرسة'], ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
     <p class="hint mt-8">لإخفاء عمود معيّن عن الطلاب (مثل درجة لم تكتمل بعد): من سجل الدرجات اضغط ⚙ ← «إخفاء الدرجة» بجانب العمود.</p>
   </div>
+  ${SRV.on ? `<div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('clock')} النسخ التلقائية (حماية البيانات)</h3>
+    <p class="hint mb-16">لا حاجة لنسخ احتياطي يدوي: الخادم يحفظ نسخة كل 10 دقائق من العمل، وفوراً قبل أي حذف أو استبدال، ولا يسمح لصفحة قديمة بالكتابة فوق بيانات أحدث.</p>
+    <button class="btn btn-secondary" onclick="openHistoryModal()">${ico('clock')} عرض النسخ واستعادتها</button>
+  </div>` : ''}
   <div class="card cut-sm"><h3 style="margin-bottom:14px">${ico('download')} النسخ الاحتياطي واستعادة البيانات</h3>
     <p class="hint mb-16">احفظ نسخة احتياطية من كافة الصفوف والطلاب والأسئلة والدرجات بصيغة JSON.</p>
     <div class="row wrap">
       <button class="btn btn-secondary" onclick="DB.export()">${ico('download')} تصدير نسخة احتياطية</button>
       <button class="btn btn-secondary" onclick="document.getElementById('imp').click()">${ico('upload')} استيراد نسخة</button>
-      <input type="file" id="imp" accept=".json" style="display:none" onchange="DB.import(this.files[0],()=>{state.view='landing';state.teacher=null;render();toast('تم استيراد البيانات بنجاح','success')})">
+      <input type="file" id="imp" accept=".json" style="display:none" onchange="DB._archive=true;DB.import(this.files[0],()=>{state.view='landing';state.teacher=null;render();toast('تم استيراد البيانات بنجاح','success')})">
     </div>
     <hr style="border-color:var(--border);margin:18px 0">
     <button class="btn btn-danger" onclick="resetData()">${ico('trash')} إعادة ضبط المصنع (بيانات افتراضية)</button>
@@ -2886,7 +2988,7 @@ function changePass() {
 }
 function resetData() {
   confirmDialog('سيتم حذف كافة البيانات الحالية واستعادة البيانات التجريبية الافتراضية. هل أنت متأكد؟', () => {
-    localStorage.removeItem(DB.KEY); DB.init(); toast('تمت إعادة الضبط', 'success'); render();
+    DB._archive = true; localStorage.removeItem(DB.KEY); DB.init(); toast('تمت إعادة الضبط — النسخة السابقة محفوظة في النسخ التلقائية', 'success'); render();
   }, 'إعادة ضبط');
 }
 

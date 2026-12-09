@@ -32,5 +32,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/live.js": {
+      "maxDuration": 20
+    }
+  }
 }
