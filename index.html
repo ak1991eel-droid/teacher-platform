@@ -731,8 +731,10 @@ function copyText(txt, label = 'تم النسخ') {
 function toast(msg, type = 'info') {
   const w = $('#toasts');
   if (!w) return;
+  // لا تكرار: نفس الرسالة الظاهرة حالياً لا تُضاف مرة أخرى
+  if ([...w.children].some(t => t.dataset.msg === String(msg))) return;
   const t = document.createElement('div');
-  t.className = 'toast ' + type;
+  t.className = 'toast ' + type; t.dataset.msg = String(msg);
   t.innerHTML = `${ico(type === 'success' ? 'check' : type === 'error' ? 'alert' : 'sparkles')}<span>${esc(msg)}</span>`;
   w.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.3s'; setTimeout(() => t.remove(), 300); }, 2800);
@@ -927,6 +929,7 @@ function viewTeacherApp() {
         ${navBtn('school', 'calc', 'سجل المدرسة')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
         ${navBtn('exams', 'clipboard', 'الاختبارات')}
+        ${navBtn('monitor', 'eye', 'مراقبة الاختبار')}
         ${navBtn('results', 'barChart', 'النتائج')}
         ${navBtn('reports', 'trending', 'التقارير والنسب')}
         <div class="side-nav-label">النظام</div>
@@ -1115,7 +1118,26 @@ async function srvLoad() {
     DB._mute = true;
     try { localStorage.setItem(DB.KEY, JSON.stringify(j.data)); DB.init(); } catch (e) {} finally { DB._mute = false; }
     DB.known = new Set((j.data.results || []).map(x => x.id));
+    setTimeout(applyAutoPosts, 0);
   } else { DB.known = new Set(); DB.queuePush(JSON.stringify(DB.data)); }
+}
+/* ===== الترحيل التلقائي لدرجات الاختبار إلى سجل الدرجات ===== */
+function applyAutoPosts() {
+  const d = DB.data; if (!d || !Array.isArray(d.results)) return false;
+  const main = (state.regKey === 'school' && d._main) ? d._main : d.grades;
+  if (!main || !Array.isArray(main.columns)) return false;
+  d.autoApplied = d.autoApplied || {}; let ch = false;
+  const leaves = getAllLeafCols(main.columns);
+  d.results.forEach(r => {
+    if (d.autoApplied[r.id]) return;
+    const ex = d.exams.find(e => e.id === r.examId); if (!ex || !ex.postCol || !r.total) return;
+    const col = leaves.find(c => c.id === ex.postCol); if (!col) return;
+    main.cells = main.cells || {}; const row = main.cells[r.studentId] || (main.cells[r.studentId] = {});
+    if (row[col.id] === undefined || row[col.id] === null || row[col.id] === '') row[col.id] = clamp(Math.round(r.score / r.total * (+col.max || 0)), 0, +col.max || 0);
+    d.autoApplied[r.id] = true; ch = true;
+  });
+  if (ch) DB.save(d);
+  return ch;
 }
 /* ===== النتائج المباشرة: تصل للمدرّس خلال أجزاء من الثانية ===== */
 const LIVE = { on: false, cursor: '', inprog: new Map(), fresh: new Set(), ok: false };
@@ -1140,6 +1162,7 @@ async function startLive() {
       const added = (j.results || []).filter(x => x && !have.has(x.id));
       (j.results || []).forEach(x => LIVE.inprog.delete(x.studentId + '|' + x.examId));
       added.forEach(x => { cur.push(x); DB.known.add(x.id); LIVE.fresh.add(x.id); });
+      if (added.length) applyAutoPosts();
       LIVE.cursor = j.cursor || LIVE.cursor;
       if (added.length) {
         const d = DB.data, x = added[added.length - 1], st = d.students.find(s => s.id === x.studentId);
@@ -1198,7 +1221,7 @@ function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
     studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات', school: 'سجل المدرسة',
-    attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
+    attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
   };
   return m[state.currentSection] || '';
 }
@@ -1206,7 +1229,7 @@ function teacherSection() {
   const map = {
     dashboard: secDashboard, questions: secQuestions, classes: secClasses, students: secStudents,
     studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades, school: secGrades,
-    attendance: secAttendance, exams: secExams, results: secResults, reports: secReports, settings: secSettings
+    attendance: secAttendance, exams: secExams, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
   };
   return (map[state.currentSection] || secDashboard)();
 }
@@ -2134,7 +2157,7 @@ function secExams() {
   ${d.exams.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3><p class="text-muted">أنشئ اختباراً إلكترونياً من أسئلة بنك الأسئلة</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th>عنوان الاختبار</th><th>الصف</th><th>الأسئلة</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>${d.exams.map((e, i) => {
     const cls = d.classes.find(c => c.id === e.classId);
-    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b></td><td>${cls ? esc(cls.name) : 'الكل'}</td><td><span class="badge badge-gray">${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><span class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}">${e.active ? 'مفعّل' : 'موقوف'}</span></td><td><div class="t-actions"><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
+    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b></td><td>${cls ? esc(cls.name) : 'الكل'}</td><td><span class="badge badge-gray">${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><button class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}" style="cursor:pointer" title="اضغط للتبديل" onclick="toggleExamActive('${e.id}')">${e.active ? '● مفعّل — إيقاف' : '○ موقوف — تفعيل'}</button></td><td><div class="t-actions"><button class="icon-btn" title="مراقبة مباشرة" onclick="state.monExam='${e.id}';setSection('monitor')">${ico('trending')}</button><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 function openExamModal(id) {
@@ -2150,6 +2173,16 @@ function openExamModal(id) {
     <p class="hint" style="margin:-4px 0 10px">عدد صحيح فقط. تُحسب درجة الطالب من هذه الدرجة تناسبياً (وتُقرَّب لأقرب عدد صحيح).</p>
     <label style="margin-bottom:8px">اختر الأسئلة من بنك الأسئلة</label>
     ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" ${e.questionIds.includes(q.id) ? 'checked' : ''}><span style="flex:1">${esc(q.text)} <span class="badge badge-violet">${esc(q.topic)}</span></span></label>`).join('')}</div>`}
+    <div class="card" style="background:var(--surface2);padding:14px;margin-top:12px">
+      <b style="display:block;margin-bottom:8px">${ico('lock')} منع الغش وعرض النتائج</b>
+      <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:6px"><input type="checkbox" id="e-shq" ${e.shuffleQ !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الأسئلة لكل طالب</label>
+      <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:10px"><input type="checkbox" id="e-shc" ${e.shuffleC !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الخيارات لكل طالب</label>
+      <div class="qmeta">
+        <div class="field" style="flex:1;min-width:200px"><label>عرض الإجابات الصحيحة للطالب</label><select id="e-ans">${[['after', 'بعد إيقاف الاختبار (مستحسن)'], ['now', 'فوراً بعد التسليم'], ['never', 'لا تُعرض أبداً']].map(([v, t]) => `<option value="${v}" ${(e.showAns || 'after') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1;min-width:200px"><label>ترحيل الدرجة تلقائياً إلى سجل الدرجات</label><select id="e-post"><option value="">بدون ترحيل</option>${leafPaths((d.grades || {}).columns || []).map(l => `<option value="${l.id}" ${e.postCol === l.id ? 'selected' : ''}>${esc(l.name)} (من ${l.max})</option>`).join('')}</select></div>
+      </div>
+      <p class="hint">الترحيل: تُحوَّل درجة الطالب إلى الدرجة العظمى للعمود وتُقرَّب، فور التسليم. لا يُكتب فوق درجة كتبتها بيدك.</p>
+    </div>
     <label class="row" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="e-active" ${e.active ? 'checked' : ''} style="width:auto"> <span>تفعيل الاختبار وإتاحته للطلاب</span></label>
   </div>
   <div class="modal-foot"><button class="btn btn-primary" onclick="saveExam('${id || ''}')">${ico('check')} حفظ الاختبار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
@@ -2159,13 +2192,18 @@ function saveExam(id) {
   const classId = $('#e-class').value; const ids = $$('.eq').filter(c => c.checked).map(c => c.value);
   if (ids.length === 0) { toast('اختر سؤالاً واحداً على الأقل', 'error'); return; }
   const d = DB.load();
-  const o = { title, classId, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, createdAt: Date.now() };
+  const o = { title, classId, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
   if (id) { const e = d.exams.find(x => x.id === id); Object.assign(e, o); }
   else d.exams.push(Object.assign({ id: uid() }, o));
-  DB.save(d); closeModal(); toast('تم حفظ الاختبار', 'success'); render();
+  DB.save(d); closeModal(); toast('تم حفظ الاختبار', 'success'); applyAutoPosts(); render();
+}
+function toggleExamActive(id) {
+  const d = DB.load(), e = d.exams.find(x => x.id === id); if (!e) return;
+  e.active = !e.active; DB.save(d); toast(e.active ? 'تم تفعيل الاختبار — يظهر للطلاب خلال ثانيتين' : 'تم إيقاف الاختبار', 'success'); render();
 }
 function delExam(id) { confirmDialog('حذف هذا الاختبار؟', () => { const d = DB.load(); d.exams = d.exams.filter(e => e.id !== id); DB.save(d); toast('تم الحذف', 'success'); render(); }, 'حذف'); }
 function previewExam(id) {
+  state.perm = null;
   const d = DB.load(); const ex = d.exams.find(x => x.id === id);
   if (!ex) return;
   const qs = ex.questionIds.map(qid => d.questions.find(q => q.id === qid)).filter(Boolean);
@@ -2180,6 +2218,77 @@ function previewExam(id) {
   render();
 }
 
+/* ===== لوحة مراقبة الاختبار (مباشرة) ===== */
+const MON = { examId: '', data: null, offset: 0, tick: 0, busy: false };
+async function monFetch() {
+  if (MON.busy || !state.monExam) return; MON.busy = true;
+  try {
+    const r = await fetch('/api/monitor?examId=' + encodeURIComponent(state.monExam), { cache: 'no-store' });
+    if (r.status === 401) { SRV.teacher = false; openReloginModal(); return; }
+    const j = await r.json(); MON.data = j; MON.examId = state.monExam; MON.offset = +j.now - Date.now() / 1000;
+  } catch (e) {} finally { MON.busy = false; }
+}
+setInterval(async () => {
+  if (state.view !== 'teacher' || state.currentSection !== 'monitor' || document.hidden || !SRV.on || !SRV.teacher) return;
+  if (MON.tick++ % 2 === 0 || MON.examId !== state.monExam) await monFetch();
+  if (!document.querySelector('#modal-root')) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}, 1000);
+async function monExtend(studentId, min) {
+  const r = await J('/api/monitor', { examId: state.monExam, studentId: studentId || '', addMin: min }); const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'تعذّر التمديد', 'error'); return; }
+  toast(studentId ? `تمت إضافة ${min} دقيقة — تصل للطالب خلال ثوانٍ` : `تمت إضافة ${min} دقيقة لـ ${j.count} طالب`, 'success'); MON.tick = 0; await monFetch(); render();
+}
+function monCustom(studentId) {
+  openModal(`<div class="modal"><div class="modal-head"><h3>${ico('clock')} تمديد الوقت</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body"><div class="field"><label>عدد الدقائق (يمكن سالباً للإنقاص)</label><input id="mon-min" type="number" value="5" step="1"></div></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="const m=+$('#mon-min').value;closeModal();if(m)monExtend('${studentId || ''}',m)">${ico('check')} تطبيق</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+const mmss = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+function secMonitor() {
+  const d = DB.load();
+  const exams = d.exams.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+  const head = `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('eye', 'lg')}</div><div><h2>مراقبة الاختبار</h2><div class="desc">تقدّم كل طالب ووقته المتبقي لحظة بلحظة</div></div></div></div>`;
+  if (!SRV.on) return head + `<div class="card empty cut"><div class="empty-ico">${ico('eye', 'xl')}</div><h3>المراقبة المباشرة تعمل على الموقع المنشور</h3><p class="text-muted">افتح المنصة من رابط الموقع لتشاهد الطلاب لحظياً</p></div>`;
+  if (!exams.length) return head + `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3></div>`;
+  if (!exams.some(e => e.id === state.monExam)) state.monExam = (exams.find(e => e.active) || exams[0]).id;
+  const ex = exams.find(e => e.id === state.monExam);
+  const studs = sortStud(d.students.filter(s => !ex.classId || s.classId === ex.classId));
+  const M = MON.examId === ex.id ? MON.data : null;
+  const att = new Map(((M && M.attempts) || []).map(a => [a.student_id, a]));
+  const res = new Map(((M && M.results) || []).map(r => [r.student_id, r]));
+  const now = Date.now() / 1000 + MON.offset, dur = (+ex.duration || 15) * 60;
+  const rows = studs.map(s => {
+    const a = att.get(s.id), r = res.get(s.id);
+    if (r) return { s, k: 2, st: r.expired ? ['انتهى الوقت', 'badge-rose'] : ['سلّم', 'badge-emerald'], txt: `${r.score} / ${r.total}` };
+    if (a) {
+      const rem = +a.started + dur + (+a.extra_sec || 0) - now, p = a.progress || {}, on = a.seen && now - +a.seen < 25;
+      return { s, k: rem > 0 ? 0 : 1, a, rem, p, on, st: rem > 0 ? ['يمتحن', 'badge-amber'] : ['انتهى الوقت — لم يسلّم', 'badge-rose'] };
+    }
+    return { s, k: 3, st: ['لم يبدأ', 'badge-gray'] };
+  }).sort((x, y) => x.k - y.k);
+  const cnt = k => rows.filter(r => r.k === k).length;
+  return head + `<div class="card cut-sm mb-16"><div class="row between wrap" style="gap:12px">
+      <div class="field" style="margin:0;min-width:260px;flex:1"><select onchange="state.monExam=this.value;MON.tick=0;render()">${exams.map(e => `<option value="${e.id}" ${e.id === ex.id ? 'selected' : ''}>${e.active ? '● ' : '○ '}${esc(e.title)}</option>`).join('')}</select></div>
+      <div class="row wrap" style="gap:8px">
+        <button class="btn ${ex.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleExamActive('${ex.id}')">${ex.active ? 'إيقاف الاختبار' : 'تفعيل الاختبار'}</button>
+        <button class="btn btn-secondary btn-sm" onclick="monExtend('',5)">+5 د للجميع</button>
+        <button class="btn btn-ghost btn-sm" onclick="monCustom('')">تمديد مخصص للجميع</button>
+      </div></div>
+      <div class="row wrap mt-16" style="gap:8px">
+        <span class="row" style="gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:${M ? '#10b981' : '#f59e0b'}"></span><b style="font-size:.85rem">${M ? 'مباشر' : 'جارٍ الاتصال...'}</b></span>
+        <span class="badge badge-amber">يمتحن: ${cnt(0)}</span><span class="badge badge-emerald">سلّم: ${cnt(2)}</span><span class="badge badge-rose">انتهى وقته: ${cnt(1)}</span><span class="badge badge-gray">لم يبدأ: ${cnt(3)}</span>
+        <span class="badge badge-gray">المدة: ${ex.duration} د · ${(ex.questionIds || []).length} سؤال</span>
+      </div></div>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>الحالة</th><th>التقدّم</th><th>الوقت المتبقي</th><th>الاتصال</th><th>تمديد</th></tr></thead><tbody>${rows.map((r, i) => {
+    const tot = (r.p && r.p.total) || (ex.questionIds || []).length || 1, ans = (r.p && r.p.answered) || 0;
+    return `<tr><td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td><span class="badge ${r.st[1]}">${r.st[0]}</span></td>
+      <td style="min-width:170px">${r.k === 0 || r.k === 1 ? `<div class="track" style="height:9px;background:var(--surface3);border-radius:99px;overflow:hidden"><div style="height:100%;width:${Math.round(ans / tot * 100)}%;background:var(--grad)"></div></div><small class="text-muted">أجاب ${ans} من ${tot}${r.p && r.p.at ? ' · عند السؤال ' + r.p.at : ''}</small>` : r.txt ? `<b>${r.txt}</b>` : '<span class="text-muted">—</span>'}</td>
+      <td>${r.k === 0 ? `<b style="font-family:monospace;font-size:1rem" class="${r.rem < 60 ? 'text-rose' : ''}">${mmss(r.rem)}</b>${r.a.extra_sec ? `<br><small class="text-emerald">+${Math.round(r.a.extra_sec / 60)} د إضافية</small>` : ''}` : '<span class="text-muted">—</span>'}</td>
+      <td>${r.k <= 1 ? (r.on ? '<span class="text-emerald">● متصل</span>' : '<span class="text-rose">● منقطع</span>') : '<span class="text-muted">—</span>'}</td>
+      <td>${r.k <= 1 ? `<div class="t-actions"><button class="btn btn-sm btn-secondary" onclick="monExtend('${r.s.id}',5)">+5</button><button class="btn btn-sm btn-secondary" onclick="monExtend('${r.s.id}',10)">+10</button><button class="btn btn-sm btn-ghost" onclick="monCustom('${r.s.id}')">…</button></div>` : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>
+  <p class="hint mt-8">«متصل» = صفحة الطالب أرسلت إشارة خلال آخر 25 ثانية. التمديد يصل لعدّاد الطالب خلال 10 ثوانٍ تقريباً.</p>`;
+}
 function resFiltered(d) {
   const st = state.resStage || '', sc = state.resSec || '';
   return (d.results || []).filter(x => {
@@ -3166,11 +3275,39 @@ async function studentEnter() {
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
       state.stu = { code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: !!(P.grades || P.school || P.exams) };
     }
-    state.pendingCode = code; state.view = 'studentHome'; render();
+    state.pendingCode = code; state.view = 'studentHome';
+    try { sessionStorage.setItem('stu_code', code); } catch (x) {}
+    render();
   } catch (x) { err('تعذّر الاتصال بالخادم'); }
   finally { const b = $('#st-go'); if (b) { b.disabled = false; b.textContent = 'دخول'; } }
 }
-function studentExitAll() { stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
+async function studentRefresh() {
+  const u = state.stu; if (!u) return;
+  try {
+    if (SRV.on) {
+      const r = await J('/api/student/login', { code: u.code }); if (!r.ok) return;
+      const j = await r.json(); u.exams = j.exams || []; u.gradesOn = j.gradesOn !== false;
+    } else {
+      const d = DB.load(), taken = new Set((d.results || []).filter(r => r.studentId === u.student.id).map(r => r.examId));
+      const st = d.students.find(x => x.id === u.student.id) || {};
+      u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
+    }
+    if (state.view === 'studentHome' && !document.querySelector('#modal-root')) render();
+  } catch (e) {}
+}
+/* تحديث لحظي لواجهة الطالب: كل ثانيتين يسأل الخادم «هل تغيّر شيء؟» (طلب صغير جداً)، فإن تغيّر تتحدث الواجهة فوراً */
+let _pulseBusy = false;
+setInterval(async () => {
+  if (state.view !== 'studentHome' || document.hidden || _pulseBusy || !state.stu) return;
+  if (!SRV.on) return studentRefresh();
+  _pulseBusy = true;
+  try {
+    const r = await fetch('/api/student/pulse', { cache: 'no-store' }); const j = await r.json();
+    if (state.stu && j.ver !== state.stu.ver) { state.stu.ver = j.ver; await studentRefresh(); }
+  } catch (e) {} finally { _pulseBusy = false; }
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.view === 'studentHome') studentRefresh(); });
+function studentExitAll() { try { sessionStorage.removeItem('stu_code'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
 function viewStudentHome() {
   const u = state.stu; if (!u) return viewLanding();
   const hasExam = u.exams.length > 0, gradesLocked = hasExam || !u.gradesOn;
@@ -3198,9 +3335,29 @@ function stuOpenExam() {
   if (u.exams.length === 1) return startExam(u.exams[0].id);
   openModal(`<div class="modal"><div class="modal-head"><h3>${ico('clipboard')} اختر الاختبار</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${u.exams.map(x => `<button class="btn btn-secondary btn-block" style="margin-bottom:8px;justify-content:flex-start" onclick="closeModal();startExam('${x.id}')">${esc(x.title)} · ${x.duration} د</button>`).join('')}</div></div>`);
 }
+async function stuReview(examId) {
+  const u = state.stu; if (!u) return;
+  let j;
+  if (SRV.on) {
+    const r = await J('/api/student/review', { code: u.code, examId }); j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || 'تعذّر عرض الإجابات', 'error'); return; }
+  } else {
+    const d = DB.load(), ex = d.exams.find(e => e.id === examId), r0 = (d.results || []).find(x => x.examId === examId && x.studentId === u.student.id);
+    if (!ex || !r0) return;
+    const qs = ex.questionIds.map(id => d.questions.find(q => q.id === id)).filter(Boolean);
+    j = { title: ex.title, score: r0.score, total: r0.total, items: qs.map((q, i) => ({ text: q.text, choices: q.choices, correct: q.correct, chosen: (r0.answers || [])[i] ?? null })) };
+  }
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('fileText')} ${esc(j.title)} — ${j.score} / ${j.total}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${j.items.map((q, i) => {
+    const ok = q.chosen === q.correct;
+    return `<div class="exam-q" style="padding:14px"><div class="row" style="gap:8px;margin-bottom:8px"><span class="qn" style="width:26px;height:26px;font-size:.8rem">${i + 1}</span><span class="badge ${ok ? 'badge-emerald' : 'badge-rose'}">${ok ? 'صحيحة' : q.chosen === null ? 'لم تُجب' : 'خاطئة'}</span></div>
+      <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>${q.choices.map((c, ci) => `<div style="padding:7px 11px;margin-bottom:5px;border-radius:8px;border:1px solid var(--border);${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12);font-weight:700' : ''}${ci === q.chosen && ci !== q.correct ? ';border-color:var(--rose);background:rgba(225,29,72,.1)' : ''}">${String.fromCharCode(65 + ci)}. ${esc(c)}${ci === q.correct ? ' <span class="text-emerald">✓ الصحيحة</span>' : ''}${ci === q.chosen && ci !== q.correct ? ' <span class="text-rose">(إجابتك)</span>' : ''}</div>`).join('')}</div>`;
+  }).join('')}</div></div>`);
+}
 async function stuOpenGrades() {
   const u = state.stu; if (!u) return;
   if (SRV.on) return srvShowGrades(u.code, m => toast(m, 'error'));
+  await studentRefresh();
+  if (state.stu.exams.length) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); return; }
   const d = DB.load(), st = d.students.find(s => s.id === u.student.id); if (!st) return;
   state.card = buildStudentCard(d, st, d.results || []); state.view = 'studentGrades'; render();
 }
@@ -3222,11 +3379,12 @@ async function srvStartExam(examId) {
     if (!r2.ok) { err(j2.error || 'تعذّر بدء الاختبار'); return; }
     state.activeExam = { exam: j2.exam, questions: j2.questions }; state.isPreview = false; state.student = j.student;
     state.answers = new Array(j2.questions.length).fill(null); state.flagged = new Array(j2.questions.length).fill(false);
-    startExamTimer(Math.max(1, j2.remaining || (j2.exam.duration || 15) * 60)); state.view = 'studentExam'; render();
+    state.curQ = 0; startExamTimer(Math.max(1, j2.remaining || (j2.exam.duration || 15) * 60)); state.view = 'studentExam'; render(); setTimeout(hbSend, 500);
   } catch (e) { err('تعذّر الاتصال بالخادم'); }
 }
 async function srvShowGrades(code, err) {
   const r = await J('/api/student/grades', { code }); const j = await r.json().catch(() => ({}));
+  if (r.status === 423) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); await studentRefresh(); return; }
   if (!r.ok) { err(j.error || 'تعذّر عرض الدرجات'); return; }
   state.card = j.card; state.view = 'studentGrades'; render();
 }
@@ -3235,7 +3393,7 @@ async function srvSubmit() {
   try {
     const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, answers: state.answers }); const j = await r.json();
     if (!r.ok) { toast(j.error || 'تعذّر تسليم الاختبار', 'error'); studentExitAll(); return; }
-    state.lastResult = { res: j.res, review: j.review, exam, questions: questions.map((q, i) => ({ ...q, correct: (j.review[i] || {}).correct })) }; state.view = 'studentResult'; render();
+    state.lastResult = { res: j.res, review: j.review, answersMode: j.answersMode, exam, questions: j.review ? questions.map((q, i) => ({ ...q, correct: (j.review[i] || {}).correct })) : questions }; state.view = 'studentResult'; render();
   } catch (e) { toast('تعذّر الاتصال بالخادم — حاول التسليم مرة أخرى', 'error'); startExamTimer(60); }
 }
 function startExam(examId) {
@@ -3262,7 +3420,14 @@ function startExam(examId) {
     return;
   }
   ex = ex || avail[0];
-  const qs = ex.questionIds.map(id => d.questions.find(q => q.id === id)).filter(Boolean);
+  const orig = ex.questionIds.map(id => d.questions.find(q => q.id === id)).filter(Boolean);
+  // نفس خلط الخادم في الوضع المحلي
+  const sh = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const id0 = n => [...Array(n).keys()];
+  const pq = ex.shuffleQ === false ? id0(orig.length) : sh(orig.length);
+  const pc = pq.map(qi => ex.shuffleC === false ? id0(orig[qi].choices.length) : sh(orig[qi].choices.length));
+  state.perm = { q: pq, c: pc, orig };
+  const qs = pq.map((qi, k) => ({ ...orig[qi], choices: pc[k].map(j => orig[qi].choices[j]), correct: pc[k].indexOf(orig[qi].correct) }));
   state.activeExam = { exam: ex, questions: qs };
   state.isPreview = false;
   state.student = st;
@@ -3282,9 +3447,16 @@ function buildStudentCard(d, st, results) {
   const cmax = c => kids(c) ? c.children.reduce((s, k) => s + cmax(k), 0) : (+c.max || 0);
   const clip = (v, c) => Math.min(Math.max(+v, 0), +c.max || 100);
   const r2 = v => Math.round(v * 100) / 100;
-  const reg = (g, title) => {
+  // ترحيل تلقائي: درجة الاختبار تظهر للطالب فوراً في العمود المختار حتى قبل أن يثبّتها المدرّس
+  const applied = d.autoApplied || {}, over = {};
+  const findLeaf = (cols, id) => { for (const c of cols || []) { if (kids(c)) { const f = findLeaf(c.children, id); if (f) return f; } else if (c.id === id) return c; } return null; };
+  (results || []).filter(r => r.studentId === st.id && !applied[r.id]).forEach(r => {
+    const ex = (d.exams || []).find(e => e.id === r.examId); if (!ex || !ex.postCol || !r.total) return;
+    const col = findLeaf((d.grades || {}).columns, ex.postCol); if (col) over[col.id] = Math.round(r.score / r.total * (+col.max || 0));
+  });
+  const reg = (g, title, overlay) => {
     if (!g || !Array.isArray(g.columns) || !g.columns.length) return null;
-    const row = (g.cells || {})[st.id] || {};
+    const row = Object.assign({}, overlay || {}, (g.cells || {})[st.id] || {});
     const sub = c => {
       if (kids(c)) { let s = 0, any = false; c.children.forEach(k => { const r = sub(k); if (r.any) { s += r.s; any = true; } }); return { s, any }; }
       return num(row[c.id]) ? { s: clip(row[c.id], c), any: true } : { s: 0, any: false };
@@ -3314,11 +3486,12 @@ function buildStudentCard(d, st, results) {
     return { title, cols, result };
   };
   const registers = [];
-  if (P.grades) { const r = reg(d.grades, 'سجل الدرجات'); if (r) registers.push(r); }
+  if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over); if (r) registers.push(r); }
   if (P.school) { const r = reg(d.schoolReg, 'سجل المدرسة'); if (r) registers.push(r); }
-  const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => ({
-    title: ((d.exams || []).find(e => e.id === r.examId) || {}).title || 'اختبار', score: r.score, total: r.total, date: r.date
-  })) : [];
+  const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => {
+    const ex = (d.exams || []).find(e => e.id === r.examId) || {}, m = ex.showAns || 'after';
+    return { examId: r.examId, title: ex.title || 'اختبار', score: r.score, total: r.total, date: r.date, canReview: !!ex.id && (m === 'now' || (m === 'after' && !ex.active)) };
+  }) : [];
   return {
     enabled: !!(P.grades || P.school || P.exams),
     name: st.name, cls: cls ? cls.name + (cls.section ? ' - ' + cls.section : '') : '',
@@ -3335,7 +3508,7 @@ function viewStudentGrades() {
     ${r.result ? `<div class="row between" style="padding:12px;margin-top:10px;border-radius:10px;background:${r.result.pass === false ? 'rgba(225,29,72,.1)' : 'rgba(5,150,105,.1)'}"><b>${esc(r.result.label)}</b><b style="font-size:1.25rem" class="${r.result.pass === false ? 'text-rose' : 'text-emerald'}">${r.result.val ?? '—'}</b></div>` : ''}
   </div>`;
   const exHtml = c.exams.length ? `<div class="card cut-sm mt-16"><h3 style="margin-bottom:12px">${ico('clipboard')} الاختبارات الإلكترونية</h3>
-    ${c.exams.map(e => { const pct = e.total ? Math.round(e.score / e.total * 100) : 0; return `<div class="row between wrap" style="padding:10px 4px;border-bottom:1px solid var(--border);gap:8px"><div><div style="font-weight:700">${esc(e.title)}</div><small class="text-muted">${esc(e.date || '')}</small></div><div class="row" style="gap:8px"><b>${e.score} / ${e.total}</b><span class="badge ${pct >= 50 ? 'badge-emerald' : 'badge-rose'}">${pct}%</span></div></div>`; }).join('')}
+    ${c.exams.map(e => { const pct = e.total ? Math.round(e.score / e.total * 100) : 0; return `<div class="row between wrap" style="padding:10px 4px;border-bottom:1px solid var(--border);gap:8px"><div><div style="font-weight:700">${esc(e.title)}</div><small class="text-muted">${esc(e.date || '')}</small></div><div class="row" style="gap:8px"><b>${e.score} / ${e.total}</b><span class="badge ${pct >= 50 ? 'badge-emerald' : 'badge-rose'}">${pct}%</span>${e.canReview && state.stu ? `<button class="btn btn-sm btn-secondary" onclick="stuReview('${e.examId}')">${ico('eye')} مراجعة الإجابات</button>` : `<span class="badge badge-gray" title="تظهر بعد انتهاء الاختبار">🔒 الإجابات</span>`}</div></div>`; }).join('')}
   </div>` : '';
   const empty = !c.registers.length && !c.exams.length;
   return `<header class="topbar"><div class="container topbar-inner">
@@ -3418,7 +3591,30 @@ function viewStudentExam() {
     </aside>
   </div>`;
 }
-function selectAns(i, ci) { state.answers[i] = ci; render(); }
+function selectAns(i, ci) { state.answers[i] = ci; state.curQ = i; render(); hbSoon(); }
+/* نبض الطالب أثناء الاختبار: يخبر المدرّس أين وصل، ويستلم أي وقت إضافي */
+let _hbT = null, _hbBusy = false;
+function hbSoon() { clearTimeout(_hbT); _hbT = setTimeout(hbSend, 1500); }
+async function hbSend() {
+  if (state.view !== 'studentExam' || state.isPreview || !SRV.on || !state.activeExam || _hbBusy) return;
+  _hbBusy = true;
+  try {
+    const r = await J('/api/student/progress', { code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Number.isInteger(j.remaining) && Math.abs(j.remaining - state.timerSeconds) > 2 && state.timerInterval) {
+      if (j.remaining > state.timerSeconds + 2) toast(`أضاف المدرّس وقتاً — الوقت المتبقي ${mmss(j.remaining)}`, 'success');
+      state.timerSeconds = Math.max(1, j.remaining);
+      const el = $('#exam-timer'); if (el) { el.textContent = formatTime(state.timerSeconds); el.parentElement.classList.toggle('urgent', state.timerSeconds <= 60); }
+    }
+  } catch (e) {} finally { _hbBusy = false; }
+}
+setInterval(() => { if (state.view === 'studentExam' && !document.hidden) hbSend(); }, 10000);
+let _scrT = null;
+window.addEventListener('scroll', () => {
+  if (state.view !== 'studentExam') return; clearTimeout(_scrT);
+  _scrT = setTimeout(() => { const cards = $$('.exam-q[id^="q-card-"]'); let best = 0; cards.forEach((c, i) => { if (c.getBoundingClientRect().top < window.innerHeight * 0.45) best = i; }); state.curQ = best; }, 250);
+}, { passive: true });
 function toggleFlag(i) { state.flagged[i] = !state.flagged[i]; render(); }
 function confirmSubmitExam() {
   const unanswered = state.answers.filter(a => a === null).length;
@@ -3435,14 +3631,17 @@ function submitExam(auto = false) {
   review.forEach(r => { if (r.ok) score++; });
   const n = questions.length, total = exam.grade || n;
   const rawScore = score; score = Math.round(rawScore / n * total);
-  const res = { id: uid(), examId: exam.id, studentId: state.student.id, score, total, rawScore, rawTotal: n, answers: ans, date: new Date().toISOString().slice(0, 10) };
+  let canon = ans;
+  if (!state.isPreview && state.perm && state.perm.q.length === n) { canon = state.perm.orig.map(() => null); state.perm.q.forEach((qi, k) => { if (ans[k] !== null) canon[qi] = state.perm.c[k][ans[k]]; }); }
+  const res = { id: uid(), examId: exam.id, studentId: state.student.id, score, total, rawScore, rawTotal: n, answers: canon, date: new Date().toISOString().slice(0, 10) };
+  const mode = exam.showAns || 'after', show = state.isPreview || mode === 'now' || (mode === 'after' && !exam.active);
 
   if (!state.isPreview) {
     const d = DB.load();
     d.results.push(res);
-    DB.save(d);
+    DB.save(d); applyAutoPosts();
   }
-  state.lastResult = { res, review, exam, questions };
+  state.lastResult = { res, review: show ? review : null, answersMode: mode, exam, questions };
   state.view = 'studentResult';
   render();
 }
@@ -3465,6 +3664,7 @@ function viewStudentResult() {
       <div style="margin:20px auto">${donutSVG(pct, 'النتيجة', pass ? '#059669' : '#e11d48')}</div>
       <p style="font-size:1.3rem">الدرجة النهائية: <b class="${pass ? 'text-emerald' : 'text-rose'}">${r.res.score} من ${r.res.total}</b></p>
     </div>
+    ${!r.review ? `<div class="card cut-sm mt-16 text-center" style="padding:24px"><div class="empty-ico">${ico('lock', 'xl')}</div><h3>تم حفظ إجاباتك ✓</h3><p class="text-muted mt-8">${r.answersMode === 'never' ? 'المدرّس لم يُتح عرض الإجابات الصحيحة لهذا الاختبار.' : 'ستظهر الإجابات الصحيحة بعد انتهاء الاختبار — من «معاينة الدرجات».'}</p></div>` : `
     <div class="card cut-sm mt-16"><h3 style="margin-bottom:14px">${ico('fileText')} مراجعة الإجابات التفصيلية</h3>${r.questions.map((q, i) => {
       const rv = r.review[i];
       return `<div class="exam-q" style="padding:16px">
@@ -3472,7 +3672,7 @@ function viewStudentResult() {
         <div style="font-weight:700;margin-bottom:10px">${esc(q.text)}</div>
         <div style="font-size:.88rem">${q.choices.map((c, ci) => `<div style="padding:8px 12px;margin-bottom:5px;border-radius:8px;border:1px solid var(--border);${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12);font-weight:700' : ''}${ci === rv.chosen && ci !== q.correct ? ';border-color:var(--rose);background:rgba(225,29,72,.1)' : ''}"><b>${String.fromCharCode(65 + ci)}.</b> ${esc(c)} ${ci === q.correct ? '<span class="text-emerald">(الإجابة الصحيحة)</span>' : ''}${ci === rv.chosen && ci !== q.correct ? ' <span class="text-rose">(إجابتك)</span>' : ''}</div>`).join('')}</div>
       </div>`;
-    }).join('')}</div>
+    }).join('')}</div>`}
     <div class="text-center mt-16"><button class="btn btn-primary btn-lg" onclick="${exitTarget}">${state.isPreview ? 'العودة للوحة التحكم' : 'العودة لبوابة الطالب'}</button></div>
   </div>`;
 }
@@ -3496,7 +3696,11 @@ function safeInitApp() {
     DB.init();
     if (location.hash === TEACHER_HASH) state.view = 'teacherLogin';
     render();
-    initServer();
+    initServer().then(() => {
+      // إعادة تحميل صفحة الطالب: يبقى داخل بكوده في نفس التبويب
+      let c = ''; try { c = sessionStorage.getItem('stu_code') || ''; } catch (e) {}
+      if (c && state.view === 'landing' && location.hash !== TEACHER_HASH) { const i = $('#st-code'); if (i) { i.value = c; studentEnter(); } }
+    });
   } catch (err) {
     console.error('خطأ أثناء تشغيل المنصة:', err);
     try { localStorage.removeItem(DB.KEY); } catch (e) {}

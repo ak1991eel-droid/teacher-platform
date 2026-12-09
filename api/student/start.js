@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { guard, run, body, ip, tooMany, fail, sql, loadData, studentByCode, classExams, examQuestions, takenIds, today } from '../../lib/core.js';
+import { guard, run, body, ip, tooMany, fail, sql, loadData, studentByCode, classExams, examQuestions, takenIds, today, makePerm, permValid } from '../../lib/core.js';
 
 export default async function handler(req, res) {
   if (!guard(req, res, ['POST'])) return;
@@ -14,12 +14,14 @@ export default async function handler(req, res) {
     const ex = classExams(d, st).find(x => x.id === b.examId);
     if (!ex) return res.status(404).json({ error: 'الاختبار غير متاح' });
     if ((await takenIds(st.id)).has(ex.id)) return res.status(409).json({ error: 'سبق أن سلّمت هذا الاختبار' });
-
-    // وقت البدء يُحفظ أول مرة فقط: إعادة تحميل الصفحة لا تعيد العدّاد
-    await sql()`INSERT INTO attempts (student_id, exam_id) VALUES (${st.id}, ${ex.id}) ON CONFLICT DO NOTHING`;
-    const a = await sql()`SELECT extract(epoch FROM now() - started_at)::int AS el FROM attempts WHERE student_id = ${st.id} AND exam_id = ${ex.id}`;
     const qs = examQuestions(d, ex);
-    const remaining = (+ex.duration || 15) * 60 - a[0].el;
+
+    // وقت البدء وترتيب الأسئلة يُحفظان أول مرة فقط: إعادة تحميل الصفحة لا تعيد العدّاد ولا الترتيب
+    await sql()`INSERT INTO attempts (student_id, exam_id, perm, seen_at) VALUES (${st.id}, ${ex.id}, ${JSON.stringify(makePerm(ex, qs))}::jsonb, now()) ON CONFLICT DO NOTHING`;
+    const a = await sql()`SELECT perm, extra_sec, extract(epoch FROM now() - started_at)::int AS el FROM attempts WHERE student_id = ${st.id} AND exam_id = ${ex.id}`;
+    let perm = a[0].perm;
+    if (!permValid(perm, qs)) { perm = makePerm(ex, qs); await sql()`UPDATE attempts SET perm = ${JSON.stringify(perm)}::jsonb WHERE student_id = ${st.id} AND exam_id = ${ex.id}`; }
+    const remaining = (+ex.duration || 15) * 60 + (a[0].extra_sec || 0) - a[0].el;
 
     if (remaining <= 0) {
       // انتهى الوقت دون تسليم: تُسجّل نتيجة صفر، ويستطيع المدرّس حذفها ليسمح بالإعادة
@@ -31,7 +33,8 @@ export default async function handler(req, res) {
 
     res.status(200).json({
       exam: { id: ex.id, title: ex.title, duration: ex.duration, grade: ex.grade },
-      questions: qs.map(q => ({ id: q.id, text: q.text, choices: q.choices })), // بدون الإجابة الصحيحة
+      // الأسئلة والخيارات بترتيب هذا الطالب، وبدون الإجابة الصحيحة
+      questions: perm.q.map((qi, k) => ({ id: qs[qi].id, text: qs[qi].text, choices: perm.c[k].map(j => qs[qi].choices[j]) })),
       remaining
     });
   });
