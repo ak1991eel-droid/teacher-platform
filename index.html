@@ -2182,22 +2182,30 @@ function secPortal() {
   const hidCols = getAllLeafCols((d.grades && d.grades.columns) || []).filter(c => c.hidden).length;
   const pill = on => `<span class="badge ${on ? 'badge-emerald' : 'badge-gray'}">${on ? '● ظاهر للطالب' : '🔒 مخفي عن الطالب'}</span>`;
   const chk = (k, t) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${P[k] ? 'checked' : ''} onchange="setPortal('${k}',this.checked);render()"> ${t}</label>`;
-  const classes = sortCls(d.classes);
+  if (state.ppStage && !d.classes.some(c => c.name === state.ppStage)) state.ppStage = '';
+  if (state.ppSec && !d.classes.some(c => (c.section || '') === state.ppSec && (!state.ppStage || c.name === state.ppStage))) state.ppSec = '';
+  const stg = state.ppStage || '', sec = state.ppSec || '', filtered = !!(stg || sec);
+  const classes = sortCls(d.classes).filter(c => (!stg || c.name === stg) && (!sec || (c.section || '') === sec));
+  const inScope = x => !filtered || !x.classId || classes.some(c => c.id === x.classId);
+  const shown = active.filter(inScope);
+  const nStu = d.students.filter(s => classes.some(c => c.id === s.classId)).length;
+  const pick = (key, label, val) => `<button class="btn ${val ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('${key}', null, 'ppStage')">${ico('school')} ${esc(val || label)}</button>`;
   return `<div class="page-head">
-    <div class="ttl-row"><div class="page-head-ico">${ico('award', 'lg')}</div><div><h2>بوابة الطالب</h2><div class="desc">ما يظهر للطالب عند دخوله بكوده — وتستطيع معاينته بنفسك</div></div></div>
+    <div class="ttl-row"><div class="page-head-ico">${ico('award', 'lg')}</div><div><h2>بوابة الطالب</h2><div class="desc">${filtered ? esc([stg, sec].filter(Boolean).join(' - ')) + ' · ' + nStu + ' طالب' : 'ما يظهر للطالب عند دخوله بكوده — وتستطيع معاينته بنفسك'}</div></div></div>
+    <div class="row wrap" style="gap:6px">${pick('ppStage', 'المرحلة', stg)}${pick('ppSec', 'الشعبة', sec)}</div>
   </div>
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:10px">${ico('eye')} معاينة كطالب (بدون كود)</h3>
     <p class="hint mb-16">اختر أي طالب لترى بوابته تماماً كما يراها هو الآن. المعاينة للعرض فقط: لا يبدأ اختبار ولا يتغيّر شيء.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><select id="pp-stu" style="min-width:240px;flex:1">${classes.map(c => {
       const ss = d.students.filter(s => s.classId === c.id); return ss.length ? `<optgroup label="${esc(c.name + (c.section ? ' - ' + c.section : ''))}">${ss.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
-    <button class="btn btn-primary" onclick="portalPreview()" ${d.students.length ? '' : 'disabled'}>${ico('eye')} فتح المعاينة</button></div>
+    <button class="btn btn-primary" onclick="portalPreview()" ${nStu ? '' : 'disabled'}>${ico('eye')} فتح المعاينة</button></div>
   </div>
   <div class="grid-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
-    <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('clipboard')} الاختبار الإلكتروني</h3>${pill(exOn && active.length)}</div>
+    <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('clipboard')} الاختبار الإلكتروني</h3>${pill(exOn && shown.length)}</div>
       <div class="mb-16">${examsVisBtn()}</div>
       ${!exOn ? '<p class="hint">الاختبارات مخفية: الطالب يرى «الاختبار مخفي حالياً من قبل المدرس». من بدأ اختباراً يستطيع إكماله.</p>'
-        : active.length ? `<p class="hint mb-8">الاختبارات المفعّلة الآن:</p>${active.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(x.title)}</b><span class="badge badge-gray">${esc(clsName(x.classId))}</span></div>`).join('')}`
-        : '<p class="hint">لا يوجد اختبار مفعّل — الطالب يرى «لا يوجد اختبار مفعّل لك الآن». فعّل اختباراً من صفحة الاختبارات.</p>'}
+        : shown.length ? `<p class="hint mb-8">الاختبارات المفعّلة الآن${filtered ? ' لهذا الاختيار' : ''}:</p>${shown.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(x.title)}</b><span class="badge badge-gray">${esc(clsName(x.classId))}</span></div>`).join('')}`
+        : '<p class="hint">لا يوجد اختبار مفعّل' + (filtered ? ' لهذا الاختيار' : '') + ' — الطالب يرى «لا يوجد اختبار مفعّل لك الآن». فعّل اختباراً من صفحة الاختبارات.</p>'}
     </div>
     <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('barChart')} معاينة الدرجات</h3>${pill(grOn)}</div>
       <div class="mb-16">${gradesVisBtn()}</div>
@@ -2377,7 +2385,7 @@ function openResPick(key, onlyClassIds, stageKey) {
   let cls = sortCls(d.classes).filter(c => !onlyClassIds || onlyClassIds.includes(c.id));
   if (!isStage && stageKey && state[stageKey]) cls = cls.filter(c => c.name === state[stageKey]);
   const items = [...new Set(cls.map(c => (c[isStage ? 'name' : 'section'] || '').trim()).filter(Boolean))];
-  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
+  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : key === 'ppStage' ? "state.ppSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
   openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body" style="max-height:60vh;overflow:auto">${row('', isStage ? 'كل المراحل' : 'كل الشعب')}${items.length ? items.map(n => row(n, n)).join('') : '<p class="text-muted">لا توجد خيارات مسجّلة</p>'}</div></div>`);
 }
