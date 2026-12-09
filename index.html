@@ -785,6 +785,7 @@ function filterCommandPalette(q) {
     { k: 'school', t: 'سجل المدرسة', i: 'calc' },
     { k: 'attendance', t: 'الحضور والغياب', i: 'checkSquare' },
     { k: 'exams', t: 'الاختبارات الإلكترونية', i: 'clipboard' },
+    { k: 'portal', t: 'بوابة الطالب', i: 'award' },
     { k: 'results', t: 'نتائج الاختبارات', i: 'barChart' },
     { k: 'reports', t: 'التقارير والنسب', i: 'trending' },
     { k: 'settings', t: 'الإعدادات والنسخ الاحتياطي', i: 'settings' }
@@ -837,6 +838,8 @@ function render() {
   else if (state.view === 'studentGrades') html = viewStudentGrades();
   else if (state.view === 'studentHome') html = viewStudentHome();
   else if (state.view === 'print') html = viewPrint();
+  if (state.stuPreview && (state.view === 'studentHome' || state.view === 'studentGrades') && state.stu)
+    html = `<div style="position:sticky;top:0;z-index:60;background:#7c3aed;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700">${ico('eye')} وضع المعاينة — هذا ما يراه الطالب: ${esc(state.stu.student.name)} <button class="btn btn-sm" style="background:#fff;color:#7c3aed" onclick="studentExitAll()">${ico('logout')} رجوع للوحة التحكم</button></div>` + html;
   const appEl = $('#app');
   if (appEl) appEl.innerHTML = html;
   if (state.view !== 'studentExam') window.scrollTo(0, 0);
@@ -930,6 +933,7 @@ function viewTeacherApp() {
         ${navBtn('school', 'calc', 'سجل المدرسة')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
         ${navBtn('exams', 'clipboard', 'الاختبارات')}
+        ${navBtn('portal', 'award', 'بوابة الطالب')}
         ${navBtn('monitor', 'eye', 'مراقبة الاختبار')}
         ${navBtn('results', 'barChart', 'النتائج')}
         ${navBtn('reports', 'trending', 'التقارير والنسب')}
@@ -1222,7 +1226,7 @@ function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
     studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات', school: 'سجل المدرسة',
-    attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
+    attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', portal: 'بوابة الطالب', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
   };
   return m[state.currentSection] || '';
 }
@@ -1230,7 +1234,7 @@ function teacherSection() {
   const map = {
     dashboard: secDashboard, questions: secQuestions, classes: secClasses, students: secStudents,
     studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades, school: secGrades,
-    attendance: secAttendance, exams: secExams, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
+    attendance: secAttendance, exams: secExams, portal: secPortal, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
   };
   return (map[state.currentSection] || secDashboard)();
 }
@@ -1405,6 +1409,7 @@ function secDashboard() {
         <button class="btn btn-primary" onclick="setSection('exams');openExamModal()">${ico('plus')} اختبار جديد</button>
         <button class="btn btn-secondary" onclick="setSection('grades')">${ico('calc')} سجل الدرجات</button>
         <button class="btn btn-secondary" onclick="setSection('attendance')">${ico('checkSquare')} الحضور اليومي</button>
+        <button class="btn btn-secondary" onclick="setSection('portal')">${ico('award')} بوابة الطالب</button>
       </div>
     </div>
     <div class="dh-ring">${donutSVG(passRate, 'نسبة النجاح')}</div>
@@ -2156,6 +2161,53 @@ function gradesVisBtn() {
 function examsVisBtn() {
   const on = portalOpt('examsOn') !== false;
   return `<button class="btn ${on ? 'btn-secondary' : 'btn-ghost'}" title="إظهار أو إخفاء الاختبار في واجهة الطالب" onclick="setPortal('examsOn', ${!on})">${ico(on ? 'eye' : 'eyeOff')} الاختبار: ${on ? 'ظاهر' : 'مخفي'}</button>`;
+}
+function portalStuState(d, st) {
+  const P = Object.assign({}, PORTAL_DEF, d.portal || {});
+  const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
+  const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
+  return { code: st.code, student: { id: st.id, name: st.name }, exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
+    gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
+}
+function portalPreview() {
+  const id = ($('#pp-stu') || {}).value, d = DB.load(), st = d.students.find(s => s.id === id);
+  if (!st) { toast('اختر طالباً أولاً', 'error'); return; }
+  state.stuPreview = true; state.stu = portalStuState(d, st); state.card = null; state.view = 'studentHome'; render();
+}
+function secPortal() {
+  const d = DB.load(), P = Object.assign({}, PORTAL_DEF, d.portal || {});
+  const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.school || P.exams);
+  const active = d.exams.filter(x => x.active);
+  const clsName = id => { const c = d.classes.find(c => c.id === id); return c ? c.name + (c.section ? ' - ' + c.section : '') : 'كل الصفوف'; };
+  const hidCols = getAllLeafCols((d.grades && d.grades.columns) || []).filter(c => c.hidden).length;
+  const pill = on => `<span class="badge ${on ? 'badge-emerald' : 'badge-gray'}">${on ? '● ظاهر للطالب' : '🔒 مخفي عن الطالب'}</span>`;
+  const chk = (k, t) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${P[k] ? 'checked' : ''} onchange="setPortal('${k}',this.checked);render()"> ${t}</label>`;
+  const classes = sortCls(d.classes);
+  return `<div class="page-head">
+    <div class="ttl-row"><div class="page-head-ico">${ico('award', 'lg')}</div><div><h2>بوابة الطالب</h2><div class="desc">ما يظهر للطالب عند دخوله بكوده — وتستطيع معاينته بنفسك</div></div></div>
+  </div>
+  <div class="card cut-sm mb-16"><h3 style="margin-bottom:10px">${ico('eye')} معاينة كطالب (بدون كود)</h3>
+    <p class="hint mb-16">اختر أي طالب لترى بوابته تماماً كما يراها هو الآن. المعاينة للعرض فقط: لا يبدأ اختبار ولا يتغيّر شيء.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><select id="pp-stu" style="min-width:240px;flex:1">${classes.map(c => {
+      const ss = d.students.filter(s => s.classId === c.id); return ss.length ? `<optgroup label="${esc(c.name + (c.section ? ' - ' + c.section : ''))}">${ss.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+    <button class="btn btn-primary" onclick="portalPreview()" ${d.students.length ? '' : 'disabled'}>${ico('eye')} فتح المعاينة</button></div>
+  </div>
+  <div class="grid-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+    <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('clipboard')} الاختبار الإلكتروني</h3>${pill(exOn && active.length)}</div>
+      <div class="mb-16">${examsVisBtn()}</div>
+      ${!exOn ? '<p class="hint">الاختبارات مخفية: الطالب يرى «الاختبار مخفي حالياً من قبل المدرس». من بدأ اختباراً يستطيع إكماله.</p>'
+        : active.length ? `<p class="hint mb-8">الاختبارات المفعّلة الآن:</p>${active.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(x.title)}</b><span class="badge badge-gray">${esc(clsName(x.classId))}</span></div>`).join('')}`
+        : '<p class="hint">لا يوجد اختبار مفعّل — الطالب يرى «لا يوجد اختبار مفعّل لك الآن». فعّل اختباراً من صفحة الاختبارات.</p>'}
+    </div>
+    <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('barChart')} معاينة الدرجات</h3>${pill(grOn)}</div>
+      <div class="mb-16">${gradesVisBtn()}</div>
+      <p class="hint mb-8">ما يظهر داخل صفحة الدرجات:</p>
+      ${chk('grades', 'سجل الدرجات (الشهرية والفصلية)')}${chk('school', 'سجل المدرسة')}${chk('exams', 'نتائج الاختبارات الإلكترونية')}
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
+      ${chk('lockDuringExam', 'قفل المعاينة أثناء وجود اختبار مفعّل لم يسلّمه الطالب')}
+      <p class="hint mt-8">${hidCols ? hidCols + ' عمود مخفي عن الطلاب في سجل الدرجات.' : 'كل أعمدة سجل الدرجات ظاهرة.'} لإخفاء عمود: من سجل الدرجات ⚙ ← «إخفاء الدرجة».</p>
+    </div>
+  </div>`;
 }
 function secExams() {
   const d = DB.load();
@@ -3108,7 +3160,7 @@ const portalOpt = k => Object.assign({}, PORTAL_DEF, DB.load().portal || {})[k];
 function setPortal(k, v) {
   const d = DB.load(); d.portal = Object.assign({}, PORTAL_DEF, d.portal || {}, { [k]: v });
   DB.save(d); toast(k === 'visible' ? (v ? 'معاينة الدرجات ظاهرة للطلاب الآن' : 'تم إخفاء معاينة الدرجات عن الطلاب') : k === 'examsOn' ? (v ? 'الاختبارات ظاهرة للطلاب الآن' : 'تم إخفاء الاختبارات عن الطلاب') : 'تم حفظ إعدادات صفحة الطالب', 'success');
-  if (k === 'visible' || k === 'examsOn') render();
+  render();
 }
 function saveSettings() {
   const d = DB.load(); d.schoolName = $('#set-school').value.trim();
@@ -3313,7 +3365,7 @@ async function studentEnter() {
 async function studentRefresh() {
   const u = state.stu; if (!u) return;
   try {
-    if (SRV.on) {
+    if (SRV.on && !state.stuPreview) {
       const r = await J('/api/student/login', { code: u.code }); if (!r.ok) return;
       const j = await r.json(); u.exams = j.exams || []; u.gradesOn = j.gradesOn !== false; u.lockDuringExam = !!j.lockDuringExam; u.examsOn = j.examsOn !== false;
     } else {
@@ -3330,7 +3382,7 @@ async function studentRefresh() {
 let _pulseBusy = false;
 setInterval(async () => {
   if ((state.view !== 'studentHome' && state.view !== 'studentGrades') || document.hidden || _pulseBusy || !state.stu) return;
-  if (!SRV.on) return studentRefresh();
+  if (!SRV.on || state.stuPreview) return studentRefresh();
   _pulseBusy = true;
   try {
     const r = await fetch('/api/student/pulse', { cache: 'no-store' }); const j = await r.json();
@@ -3338,7 +3390,8 @@ setInterval(async () => {
   } catch (e) {} finally { _pulseBusy = false; }
 }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.view === 'studentHome') studentRefresh(); });
-function studentExitAll() { try { sessionStorage.removeItem('stu_code'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
+function studentExitAll() {
+  if (state.stuPreview) { state.stuPreview = false; state.stu = null; state.card = null; state.view = 'teacher'; setSection('portal'); return; } try { sessionStorage.removeItem('stu_code'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
 function viewStudentHome() {
   const u = state.stu; if (!u) return viewLanding();
   const hasExam = u.exams.length > 0, examLock = hasExam && u.lockDuringExam, gradesLocked = examLock || !u.gradesOn;
@@ -3363,13 +3416,14 @@ function viewStudentHome() {
 }
 function stuOpenExam() {
   const u = state.stu; if (!u || !u.exams.length) return;
+  if (state.stuPreview) { toast('هذه معاينة فقط — الاختبار لا يبدأ من هنا. لمعاينة الأسئلة استخدم زر 👁 في صفحة الاختبارات', 'info'); return; }
   if (u.exams.length === 1) return startExam(u.exams[0].id);
   openModal(`<div class="modal"><div class="modal-head"><h3>${ico('clipboard')} اختر الاختبار</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${u.exams.map(x => `<button class="btn btn-secondary btn-block" style="margin-bottom:8px;justify-content:flex-start" onclick="closeModal();startExam('${x.id}')">${esc(x.title)} · ${x.duration} د</button>`).join('')}</div></div>`);
 }
 async function stuReview(examId) {
   const u = state.stu; if (!u) return;
   let j;
-  if (SRV.on) {
+  if (SRV.on && !state.stuPreview) {
     const r = await J('/api/student/review', { code: u.code, examId }); j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.error || 'تعذّر عرض الإجابات', 'error'); return; }
   } else {
@@ -3386,7 +3440,7 @@ async function stuReview(examId) {
 }
 async function stuOpenGrades() {
   const u = state.stu; if (!u) return;
-  if (SRV.on) return srvShowGrades(u.code, m => toast(m, 'error'));
+  if (SRV.on && !state.stuPreview) return srvShowGrades(u.code, m => toast(m, 'error'));
   await studentRefresh();
   if (state.stu.exams.length && state.stu.lockDuringExam) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); return; }
   if (!state.stu.gradesOn) { toast('معاينة الدرجات مخفية حالياً من قبل المدرس', 'info'); return; }
