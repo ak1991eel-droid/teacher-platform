@@ -28,7 +28,7 @@ export default function handler(req, res) {
   const q = req.query || {};
   let p = Array.isArray(q.__p) ? q.__p.join('/') : (q.__p || '');
   if (!p) p = String(req.url || '').split('?')[0].replace(/^\/api\/?/, '');
-  p = String(p).replace(/^\/+|\/+$/g, '');
+  p = String(p).replace(/^\/+|\/+$/g, '').replace(/\.js$/, '');
   delete q.__p;
   const h = ROUTES[p];
   if (!h) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'مسار غير موجود' }); }
