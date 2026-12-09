@@ -2234,7 +2234,9 @@ setInterval(async () => {
   if (!document.querySelector('#modal-root')) { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }, 1000);
 async function monExtend(studentId, min) {
-  const r = await J('/api/monitor', { examId: state.monExam, studentId: studentId || '', addMin: min }); const j = await r.json().catch(() => ({}));
+  const ids = !studentId && state.monIds ? state.monIds : undefined;
+  if (ids && !ids.length) { toast('لا يوجد طالب يمتحن ضمن هذه التصفية', 'error'); return; }
+  const r = await J('/api/monitor', { examId: state.monExam, studentId: studentId || '', studentIds: ids, addMin: min }); const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || 'تعذّر التمديد', 'error'); return; }
   toast(studentId ? `تمت إضافة ${min} دقيقة — تصل للطالب خلال ثوانٍ` : `تمت إضافة ${min} دقيقة لـ ${j.count} طالب`, 'success'); MON.tick = 0; await monFetch(); render();
 }
@@ -2252,7 +2254,16 @@ function secMonitor() {
   if (!exams.length) return head + `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3></div>`;
   if (!exams.some(e => e.id === state.monExam)) state.monExam = (exams.find(e => e.active) || exams[0]).id;
   const ex = exams.find(e => e.id === state.monExam);
-  const studs = sortStud(d.students.filter(s => !ex.classId || s.classId === ex.classId));
+  // تصفية حسب المرحلة والشعبة (ضمن صفوف هذا الاختبار فقط)
+  const scope = d.classes.filter(c => !ex.classId || c.id === ex.classId), scopeIds = scope.map(c => c.id);
+  if (state.monStage && !scope.some(c => c.name === state.monStage)) state.monStage = '';
+  if (state.monSec && !scope.some(c => (c.section || '') === state.monSec && (!state.monStage || c.name === state.monStage))) state.monSec = '';
+  const stg = state.monStage || '', sec = state.monSec || '', filtered = !!(stg || sec);
+  const studs = sortStud(d.students.filter(s => {
+    if (ex.classId && s.classId !== ex.classId) return false;
+    const c = d.classes.find(x => x.id === s.classId) || {};
+    return (!stg || c.name === stg) && (!sec || (c.section || '') === sec);
+  }));
   const M = MON.examId === ex.id ? MON.data : null;
   const att = new Map(((M && M.attempts) || []).map(a => [a.student_id, a]));
   const res = new Map(((M && M.results) || []).map(r => [r.student_id, r]));
@@ -2267,17 +2278,21 @@ function secMonitor() {
     return { s, k: 3, st: ['لم يبدأ', 'badge-gray'] };
   }).sort((x, y) => x.k - y.k);
   const cnt = k => rows.filter(r => r.k === k).length;
+  // «للجميع» تعني الطلاب المعروضين فقط عند التصفية
+  state.monIds = filtered ? rows.filter(r => r.k <= 1).map(r => r.s.id) : null;
+  const pick = (key, label, val) => `<button class="btn ${val ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="openResPick('${key}', ${JSON.stringify(scopeIds).replace(/"/g, "'")}, 'monStage')">${ico('school')} ${esc(val || label)}</button>`;
   return head + `<div class="card cut-sm mb-16"><div class="row between wrap" style="gap:12px">
-      <div class="field" style="margin:0;min-width:260px;flex:1"><select onchange="state.monExam=this.value;MON.tick=0;render()">${exams.map(e => `<option value="${e.id}" ${e.id === ex.id ? 'selected' : ''}>${e.active ? '● ' : '○ '}${esc(e.title)}</option>`).join('')}</select></div>
+      <div class="row wrap" style="gap:8px;flex:1;min-width:260px"><div class="field" style="margin:0;min-width:220px;flex:1"><select onchange="state.monExam=this.value;MON.tick=0;render()">${exams.map(e => `<option value="${e.id}" ${e.id === ex.id ? 'selected' : ''}>${e.active ? '● ' : '○ '}${esc(e.title)}</option>`).join('')}</select></div>
+        ${pick('monStage', 'المرحلة', stg)}${pick('monSec', 'الشعبة', sec)}${filtered ? `<button class="btn btn-ghost btn-sm" onclick="state.monStage='';state.monSec='';render()">✕ إلغاء التصفية</button>` : ''}</div>
       <div class="row wrap" style="gap:8px">
         <button class="btn ${ex.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleExamActive('${ex.id}')">${ex.active ? 'إيقاف الاختبار' : 'تفعيل الاختبار'}</button>
-        <button class="btn btn-secondary btn-sm" onclick="monExtend('',5)">+5 د للجميع</button>
-        <button class="btn btn-ghost btn-sm" onclick="monCustom('')">تمديد مخصص للجميع</button>
+        <button class="btn btn-secondary btn-sm" onclick="monExtend('',5)">+5 د ${filtered ? 'للمعروضين' : 'للجميع'}</button>
+        <button class="btn btn-ghost btn-sm" onclick="monCustom('')">تمديد مخصص ${filtered ? 'للمعروضين' : 'للجميع'}</button>
       </div></div>
       <div class="row wrap mt-16" style="gap:8px">
         <span class="row" style="gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:${M ? '#10b981' : '#f59e0b'}"></span><b style="font-size:.85rem">${M ? 'مباشر' : 'جارٍ الاتصال...'}</b></span>
         <span class="badge badge-amber">يمتحن: ${cnt(0)}</span><span class="badge badge-emerald">سلّم: ${cnt(2)}</span><span class="badge badge-rose">انتهى وقته: ${cnt(1)}</span><span class="badge badge-gray">لم يبدأ: ${cnt(3)}</span>
-        <span class="badge badge-gray">المدة: ${ex.duration} د · ${(ex.questionIds || []).length} سؤال</span>
+        <span class="badge badge-gray">المدة: ${ex.duration} د · ${(ex.questionIds || []).length} سؤال</span>${filtered ? `<span class="badge badge-violet">${esc([stg, sec].filter(Boolean).join(' · '))} — ${studs.length} طالب</span>` : ''}
       </div></div>
   <div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>الحالة</th><th>التقدّم</th><th>الوقت المتبقي</th><th>الاتصال</th><th>تمديد</th></tr></thead><tbody>${rows.map((r, i) => {
     const tot = (r.p && r.p.total) || (ex.questionIds || []).length || 1, ans = (r.p && r.p.answered) || 0;
@@ -2296,10 +2311,12 @@ function resFiltered(d) {
     return (!st || c.name === st) && (!sc || (c.section || '') === sc);
   });
 }
-function openResPick(key) {
-  const d = DB.load(), cur = state[key] || '', isStage = key === 'resStage';
-  const items = [...new Set(sortCls(d.classes).map(c => (c[isStage ? 'name' : 'section'] || '').trim()).filter(Boolean))];
-  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
+function openResPick(key, onlyClassIds, stageKey) {
+  const d = DB.load(), cur = state[key] || '', isStage = /Stage$/.test(key);
+  let cls = sortCls(d.classes).filter(c => !onlyClassIds || onlyClassIds.includes(c.id));
+  if (!isStage && stageKey && state[stageKey]) cls = cls.filter(c => c.name === state[stageKey]);
+  const items = [...new Set(cls.map(c => (c[isStage ? 'name' : 'section'] || '').trim()).filter(Boolean))];
+  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
   openModal(`<div class="modal sheet"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body" style="max-height:60vh;overflow:auto">${row('', isStage ? 'كل المراحل' : 'كل الشعب')}${items.length ? items.map(n => row(n, n)).join('') : '<p class="text-muted">لا توجد خيارات مسجّلة</p>'}</div></div>`);
   $('#modal-root').classList.add('bottom');
@@ -2307,7 +2324,7 @@ function openResPick(key) {
 function secResults() {
   const d = DB.load(); const r = resFiltered(d);
   const stg = state.resStage || '', sec = state.resSec || '';
-  const clsBtns = (d.results || []).length ? `<button class="btn ${stg ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resStage')">${ico('school')} ${stg || 'المرحلة'}</button><button class="btn ${sec ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resSec')">${ico('school')} ${sec || 'الشعبة'}</button>` : '';
+  const clsBtns = (d.results || []).length ? `<button class="btn ${stg ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resStage')">${ico('school')} ${stg || 'المرحلة'}</button><button class="btn ${sec ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resSec', null, 'resStage')">${ico('school')} ${sec || 'الشعبة'}</button>` : '';
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('barChart', 'lg')}</div><div><h2>نتائج الاختبارات</h2><div class="desc">${r.length} نتيجة مسجّلة</div></div></div>
     <div class="row wrap" style="gap:6px">${clsBtns}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
