@@ -3400,7 +3400,7 @@ function fitPrint() {
   const st = document.getElementById('print-fit'), tb = document.querySelector('.print-doc .pd-table');
   const o = state.printTab === 'cards' ? 'portrait' : (state.printOrient || 'auto');
   if (!st) return;
-  if (!tb) { st.textContent = o === 'landscape' ? '@page{size:A4 landscape;margin:0}.print-doc{max-width:1100px}' : ''; return; }
+  if (!tb) { st.textContent = o === 'landscape' ? '@page{size:A4 landscape;margin:0}@media screen{.print-doc{max-width:1100px}}' : ''; return; }
   const hf = [...document.querySelectorAll('.print-doc .pd-hd,.print-doc .pd-ft')].reduce((a, e) => a + e.offsetHeight, 0) + (document.querySelector('.print-doc .pd-hd') ? 24 : 0);
   const old = tb.style.width; tb.style.width = 'max-content';
   const w = tb.offsetWidth, hT = tb.tHead ? tb.tHead.offsetHeight : 0, hB = tb.tBodies[0] ? tb.tBodies[0].offsetHeight : 0;
@@ -3415,7 +3415,7 @@ function fitPrint() {
   const z = Math.max(0.5, Math.min(1, zh, zw));
   const extra = (PH - 24) / z - V - (hT + hB);
   const pad = extra > 0 ? Math.min(40, 1 + extra / rows / 2 * 0.99).toFixed(1) : 1;
-  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}.print-doc{max-width:${land ? 1100 : 840}px}@media print{.print-doc{zoom:${z.toFixed(3)}}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
+  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}@media screen{.print-doc{max-width:${land ? 1100 : 840}px}}@media print{.print-doc{max-width:none!important;width:auto!important}.print-doc{zoom:${z.toFixed(3)}}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
 }
 window.addEventListener('beforeprint', fitPrint);
 window.addEventListener('resize', () => { if (typeof xlDraw === 'function') xlDraw(); });
