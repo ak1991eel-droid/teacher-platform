@@ -41,3 +41,6 @@
 - كل الخادم دالة واحدة: `api/router.js` (خطة Vercel المجانية تسمح بـ 12 دالة فقط).
 - منطق كل مسار داخل `lib/handlers/`. مسار جديد = ملف في lib/handlers + سطر في ROUTES داخل router.js.
 - vercel.json (builds) يبني router.js و index.html فقط، فملفات api القديمة في GitHub لا تُنشر ولا تُحسب.
+
+## القراءة الذكية للأسئلة
+تستخدم مفتاح Gemini المجاني (متغير البيئة `GEMINI_API_KEY`) أو Vercel AI Gateway.
