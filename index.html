@@ -870,7 +870,7 @@ function viewLanding() {
     <p style="margin-bottom:20px">منصة مادة الحاسوب — أدخل كودك الخاص للدخول</p>
     <div class="card cut glow" style="text-align:right">
       <div class="form-error" id="err"></div>
-      <div class="field"><label>كود الطالب</label><input id="st-code" placeholder="ABC12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Courier New',monospace;text-transform:uppercase;font-size:1.1rem;letter-spacing:.08em;text-align:center" onkeydown="if(event.key==='Enter')studentEnter()"></div>
+      <div class="field"><label>كود الطالب</label><input id="st-code" placeholder="123456" inputmode="numeric" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Courier New',monospace;text-transform:uppercase;font-size:1.1rem;letter-spacing:.08em;text-align:center" onkeydown="if(event.key==='Enter')studentEnter()"></div>
       <button class="btn btn-primary btn-block btn-lg" id="st-go" onclick="studentEnter()">دخول</button>
     </div>
   </div></div>`;
@@ -1888,6 +1888,21 @@ const sortRes = (d, a) => a.slice().sort((x, y) => AR_COL.compare(stName(d, x), 
 const sortMark = () => (state.sortDir || 1) === 1 ? '▲ أ←ي' : '▼ ي←أ';
 function toggleSort() { state.sortDir = -(state.sortDir || 1); render(); }
 function genCode() { return Math.random().toString(36).slice(2, 7).toUpperCase(); }
+/* كود الطالب: 6 أرقام فقط (لا يبدأ بصفر حتى لا يضيع في Excel)، فريد بين كل الطلاب */
+function genStuCode(d, extra) {
+  const used = new Set((d.students || []).map(s => String(s.code))); if (extra) extra.forEach(c => used.add(c));
+  let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (used.has(c)); return c;
+}
+const normCode = c => String(c || '').replace(/[\u0660-\u0669]/g, x => x.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, x => x.charCodeAt(0) - 0x6F0).replace(/\s+/g, '').toUpperCase();
+function convertCodes6() {
+  const d = DB.load(), old = d.students.filter(s => !/^\d{6}$/.test(String(s.code)));
+  if (!old.length) { toast('كل الأكواد من 6 أرقام', 'info'); return; }
+  confirmDialog(`تحويل أكواد ${old.length} طالب إلى 6 أرقام؟ الأكواد القديمة تتوقف عن العمل — اطبع بطاقات الدخول من جديد ووزّعها.`, () => {
+    const d2 = DB.load(), fresh = new Set();
+    d2.students.forEach(s => { if (!/^\d{6}$/.test(String(s.code))) { s.oldCode = s.code; s.code = genStuCode(d2, fresh); fresh.add(s.code); } });
+    DB.save(d2); toast('تم تحويل الأكواد — اطبع البطاقات الجديدة', 'success'); render();
+  }, 'تحويل');
+}
 function secStudents() {
   const d = DB.load();
   const f = state.filterClass;
@@ -1898,6 +1913,7 @@ function secStudents() {
     <div class="ttl-row"><div class="page-head-ico">${ico('users', 'lg')}</div><div><h2>إدارة الطلاب</h2><div class="desc">${list.length} طالب معروض</div></div></div>
     <div class="row wrap">
       <button class="btn btn-secondary" onclick="printTemplate('cards',state.filterClass)">${ico('idCard')} طباعة بطاقات الدخول</button>
+      ${d.students.some(s => !/^\d{6}$/.test(String(s.code))) ? `<button class="btn btn-primary" onclick="convertCodes6()">${ico('lock')} تحويل الأكواد إلى 6 أرقام</button>` : ''}
       <button class="btn btn-secondary" onclick="pickStudentsExcel()">${ico('upload')} استيراد من Excel</button>
       <button class="btn btn-secondary" onclick="openBulkStudentModal()">${ico('userPlus')} استيراد قائمة أسماء</button>
       ${list.length ? `<button class="btn btn-danger" onclick="delStudents()">${ico('trash')} ${nSel ? 'حذف المحدد (' + nSel + ')' : 'حذف المعروضين (' + list.length + ')'}</button>` : ''}
@@ -1929,7 +1945,7 @@ function saveStudent(id) {
   if (!name) { toast('أدخل اسم الطالب', 'error'); return; }
   const d = DB.load();
   if (id) { const s = d.students.find(x => x.id === id); s.name = name; s.classId = classId; }
-  else d.students.push({ id: uid(), name, classId, code: genCode() });
+  else d.students.push({ id: uid(), name, classId, code: genStuCode(d) });
   DB.save(d); closeModal(); toast('تم حفظ بيانات الطالب', 'success'); render();
 }
 function toggleStSel(id) { const a = state.stSel || []; state.stSel = a.includes(id) ? a.filter(x => x !== id) : [...a, id]; render(); }
@@ -2151,7 +2167,7 @@ function xlImport() {
     data.forEach(r => {
       const name = String(r[+i] ?? '').trim(); if (!name) return;
       if (x.skip && d.students.some(s => norm(s.name) === norm(name) && s.classId === classId)) { dup++; return; }
-      let code; do { code = genCode(); } while (codes.has(code)); codes.add(code);
+      const code = genStuCode(d, codes); codes.add(code);
       d.students.push({ id: uid(), name, classId, code }); added++;
     });
   });
@@ -2172,7 +2188,7 @@ function saveBulkStudents() {
   const raw = $('#bulk-names').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   if (!raw.length) { toast('أدخل اسماً واحداً على الأقل', 'error'); return; }
   const d = DB.load();
-  raw.forEach(name => d.students.push({ id: uid(), name, classId, code: genCode() }));
+  raw.forEach(name => d.students.push({ id: uid(), name, classId, code: genStuCode(d) }));
   DB.save(d); closeModal(); toast(`تم استيراد ${raw.length} طالب بنجاح`, 'success'); render();
 }
 
@@ -3382,7 +3398,7 @@ function openStudentLookupModal() {
 }
 function lookupStudentGrades() {
   const code = $('#lookup-code').value.trim().toUpperCase();
-  const st = DB.load().students.find(s => s.code.toUpperCase() === code);
+  const st = DB.load().students.find(s => normCode(s.code) === normCode(code));
   if (!st) { toast('كود الطالب غير صحيح', 'error'); return; }
   state.portalStudent = st;
   closeModal();
@@ -3418,7 +3434,7 @@ const PORTAL_DEF = { grades: true, school: false, exams: true, visible: true, lo
 async function studentEnter(pre) {
   const e = $('#err'), btn = $('#st-go');
   const err = m => { if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
-  const code = String(pre || ($('#st-code') || {}).value || '').trim().toUpperCase();
+  const code = normCode(pre || ($('#st-code') || {}).value || '');
   if (!code) { err('يرجى إدخال كود الطالب'); return; }
   if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحقق...'; }
   try {
@@ -3427,7 +3443,7 @@ async function studentEnter(pre) {
       if (!r.ok) { err(j.error || 'تعذّر الدخول'); return; }
       state.stu = { code, student: j.student, exams: j.exams || [], done: j.done || [], gradesOn: j.gradesOn !== false, lockDuringExam: !!j.lockDuringExam, examsOn: j.examsOn !== false };
     } else {
-      const d = DB.load(), st = d.students.find(s => String(s.code).toUpperCase() === code);
+      const d = DB.load(), st = d.students.find(s => normCode(s.code) === code);
       if (!st) { err('كود الطالب غير موجود'); return; }
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
       const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
