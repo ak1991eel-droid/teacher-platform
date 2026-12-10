@@ -3388,6 +3388,8 @@ function resetData() {
 }
 
 /* ===== قوالب الطباعة الرسمية A4 ===== */
+function setPrintOrient(o) { state.printOrient = o; try { localStorage.setItem('ct_orient', o); } catch (e) {} render(); setTimeout(fitPrint, 30); }
+try { state.printOrient = localStorage.getItem('ct_orient') || 'auto'; } catch (e) {}
 function printTemplate(tab, cls) { state.printTab = tab; state.printClass = cls || ''; state.view = 'print'; render(); window.scrollTo(0, 0); setTimeout(fitPrint, 30); }
 /* احتواء تلقائي: يختار اتجاه الورقة (طولي/عرضي) ويصغّر الجدول ليتسع في صفحة A4 واحدة */
 /* بيانات ترويسة وتذييل ورقة سجل الدرجات — عدّلها من هنا */
@@ -3395,19 +3397,23 @@ const PRINT_INFO = { admin: 'إدارة مدرسة', school: 'إعدادية ا�
 function fitPrint() {
   /* احتواء تلقائي بلا تصغير: حجم الخط ثابت (14px للنص و16px للأسماء) — يُضغط الحشو ويُختار اتجاه الورقة ثم تُمدّد الصفوف لملء الصفحة */
   const st = document.getElementById('print-fit'), tb = document.querySelector('.print-doc .pd-table');
-  if (!st || !tb) { if (st) st.textContent = ''; return; }
+  const o = state.printTab === 'cards' ? 'portrait' : (state.printOrient || 'auto');
+  if (!st) return;
+  if (!tb) { st.textContent = o === 'landscape' ? '@page{size:A4 landscape;margin:0}.print-doc{max-width:1100px}' : ''; return; }
   const hf = [...document.querySelectorAll('.print-doc .pd-hd,.print-doc .pd-ft')].reduce((a, e) => a + e.offsetHeight, 0) + (document.querySelector('.print-doc .pd-hd') ? 24 : 0);
   const old = tb.style.width; tb.style.width = 'max-content';
   const w = tb.offsetWidth, hT = tb.tHead ? tb.tHead.offsetHeight : 0, hB = tb.tBodies[0] ? tb.tBodies[0].offsetHeight : 0;
   tb.style.width = old;
   const rows = tb.querySelectorAll('tbody tr').length || 1;
-  const land = w > 794 - 76;
+  // الاتجاه: تلقائي (حسب عرض الجدول) أو يختاره المدرّس من شريط الطباعة
+  const land = o === 'landscape' ? true : o === 'portrait' ? false : w > 794 - 76;
+  const zw = ((land ? 1123 : 794) - 76) / Math.max(1, w); // تصغير ليتسع الجدول عرضياً إذا فُرض اتجاه أضيق
   const PH = land ? 794 : 1123, V = 34 + (document.querySelector('.print-doc .pd-hd') ? 14 : 0) + hf - (document.querySelector('.print-doc .pd-hd') ? 24 : 0);
   /* الحد الأدنى للخط 13.5px: أقصى تصغير 0.964 من 14px (الأسماء 16px تبقى ≥ 15.4px) */
-  const z = Math.max(0.964, Math.min(1, (PH - 12) / (hT + hB + V)));
+  const z = Math.min(Math.max(0.964, Math.min(1, (PH - 12) / (hT + hB + V))), zw < 1 ? Math.max(0.45, zw) : 1);
   const extra = (PH - 12) / z - V - (hT + hB);
   const pad = extra > 0 ? Math.min(40, 1 + extra / rows / 2 * 0.99).toFixed(1) : 1;
-  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}@media print{.print-doc{zoom:${z.toFixed(3)}}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
+  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}.print-doc{max-width:${land ? 1100 : 840}px}@media print{.print-doc{zoom:${z.toFixed(3)}}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
 }
 window.addEventListener('beforeprint', fitPrint);
 window.addEventListener('resize', () => { if (typeof xlDraw === 'function') xlDraw(); });
@@ -3416,7 +3422,7 @@ function viewPrint() {
   const d = DB.load(); const t = state.teacher || d.teachers[0];
   const titles = { studentAffairs: 'سجل شؤون الطلاب', oral: 'السجل الشفهي', affairs: 'السجل الخاص', grades: (state.regKey || 'grades') !== 'grades' ? regName() : 'ورقة الدرجات', results: 'نتائج الاختبارات', attendance: 'الحضور والغياب', cards: 'بطاقات دخول الطلاب' };
   return `<div class="print-wrap"><style id="print-fit"></style>
-    <div class="print-toolbar"><button class="btn btn-ghost btn-sm" onclick="backToTeacher()">رجوع للوحة</button><div class="print-tt">${titles[state.printTab] || ''}</div><button class="btn btn-primary btn-sm" onclick="window.print()">${ico('printer')} طباعة A4</button></div>
+    <div class="print-toolbar"><button class="btn btn-ghost btn-sm" onclick="backToTeacher()">رجوع للوحة</button><div class="print-tt">${titles[state.printTab] || ''}</div><div class="row" style="gap:8px;flex-wrap:wrap">${state.printTab === 'cards' ? '' : `<div class="row" style="gap:0;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden">${[['auto', 'تلقائي'], ['portrait', '▯ عمودي'], ['landscape', '▭ أفقي']].map(([k, t]) => `<button class="btn btn-sm ${(state.printOrient || 'auto') === k ? 'btn-primary' : 'btn-ghost'}" style="border-radius:0" onclick="setPrintOrient('${k}')">${t}</button>`).join('')}</div>`}<button class="btn btn-primary btn-sm" onclick="window.print()">${ico('printer')} طباعة A4</button></div></div>
     ${printDocFor(state.printTab, state.printClass, t, d)}
   </div>`;
 }
