@@ -396,6 +396,7 @@ tbody tr:hover{background:var(--surface2)}
 .hd-tools button:hover,.hd-gear:hover{background:rgba(255,255,255,.4)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
+.bh-ded{display:block;font-size:.68rem;font-weight:800;color:#e11d48;line-height:1.1;margin-top:1px}
 .grade-sheet td.td-calc{background:rgba(13,148,136,.08);font-weight:800;color:#0f766e;text-align:center}
 .col-head{display:flex;align-items:center;justify-content:center;gap:1px;flex-direction:row;flex-wrap:nowrap}
 .col-head .col-name{display:flex;flex-direction:column;align-items:center;line-height:1.1}
@@ -805,6 +806,7 @@ function filterCommandPalette(q) {
     { k: 'students', t: 'إدارة الطلاب', i: 'users' },
     { k: 'grades', t: 'سجل الدرجات', i: 'calc' },
     { k: 'attendance', t: 'الحضور والغياب', i: 'checkSquare' },
+    { k: 'behavior', t: 'سلوك الطالب', i: 'flag' },
     { k: 'exams', t: 'الاختبارات الإلكترونية', i: 'clipboard' },
     { k: 'portal', t: 'بوابة الطالب', i: 'award' },
     { k: 'results', t: 'نتائج الاختبارات', i: 'barChart' },
@@ -954,6 +956,7 @@ function viewTeacherApp() {
         ${navBtn('grades', 'calc', 'سجل الدرجات')}
         ${(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => navBtn('reg_' + r.id, 'calc', esc(r.name))).join('')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
+        ${navBtn('behavior', 'flag', 'سلوك الطالب')}
         ${navBtn('exams', 'clipboard', 'الاختبارات')}
         ${navBtn('portal', 'award', 'بوابة الطالب')}
         ${navBtn('monitor', 'eye', 'مراقبة الاختبار')}
@@ -1257,7 +1260,7 @@ function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
     studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات',
-    attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', portal: 'بوابة الطالب', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
+    attendance: 'الحضور والغياب', behavior: 'سلوك الطالب', exams: 'الاختبارات الإلكترونية', portal: 'بوابة الطالب', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
   };
   return m[state.currentSection] || (/^reg_/.test(state.currentSection || '') ? regName() : '');
 }
@@ -1265,7 +1268,7 @@ function teacherSection() {
   const map = {
     dashboard: secDashboard, questions: secQuestions, classes: secClasses, students: secStudents,
     studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades,
-    attendance: secAttendance, exams: secExams, portal: secPortal, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
+    attendance: secAttendance, behavior: secBehavior, exams: secExams, portal: secPortal, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
   };
   if (/^reg_/.test(state.currentSection || '') && (state.regKey || '').startsWith('x:')) return secGrades();
   return (map[state.currentSection] || secDashboard)();
@@ -1298,7 +1301,7 @@ function getColMax(col) { return colHasChildren(col) ? col.children.filter(ch =>
 /* ===== الأعمدة الحسابية (مجموع / معدل لأعمدة رئيسية أو فرعية) =====
    تُحسب تلقائياً عند كل حفظ وتُخزَّن قيمها في الخلايا، فتظهر في الجدول والطباعة وExcel وبوابة الطالب.
    لا تدخل في مجموع العمود الرئيسي ولا في النتيجة النهائية حتى لا تُحسب الدرجة مرتين. */
-function calcColsApply(g) {
+function calcColsApply(g, eff) {
   if (!g || !Array.isArray(g.columns)) return;
   const all = []; const walk = ns => (ns || []).forEach(c => { all.push(c); if (colHasChildren(c)) walk(c.children); }); walk(g.columns);
   const calcs = all.filter(c => !colHasChildren(c) && c.calc && Array.isArray(c.calc.of));
@@ -1326,12 +1329,16 @@ function calcColsApply(g) {
   g.cells = g.cells || {};
   Object.keys(g.cells).forEach(sid => {
     const row = g.cells[sid] || {};
-    calcs.forEach(c => { const v = valOf(c, row, new Set()); if (v === null) delete row[c.id]; else row[c.id] = v; });
+    const er = eff ? eff(sid, row) : row;
+    calcs.forEach(c => { const v = valOf(c, er, new Set()); if (v === null) delete row[c.id]; else row[c.id] = v; });
   });
 }
 function calcAllRegs(d) {
   if (!d) return;
-  try { [d.grades, d._main, d.schoolReg, ...(d.extraRegs || []).map(r => r.reg)].forEach(g => calcColsApply(g)); } catch (e) { console.error(e); }
+  try {
+    const main = d._main || d.grades, eff = (sid, row) => effRowD(d, sid, row);
+    [d.grades, d._main, d.schoolReg, ...(d.extraRegs || []).map(r => r.reg)].forEach(g => calcColsApply(g, g === main ? eff : null));
+  } catch (e) { console.error(e); }
 }
 function getTreeDepth(cols) {
   if (!cols || !cols.length) return 1;
@@ -1399,9 +1406,23 @@ function findColNode(cols, id, parent = null) {
   return null;
 }
 
+/* ===== سلوك الطالب: كل تأشير يخصم درجات ثابتة من عمود يختاره المدرّس أو من النتيجة النهائية =====
+   الدرجة المكتوبة لا تتغيّر أبداً؛ الخصم يُحسب عند العرض والطباعة والتصدير وبوابة الطالب (سجل الدرجات الأساسي فقط) */
+const bhCfg = d => { const b = (d && d.behavior) || {}; return { per: b.per === undefined ? 5 : +b.per || 0, col: b.col || '', marks: b.marks || [] }; };
+const bhCount = (d, sid) => bhCfg(d).marks.filter(m => m.studentId === sid).length;
+const bhDed = (d, sid) => { const b = bhCfg(d); return b.col ? bhCount(d, sid) * b.per : 0; };
+const bhMain = () => (state.regKey || 'grades') === 'grades';
+function effRowD(d, sid, row) {
+  const b = bhCfg(d); row = row || {};
+  if (!b.col || b.col === '_result') return row;
+  const ded = bhDed(d, sid), v = row[b.col];
+  if (!ded || v === undefined || v === null || v === '' || isNaN(+v)) return row;
+  return Object.assign({}, row, { [b.col]: Math.max(0, +v - ded) });
+}
+const effRow = (sid, row) => bhMain() ? effRowD(DB.load(), sid, row) : (row || {});
 function studentResult(sid) {
   const { columns, cells } = gradeSheet();
-  const row = cells[sid] || {};
+  const row = effRow(sid, cells[sid]);
   const leaves = getAllLeafCols(columns).filter(c => !c.calc);
   let tm = 0, tmax = 0;
   leaves.forEach(c => {
@@ -1409,7 +1430,8 @@ function studentResult(sid) {
     if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) { tm += clamp(+v, 0, +c.max || 100); tmax += +c.max || 0; }
   });
   const has = tmax > 0;
-  return { sum: Math.round(tm * 100) / 100, maxSum: tmax, avg: has ? Math.round(tm / tmax * 100) : 0, has };
+  const d = DB.load(), rd = bhMain() && bhCfg(d).col === '_result' ? bhDed(d, sid) : 0;
+  return { sum: Math.max(0, Math.round(tm * 100) / 100 - rd), maxSum: tmax, avg: has ? Math.max(0, Math.round(tm / tmax * 100) - rd) : 0, has, ded: rd };
 }
 function gradesStudents() {
   const d = DB.load(); const st = state.gradesStage, se = state.gradesSection;
@@ -2572,6 +2594,62 @@ function portalPreview() {
   if (!st) { toast('اختر طالباً أولاً', 'error'); return; }
   state.stuPreview = true; state.stu = portalStuState(d, st); state.card = null; state.view = 'studentHome'; render();
 }
+function secBehavior() {
+  const d = DB.load(), B = bhCfg(d);
+  if (state.bhStage && !d.classes.some(c => c.name === state.bhStage)) state.bhStage = '';
+  const stg = state.bhStage || '', sec = state.bhSec || '';
+  const classes = sortCls(d.classes).filter(c => (!stg || c.name === stg) && (!sec || (c.section || '') === sec));
+  const studs = sortStud(d.students.filter(s => classes.some(c => c.id === s.classId)));
+  const cols = leafPaths((d._main || d.grades || {}).columns || []);
+  const colName = B.col === '_result' ? 'النتيجة النهائية' : (cols.find(c => c.id === B.col) || {}).name || '';
+  const pick = (key, label, val) => `<button class="btn ${val ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('${key}', null, 'bhStage')">${ico('school')} ${esc(val || label)}</button>`;
+  const total = studs.reduce((n, s) => n + bhCount(d, s.id), 0);
+  return `<div class="page-head">
+    <div class="ttl-row"><div class="page-head-ico">${ico('flag', 'lg')}</div><div><h2>سلوك الطالب</h2><div class="desc">${studs.length} طالب · ${total} تأشير${B.col ? ` · كل تأشير يخصم ${B.per} من «${esc(colName)}»` : ' · بدون خصم'}</div></div></div>
+    <div class="row wrap" style="gap:6px">${pick('bhStage', 'المرحلة', stg)}${pick('bhSec', 'الشعبة', sec)}</div>
+  </div>
+  <div class="card cut-sm mb-16" style="padding:12px 16px">
+    <div class="row wrap" style="gap:14px;align-items:flex-end">
+      <div class="field" style="margin:0;width:150px"><label>الخصم لكل تأشير</label><input type="number" min="0" step="0.5" value="${B.per}" onchange="bhSet('per', this.value)"></div>
+      <div class="field" style="margin:0;min-width:240px;flex:1"><label>يُخصم من</label><select onchange="bhSet('col', this.value)">
+        <option value="" ${!B.col ? 'selected' : ''}>بدون خصم (تسجيل السلوك فقط)</option>
+        <option value="_result" ${B.col === '_result' ? 'selected' : ''}>النتيجة النهائية (${esc(((d._main || d.grades || {}).result || {}).type === 'sum' ? 'المجموع' : 'المعدل')})</option>
+        ${cols.map(c => `<option value="${c.id}" ${B.col === c.id ? 'selected' : ''}>${esc(c.name)} (من ${c.max})</option>`).join('')}
+      </select></div>
+    </div>
+    <p class="hint" style="margin-top:8px">الدرجة المكتوبة في السجل لا تُمسح؛ الخصم يُحسب تلقائياً ويظهر بالأحمر تحتها، ويدخل في الطباعة والتصدير وما يراه الطالب من درجات. صفحة السلوك نفسها للمدرّس فقط.</p>
+  </div>
+  ${!studs.length ? `<div class="card empty cut"><div class="empty-ico">${ico('users', 'xl')}</div><h3>لا يوجد طلاب</h3></div>` : `<div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>التأشيرات</th><th>الخصم</th><th>إجراءات</th></tr></thead><tbody>${studs.map((s, i) => {
+    const n = bhCount(d, s.id), c = d.classes.find(x => x.id === s.classId), ded = B.col ? n * B.per : 0;
+    return `<tr><td>${i + 1}</td><td style="text-align:right"><b>${esc(s.name)}</b> <small class="text-muted">${c ? esc(c.name) + (c.section ? ' - ' + esc(c.section) : '') : ''}</small></td>
+      <td>${n ? `<span class="badge badge-rose">${'●'.repeat(Math.min(n, 10))}${n > 10 ? ' +' + (n - 10) : ''} ${n}</span>` : '<span class="text-muted">—</span>'}</td>
+      <td>${ded ? `<b class="text-rose" dir="ltr">−${ded}</b>` : '<span class="text-muted">0</span>'}</td>
+      <td><div class="t-actions" style="gap:6px"><button class="btn btn-sm btn-danger" onclick="bhAdd('${s.id}')">${ico('flag')} تأشير</button><button class="btn btn-sm btn-ghost" ${n ? '' : 'disabled'} onclick="bhUndo('${s.id}')" title="حذف آخر تأشير">↶ تراجع</button><button class="btn btn-sm btn-secondary" ${n ? '' : 'disabled'} onclick="bhLog('${s.id}')">السجل</button></div></td></tr>`;
+  }).join('')}</tbody></table></div>`}`;
+}
+function bhSet(k, v) {
+  const d = DB.load(); d.behavior = Object.assign({ per: 5, col: '', marks: [] }, d.behavior || {});
+  d.behavior[k] = k === 'per' ? Math.max(0, +v || 0) : v;
+  DB.save(d); toast('تم حفظ إعداد السلوك', 'success'); render();
+}
+function bhAdd(sid) {
+  const d = DB.load(); d.behavior = Object.assign({ per: 5, col: '', marks: [] }, d.behavior || {});
+  d.behavior.marks.push({ id: uid(), studentId: sid, date: new Date().toISOString().slice(0, 10), note: '' });
+  DB.save(d); const s = d.students.find(x => x.id === sid), B = bhCfg(d);
+  toast(`تأشير على ${s ? s.name : 'الطالب'}${B.col ? ' (−' + B.per + ')' : ''}`, 'info'); render();
+}
+function bhUndo(sid) {
+  const d = DB.load(), m = (d.behavior && d.behavior.marks) || []; let i = -1; m.forEach((x, k) => { if (x.studentId === sid) i = k; });
+  if (i < 0) return; m.splice(i, 1); DB.save(d); toast('تم حذف آخر تأشير', 'success'); render();
+}
+function bhLog(sid) {
+  const d = DB.load(), s = d.students.find(x => x.id === sid) || {}, list = bhCfg(d).marks.filter(m => m.studentId === sid);
+  openModal(`<div class="modal" style="max-width:520px"><div class="modal-head"><h3>${ico('flag')} سجل سلوك ${esc(s.name || '')}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body">${list.length ? list.map((m, i) => `<div class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--border)"><span class="badge badge-rose">${i + 1}</span><span class="text-muted" style="min-width:86px">${esc(m.date || '')}</span><input value="${esc(m.note || '')}" placeholder="ملاحظة (اختياري)" style="flex:1" onchange="bhNote('${m.id}', this.value)"><button class="icon-btn del" title="حذف" onclick="bhDel('${m.id}','${sid}')">${ico('trash')}</button></div>`).join('') : '<p class="text-muted">لا توجد تأشيرات</p>'}</div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="closeModal();render()">تم</button></div></div>`);
+}
+function bhNote(id, v) { const d = DB.load(), m = ((d.behavior || {}).marks || []).find(x => x.id === id); if (m) { m.note = String(v || '').trim(); DB.save(d); } }
+function bhDel(id, sid) { const d = DB.load(); if (d.behavior) d.behavior.marks = (d.behavior.marks || []).filter(x => x.id !== id); DB.save(d); render(); bhLog(sid); }
 function secPortal() {
   const d = DB.load(), P = Object.assign({}, PORTAL_DEF, d.portal || {});
   const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id]));
@@ -2784,7 +2862,7 @@ function openResPick(key, onlyClassIds, stageKey) {
   let cls = sortCls(d.classes).filter(c => !onlyClassIds || onlyClassIds.includes(c.id));
   if (!isStage && stageKey && state[stageKey]) cls = cls.filter(c => c.name === state[stageKey]);
   const items = [...new Set(cls.map(c => (c[isStage ? 'name' : 'section'] || '').trim()).filter(Boolean))];
-  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : key === 'ppStage' ? "state.ppSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
+  const row = (v, label) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'} btn-block" style="justify-content:space-between;margin-bottom:6px" onclick="state.${key}='${esc(v)}';${key === 'monStage' ? "state.monSec='';" : key === 'ppStage' ? "state.ppSec='';" : key === 'bhStage' ? "state.bhSec='';" : ''}closeModal();render()"><span>${esc(label)}</span><span>${cur === v ? '✓' : ''}</span></button>`;
   openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body" style="max-height:60vh;overflow:auto">${row('', isStage ? 'كل المراحل' : 'كل الشعب')}${items.length ? items.map(n => row(n, n)).join('') : '<p class="text-muted">لا توجد خيارات مسجّلة</p>'}</div></div>`);
 }
@@ -2972,18 +3050,20 @@ function secGrades() {
       ${rIdx === 0 && result.show ? `<th class="th-res" rowspan="${depth}">${esc(resName)}</th>` : ''}
     </tr>`).join('')}
   </thead><tbody>${studs.map((s, i) => {
-    const row = cells[s.id] || {}; const r = studentResult(s.id); const cls = d.classes.find(x => x.id === s.classId);
+    const row = cells[s.id] || {}, erow = effRow(s.id, row); const r = studentResult(s.id); const cls = d.classes.find(x => x.id === s.classId);
+    const bd = bhMain() ? bhDed(d, s.id) : 0, bc = bhCfg(d).col;
     return `<tr><td>${i + 1}</td><td class="td-name"><b>${esc(s.name)}</b><small>${cls ? esc(cls.name) + (cls.section ? ' - ' + esc(cls.section) : '') : ''}</small></td>${dataCols.map(dc => {
       if (dc.type === 'subtotal') {
-        const sub = evalColScore(dc.col, row);
+        const sub = evalColScore(dc.col, erow);
         return `<td class="td-subtotal">${sub.has ? sub.val : '—'}</td>`;
       }
       const c = dc.col;
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
       if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
-      return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—"></td>`;
-    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}</tr>`;
+      const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
+      return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
+    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">−${r.ded} سلوك</small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 
@@ -2995,7 +3075,7 @@ function exportGradesCSV() {
   const headers = ['ت', 'اسم الطالب', 'الصف', ...dataCols.map(dc => dc.type === 'subtotal' ? `مجموع ${dc.col.name} (${getColMax(dc.col)})` : `${dc.col.name} (${dc.col.max})`), ...(result.show ? [resName] : [])];
   const rows = studs.map((s, i) => {
     const cls = d.classes.find(x => x.id === s.classId);
-    const row = cells[s.id] || {};
+    const row = effRow(s.id, cells[s.id]);
     const r = studentResult(s.id);
     return [i + 1, s.name, cls ? cls.name + (cls.section ? ' - ' + cls.section : '') : '', ...dataCols.map(dc => {
       if (dc.type === 'subtotal') { const sub = evalColScore(dc.col, row); return sub.has ? sub.val : ''; }
@@ -3762,7 +3842,7 @@ function printDocFor(tab, cls, t, d) {
     </thead><tbody>${studs.map((s, i) => {
       const r = studentResult(s.id);
       const c = d.classes.find(x => x.id === s.classId);
-      const row = cells[s.id] || {};
+      const row = effRow(s.id, cells[s.id]);
       return `<tr><td>${i + 1}</td><td style="text-align:right">${esc(s.name)}</td>${dataCols.map(dc => {
         if (dc.type === 'subtotal') {
           const sub = evalColScore(dc.col, row);
@@ -4037,9 +4117,11 @@ function buildStudentCard(d, st, results) {
     const ex = (d.exams || []).find(e => e.id === r.examId); if (!ex || !ex.postCol || !r.total) return;
     const col = findLeaf((d.grades || {}).columns, ex.postCol); if (col) over[col.id] = Math.round(r.score / r.total * (+col.max || 0));
   });
-  const reg = (g, title, overlay) => {
+  const B = d.behavior || {}, bhCol = B.col || '', bhDed = bhCol ? (B.marks || []).filter(m => m.studentId === st.id).length * (+B.per || 0) : 0;
+  const reg = (g, title, overlay, main) => {
     if (!g || !Array.isArray(g.columns) || !g.columns.length) return null;
     const row = Object.assign({}, overlay || {}, (g.cells || {})[st.id] || {});
+    if (main && bhDed && bhCol !== '_result' && num(row[bhCol])) row[bhCol] = Math.max(0, +row[bhCol] - bhDed);
     const sub = c => {
       if (kids(c)) { let s = 0, any = false; c.children.forEach(k => { if (k.calc) return; const r = sub(k); if (r.any) { s += r.s; any = true; } }); return { s, any }; }
       return num(row[c.id]) ? { s: clip(row[c.id], c), any: true } : { s: 0, any: false };
@@ -4062,14 +4144,15 @@ function buildStudentCard(d, st, results) {
       const leaves = n => n.flatMap(c => kids(c) ? leaves(c.children) : [c]);
       // الأعمدة المخفية عن الطالب لا تدخل في نتيجته المعروضة
       leaves(g.columns).forEach(c => { if (!c.hidden && !c.calc && num(row[c.id])) { tm += clip(row[c.id], c); tx += +c.max || 0; } });
-      const isSum = res.type === 'sum';
-      result = { label: String(res.label || '').trim() || (isSum ? 'المجموع' : 'المعدل'), val: tx ? (isSum ? r2(tm) : Math.round(tm / tx * 100) + '%') : null, pass: tx ? tm / tx >= 0.5 : null };
+      const isSum = res.type === 'sum', rd = main && bhCol === '_result' ? bhDed : 0;
+      const sv = Math.max(0, tm - rd), pv = tx ? Math.max(0, Math.round(tm / tx * 100) - rd) : 0;
+      result = { label: String(res.label || '').trim() || (isSum ? 'المجموع' : 'المعدل'), val: tx ? (isSum ? r2(sv) : pv + '%') : null, pass: tx ? (isSum ? sv / tx >= 0.5 : pv >= 50) : null };
     }
     if (!cols.length && !result) return null;
     return { title, cols, result };
   };
   const registers = [];
-  if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over); if (r) registers.push(r); }
+  if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over, true); if (r) registers.push(r); }
   // سجل المدرسة أُلغي من الواجهة (بياناته محفوظة في d.schoolReg ولا تُعرض)
   (d.extraRegs || []).forEach(x => { if (!x.deleted && P['reg_' + x.id]) { const r = reg(x.reg, x.name || 'سجل'); if (r) registers.push(r); } });
   const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => {
