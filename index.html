@@ -1531,15 +1531,104 @@ function secDashboard() {
 /* ===== بنك الأسئلة ===== */
 const TOPICS = ['البرمجة', 'الأنظمة الرقمية', 'المفاهيم', 'المكونات المادية', 'البرمجيات', 'الشبكات', 'الأمنية', 'قواعد البيانات'];
 const DIFFS = ['سهل', 'متوسط', 'صعب'];
+/* ===== مجموعات الأسئلة حسب مواضيع الكتاب (d.qGroups + q.group) ===== */
+const qGroups = d => (d.qGroups || []);
+const qGroupName = (d, gid) => (qGroups(d).find(g => g.id === gid) || {}).name || '';
+function qInView(d) {
+  const g = state.qGroup || '';
+  return d.questions.filter(q => !g ? true : g === '_none' ? !qGroupName(d, q.group) : q.group === g);
+}
 function secQuestions() {
-  const d = DB.load(); const tf = state.qTopicFilter;
-  const list = tf ? d.questions.filter(q => q.topic === tf) : d.questions;
+  const d = DB.load(), list = qInView(d), G = qGroups(d), cur = state.qGroup || '';
+  state.qSel = (state.qSel || []).filter(id => list.some(q => q.id === id));
+  const cnt = gid => d.questions.filter(q => q.group === gid).length, none = d.questions.filter(q => !qGroupName(d, q.group)).length;
+  const chip = (k, label, n, extra = '') => `<button class="btn btn-sm ${cur === k ? 'btn-primary' : 'btn-secondary'}" onclick="state.qGroup='${k}';state.qSel=[];render()">${label} <span class="badge ${cur === k ? '' : 'badge-gray'}" style="margin-inline-start:4px">${n}</span></button>${extra}`;
+  const sel = state.qSel || [], used = new Set(d.exams.flatMap(e => e.questionIds || []));
+  const trash = (d.qTrash || []).length;
   return `<div class="page-head">
-    <div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">${list.length} سؤال متاح</div></div></div>
-    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="openQiStart()">${ico('upload')} استيراد أسئلة</button><button class="btn btn-primary" onclick="openQModal()">${ico('plus')} سؤال جديد</button></div>
+    <div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">${list.length} سؤال${cur ? ' في ' + esc(cur === '_none' ? 'بدون مجموعة' : qGroupName(d, cur)) : ' متاح'}</div></div></div>
+    <div class="row wrap" style="gap:8px">
+      <button class="btn btn-secondary" onclick="openQiStart()">${ico('upload')} استيراد أسئلة</button>
+      <button class="btn btn-primary" onclick="openQModal()">${ico('plus')} سؤال جديد</button>
+      ${trash ? `<button class="btn btn-secondary" onclick="restoreQTrash()">${ico('upload')} استرجاع المحذوفة (${trash})</button>` : ''}
+      <button class="btn btn-danger" ${list.length ? '' : 'disabled'} onclick="delAllQ()">${ico('trash')} حذف الكل${cur ? ' (هذه المجموعة)' : ''}</button>
+    </div>
   </div>
-  ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة مطابقة</h3><p class="text-muted">أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك</p></div>`
-  : `<div class="table-wrap"><table><thead><tr><th>#</th><th>نص السؤال</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${esc(q.text)}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
+  <div class="card cut-sm mb-16" style="padding:12px 14px">
+    <div class="row between wrap" style="gap:8px;margin-bottom:8px"><b>${ico('folder')} المجموعات حسب مواضيع الكتاب</b><button class="btn btn-sm btn-primary" onclick="openQGroupModal()">${ico('plus')} مجموعة جديدة</button></div>
+    <div class="row wrap" style="gap:6px">
+      ${chip('', 'الكل', d.questions.length)}
+      ${G.map(g => chip(g.id, esc(g.name), cnt(g.id), cur === g.id ? `<button class="icon-btn edit" title="تعديل اسم المجموعة" onclick="openQGroupModal('${g.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف المجموعة (الأسئلة تبقى)" onclick="delQGroup('${g.id}')">${ico('trash')}</button>` : '')).join('')}
+      ${none && G.length ? chip('_none', 'بدون مجموعة', none) : ''}
+    </div>
+    ${!G.length ? `<p class="hint" style="margin-top:8px">أنشئ مجموعة لكل فصل أو موضوع في الكتاب (مثل: الفصل الأول — المكونات المادية)، ثم حدّد الأسئلة وانقلها إليها.</p>` : ''}
+  </div>
+  ${sel.length ? `<div class="card cut-sm mb-16 row wrap" style="gap:8px;padding:10px 14px;background:var(--surface2)"><b>${sel.length} سؤال محدد</b>
+    <select id="q-move" style="width:auto;min-width:180px"><option value="">— نقل إلى مجموعة —</option>${G.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}<option value="_none">بدون مجموعة</option><option value="_new">+ مجموعة جديدة...</option></select>
+    <button class="btn btn-sm btn-primary" onclick="moveQSel()">${ico('check')} نقل</button>
+    <button class="btn btn-sm btn-danger" onclick="delQSel()">${ico('trash')} حذف المحدد</button>
+    <button class="btn btn-sm btn-ghost" onclick="state.qSel=[];render()">إلغاء التحديد</button></div>` : ''}
+  ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة ${cur ? 'في هذه المجموعة' : ''}</h3><p class="text-muted">${cur && cur !== '_none' ? 'حدّد أسئلة من «الكل» وانقلها إلى هذه المجموعة، أو أضف/استورد أسئلة وهي مفتوحة' : 'أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك'}</p></div>`
+  : `<div class="table-wrap"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" title="تحديد الكل" ${sel.length === list.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];render()"></th><th>#</th><th>نص السؤال</th><th>المجموعة</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td><input type="checkbox" style="width:auto" ${sel.includes(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)"></td><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${esc(q.text)}${used.has(q.id) ? ' <span class="badge badge-cyan" title="مستخدم في اختبار">في اختبار</span>' : ''}</td><td>${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : '<span class="text-muted">—</span>'}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
+}
+function eqPickGroup(on) { const g = ($('#eq-grp') || {}).value || ''; $$('.eq').forEach(x => { if (!g || x.dataset.g === g) x.checked = on; }); }
+function qToggle(id, on) { const a = new Set(state.qSel || []); on ? a.add(id) : a.delete(id); state.qSel = [...a]; render(); }
+function openQGroupModal(gid, after) {
+  const d = DB.load(), g = gid ? qGroups(d).find(x => x.id === gid) : null;
+  state.qgAfter = after || '';
+  openModal(`<div class="modal" style="max-width:440px"><div class="modal-head"><h3>${ico('folder')} ${g ? 'تعديل اسم المجموعة' : 'مجموعة جديدة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body"><div class="field"><label>اسم المجموعة (فصل / موضوع من الكتاب)</label><input id="qg-name" value="${esc(g ? g.name : '')}" placeholder="مثال: الفصل الأول — المكونات المادية" onkeydown="if(event.key==='Enter')saveQGroup('${gid || ''}')"></div></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="saveQGroup('${gid || ''}')">${ico('check')} حفظ</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+  setTimeout(() => { const i = $('#qg-name'); if (i) i.focus(); }, 50);
+}
+function saveQGroup(gid) {
+  const name = ($('#qg-name').value || '').trim(); if (!name) { toast('اكتب اسم المجموعة', 'error'); return; }
+  const d = DB.load(); d.qGroups = d.qGroups || [];
+  if (d.qGroups.some(g => g.name === name && g.id !== gid)) { toast('توجد مجموعة بهذا الاسم', 'error'); return; }
+  let id = gid;
+  if (gid) { const g = d.qGroups.find(x => x.id === gid); if (g) g.name = name; }
+  else { id = uid(); d.qGroups.push({ id, name }); }
+  if (!gid && state.qgAfter === 'move') d.questions.forEach(q => { if ((state.qSel || []).includes(q.id)) q.group = id; });
+  DB.save(d); closeModal();
+  if (!gid && state.qgAfter === 'move') { toast(`نُقل ${(state.qSel || []).length} سؤال إلى «${name}»`, 'success'); state.qSel = []; }
+  else toast(gid ? 'تم تعديل الاسم' : 'تم إنشاء المجموعة', 'success');
+  if (!gid) state.qGroup = id; state.qgAfter = ''; render();
+}
+function delQGroup(gid) {
+  const d = DB.load(), g = qGroups(d).find(x => x.id === gid); if (!g) return;
+  confirmDialog(`حذف مجموعة «${g.name}»؟ أسئلتها لا تُحذف بل تصبح «بدون مجموعة».`, () => {
+    const d2 = DB.load(); d2.qGroups = qGroups(d2).filter(x => x.id !== gid); d2.questions.forEach(q => { if (q.group === gid) delete q.group; });
+    DB.save(d2); state.qGroup = ''; toast('تم حذف المجموعة — الأسئلة باقية', 'success'); render();
+  }, 'حذف');
+}
+function moveQSel() {
+  const v = ($('#q-move') || {}).value, ids = state.qSel || [];
+  if (!v) { toast('اختر المجموعة', 'error'); return; }
+  if (v === '_new') { openQGroupModal('', 'move'); return; }
+  const d = DB.load(); d.questions.forEach(q => { if (ids.includes(q.id)) { if (v === '_none') delete q.group; else q.group = v; } });
+  DB.save(d); toast(`نُقل ${ids.length} سؤال إلى «${v === '_none' ? 'بدون مجموعة' : qGroupName(d, v)}»`, 'success'); state.qSel = []; render();
+}
+/* الحذف الجماعي: لا يُحذف سؤال مستخدم في اختبار، والمحذوف يذهب إلى سلة يمكن استرجاعها (لا فقدان بيانات) */
+function bulkDelQ(ids, label) {
+  const d = DB.load(), used = new Set(d.exams.flatMap(e => e.questionIds || []));
+  const del = ids.filter(id => !used.has(id)), keep = ids.length - del.length;
+  if (!del.length) { toast('كل هذه الأسئلة مستخدمة في اختبارات — احذفها من الاختبار أولاً', 'error'); return; }
+  confirmDialog(`حذف ${del.length} سؤال ${label}؟${keep ? `\n(${keep} سؤال مستخدم في اختبارات لن يُحذف)` : ''}\nيمكنك استرجاعها لاحقاً من زر «استرجاع المحذوفة».`, () => {
+    const d2 = DB.load(), set = new Set(del), now = new Date().toISOString();
+    d2.qTrash = (d2.qTrash || []).concat(d2.questions.filter(q => set.has(q.id)).map(q => Object.assign({}, q, { deletedAt: now })));
+    d2.questions = d2.questions.filter(q => !set.has(q.id));
+    DB.save(d2); state.qSel = []; toast(`تم حذف ${del.length} سؤال`, 'success'); render();
+  }, 'حذف');
+}
+function delAllQ() { const d = DB.load(), g = state.qGroup || ''; bulkDelQ(qInView(d).map(q => q.id), g ? 'من هذه المجموعة' : '(كل البنك)'); }
+function delQSel() { bulkDelQ(state.qSel || [], 'المحددة'); }
+function restoreQTrash() {
+  const d = DB.load(), n = (d.qTrash || []).length; if (!n) return;
+  confirmDialog(`استرجاع ${n} سؤال محذوف إلى بنك الأسئلة؟`, () => {
+    const d2 = DB.load(), have = new Set(d2.questions.map(q => q.id));
+    (d2.qTrash || []).forEach(q => { const x = Object.assign({}, q); delete x.deletedAt; if (!have.has(x.id)) d2.questions.push(x); });
+    d2.qTrash = []; DB.save(d2); toast(`تم استرجاع ${n} سؤال`, 'success'); render();
+  }, 'استرجاع');
 }
 function openQModal(id) {
   const d = DB.load();
@@ -1550,6 +1639,7 @@ function openQModal(id) {
     <div class="field"><label>نص السؤال</label><textarea id="q-text" rows="2" placeholder="اكتب نص السؤال بوضوح...">${esc(q.text)}</textarea></div>
     <div class="qmeta">
       <input id="q-topic" type="hidden" value="${esc(q.topic)}">
+      <div class="field" style="flex:1"><label>المجموعة (موضوع الكتاب)</label><select id="q-group"><option value="">بدون مجموعة</option>${qGroups(d).map(g => `<option value="${g.id}" ${(id ? q.group : (state.qGroup && state.qGroup !== '_none' ? state.qGroup : '')) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
       <div class="field" style="flex:1"><label>مستوى الصعوبة</label><select id="q-diff">${DIFFS.map(t => `<option ${q.difficulty === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </div>
     <label style="margin-bottom:8px">الخيارات (حدّد الدائرة بجانب الإجابة الصحيحة)</label>
@@ -1563,10 +1653,10 @@ function saveQ(id) {
   const choices = [0, 1, 2, 3].map(i => $('#q-ch-' + i).value.trim()).filter(v => v);
   if (choices.length < 2) { toast('أدخل خيارين على الأقل', 'error'); return; }
   const correct = Math.min(+($$('input[name=qcor]').find(r => r.checked)?.value || 0), choices.length - 1);
-  const topic = $('#q-topic').value, diff = $('#q-diff').value;
+  const topic = $('#q-topic').value, diff = $('#q-diff').value, group = ($('#q-group') || {}).value || '';
   const d = DB.load();
-  if (id) { const q = d.questions.find(x => x.id === id); Object.assign(q, { text, choices, correct, topic, difficulty: diff }); }
-  else d.questions.push({ id: uid(), text, choices, correct, topic, difficulty: diff });
+  if (id) { const q = d.questions.find(x => x.id === id); Object.assign(q, { text, choices, correct, topic, difficulty: diff }); if (group) q.group = group; else delete q.group; }
+  else d.questions.push(Object.assign({ id: uid(), text, choices, correct, topic, difficulty: diff }, group ? { group } : {}));
   DB.save(d); closeModal(); toast('تم حفظ السؤال بنجاح', 'success'); render();
 }
 function delQ(id) { confirmDialog('هل تريد حذف هذا السؤال نهائياً؟', () => { const d = DB.load(); d.questions = d.questions.filter(q => q.id !== id); DB.save(d); toast('تم حذف السؤال', 'success'); render(); }, 'حذف'); }
@@ -1875,7 +1965,8 @@ function qiImport() {
   const x = state.qi, d = DB.load();
   const list = x.items.filter(q => q.on && q.correct >= 0 && !(x.skipDup && q.dup));
   if (!list.length) { toast('لا توجد أسئلة جاهزة للإضافة', 'error'); return; }
-  list.forEach(q => d.questions.push({ id: uid(), text: q.text, choices: q.choices, correct: q.correct, difficulty: q.diff || x.diff, topic: TOPICS[0] }));
+  const grp = state.qGroup && state.qGroup !== '_none' && qGroupName(d, state.qGroup) ? state.qGroup : '';
+  list.forEach(q => d.questions.push(Object.assign({ id: uid(), text: q.text, choices: q.choices, correct: q.correct, difficulty: q.diff || x.diff, topic: TOPICS[0] }, grp ? { group: grp } : {})));
   DB.save(d); state.qi = null; closeModal();
   toast(`تمت إضافة ${list.length} سؤال إلى بنك الأسئلة`, 'success'); render();
 }
@@ -2370,8 +2461,9 @@ function openExamModal(id) {
       <div class="field" style="flex:1"><label>درجة الاختبار</label><input id="e-grade" type="number" min="1" step="1" inputmode="numeric" value="${Math.round(e.grade || (e.questionIds || []).length || 20)}" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
     </div>
     <p class="hint" style="margin:-4px 0 10px">عدد صحيح فقط. تُحسب درجة الطالب من هذه الدرجة تناسبياً (وتُقرَّب لأقرب عدد صحيح).</p>
-    <label style="margin-bottom:8px">اختر الأسئلة من بنك الأسئلة</label>
-    ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" ${e.questionIds.includes(q.id) ? 'checked' : ''}><span style="flex:1">${esc(q.text)} <span class="badge badge-violet">${esc(q.topic)}</span></span></label>`).join('')}</div>`}
+    <div class="row between wrap" style="gap:8px;margin-bottom:8px"><label style="margin:0">اختر الأسئلة من بنك الأسئلة</label>
+      ${qGroups(d).length ? `<div class="row wrap" style="gap:6px"><select id="eq-grp" style="width:auto;min-width:160px"><option value="">كل المجموعات</option>${qGroups(d).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-secondary" onclick="eqPickGroup(true)">تحديد أسئلتها</button><button type="button" class="btn btn-sm btn-ghost" onclick="eqPickGroup(false)">إلغاء تحديدها</button></div>` : ''}</div>
+    ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" data-g="${esc(q.group || '')}" ${e.questionIds.includes(q.id) ? 'checked' : ''}><span style="flex:1">${esc(q.text)} ${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : ''}</span></label>`).join('')}</div>`}
     <div class="card" style="background:var(--surface2);padding:14px;margin-top:12px">
       <b style="display:block;margin-bottom:8px">${ico('lock')} منع الغش وعرض النتائج</b>
       <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:6px"><input type="checkbox" id="e-shq" ${e.shuffleQ !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الأسئلة لكل طالب</label>
