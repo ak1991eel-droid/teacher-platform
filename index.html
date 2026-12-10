@@ -1642,7 +1642,7 @@ function openQModal(id) {
       <div class="field" style="flex:1"><label>المجموعة (موضوع الكتاب)</label><select id="q-group"><option value="">بدون مجموعة</option>${qGroups(d).map(g => `<option value="${g.id}" ${(id ? q.group : (state.qGroup && state.qGroup !== '_none' ? state.qGroup : '')) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
       <div class="field" style="flex:1"><label>مستوى الصعوبة</label><select id="q-diff">${DIFFS.map(t => `<option ${q.difficulty === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </div>
-    <label style="margin-bottom:8px">الخيارات (حدّد الدائرة بجانب الإجابة الصحيحة)</label>
+    <div class="row between wrap" style="gap:8px;margin-bottom:8px"><label style="margin:0">الخيارات (حدّد الدائرة بجانب الإجابة الصحيحة)</label><button type="button" class="btn btn-sm btn-secondary" onclick="['صح','خطأ','',''].forEach((v,i)=>{const e=$('#q-ch-'+i);if(e)e.value=v})">✓✗ سؤال صح / خطأ</button></div>
     <div class="opts">${ch.map((c, i) => `<label><input type="radio" name="qcor" value="${i}" ${q.correct === i ? 'checked' : ''}><span class="ol" style="width:28px;height:28px;border-radius:7px;background:var(--surface);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-weight:700">${String.fromCharCode(65 + i)}</span><input id="q-ch-${i}" value="${esc(c)}" placeholder="الخيار ${String.fromCharCode(65 + i)}" style="flex:1"></label>`).join('')}</div>
   </div>
   <div class="modal-foot"><button class="btn btn-primary" onclick="saveQ('${id || ''}')">${ico('check')} حفظ السؤال</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
@@ -1671,6 +1671,28 @@ const QI_ANS = /^\s*(?:(?:ال)?(?:إجابة|اجابة|أجابة|جواب|ح�
 const QI_MARK = /^\s*[\*✓✔√]\s*|\s*[\*✓✔√]\s*$|\s*\((?:صح|صحيح|الصحيح|الصحيحة|✓)\)\s*$/;
 const QI_DIFF = v => /صعب|hard/i.test(v) ? 'صعب' : /متوسط|medium/i.test(v) ? 'متوسط' : /سهل|easy/i.test(v) ? 'سهل' : '';
 
+/* ===== أسئلة صح وخطأ ===== */
+const TF_CH = ['صح', 'خطأ'];
+// كلمة/رمز الإجابة → 0 صح ، 1 خطأ ، -1 غير معروف
+function tfWord(v) {
+  const t = qiNorm(v).replace(/[()\[\]{}«»"'.،,:;\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!t) return -1;
+  if (/^(صح|صحيح|صحيحة|الصحيح|نعم|true|t|correct|✓|✔|√|☑|✅)$/.test(t)) return 0;
+  if (/^(خطأ|خطا|خاطئ|خاطئة|غلط|خطاء|لا|false|f|wrong|×|✗|✘|x|☒|❌)$/.test(t)) return 1;
+  return -1;
+}
+// تعليمات قسم الصح والخطأ: «ضع علامة (صح) أو (خطأ)…»
+const TF_HINT = /(صح|صحيح|✓|√)\s*\)?\s*(أو|او|\/|و)\s*\(?\s*(خطأ|خطا|غلط|×|✗)|صح\s*(أو|او|\/)\s*خط|true\s*(or|\/)\s*false/i;
+// علامة الإجابة في آخر نص السؤال: (صح) (خطأ) (✓) (×) أو «- صح»
+const TF_END = /\s*(?:[\(\[]\s*(صح|صحيح|صحيحة|خطأ|خطا|خاطئة|غلط|✓|✔|√|×|✗|✘|X|T|F)\s*[\)\]]|[\-–:]\s*(صح|صحيح|خطأ|خطا|غلط))\s*\.?\s*$/i;
+const TF_BLANK = /\s*[\(\[]\s*[\.…_\-\s]*[\)\]]\s*\.?\s*$/;
+function tfParse(text) {
+  let t = qiNorm(text), ans = -1, tf = false;
+  const m = t.match(TF_END);
+  if (m && !TF_HINT.test(t)) { ans = tfWord(m[1] || m[2]); if (ans >= 0) { tf = true; t = t.replace(TF_END, '').trim(); } }
+  if (TF_BLANK.test(t)) { tf = true; t = t.replace(TF_BLANK, '').trim(); }
+  return { t, tf, ans };
+}
 function qiResolve(ans, choices) {
   const raw = qiNorm(ans); if (!raw) return -1;
   let i = choices.findIndex(c => qiNorm(c).toLowerCase() === raw.toLowerCase()); if (i >= 0) return i;
@@ -1683,7 +1705,17 @@ function qiResolve(ans, choices) {
   return -1;
 }
 function qiFinish(q) {
-  const choices = q.choices.map(qiNorm).filter(Boolean);
+  let choices = q.choices.map(qiNorm).filter(Boolean);
+  // صح/خطأ: سؤال بلا خيارات عليه علامة إجابة، أو داخل قسم صح وخطأ، أو إجابته كلمة صح/خطأ
+  if (choices.length < 2 && (q.tf || q.tfSec || tfWord(q.ans) >= 0)) {
+    let c = q.tfAns >= 0 ? q.tfAns : tfWord(q.ans);
+    return { text: qiNorm(q.text), choices: TF_CH.slice(), correct: c, diff: q.diff || '', extra: false, tf: true };
+  }
+  if (choices.length === 2 && choices.every(c => tfWord(c) >= 0) && tfWord(choices[0]) !== tfWord(choices[1])) {
+    // خياران «صح» و«خطأ» بأي صيغة: توحيد الترتيب
+    const rc = q.ans != null && q.ans !== '' ? (tfWord(q.ans) >= 0 ? tfWord(q.ans) : qiResolve(q.ans, choices) >= 0 ? tfWord(choices[qiResolve(q.ans, choices)]) : -1) : q.mark >= 0 ? tfWord(choices[q.mark]) : -1;
+    return { text: qiNorm(q.text), choices: TF_CH.slice(), correct: rc, diff: q.diff || '', extra: false, tf: true };
+  }
   let correct = -1;
   if (q.ans != null && q.ans !== '') correct = qiResolve(q.ans, choices);
   if (correct < 0 && q.mark >= 0) correct = q.mark;
@@ -1707,13 +1739,21 @@ function qiFromRows(rows) {
     if (!cc.length) cc = head.map((h, i) => i).filter(i => !skip.has(i) && !/^(#|ت|م|رقم|التسلسل|no\.?|n)$/i.test(head[i]));
     rows.slice(1).forEach(r => {
       const text = r[qc] || ''; if (!text) return;
-      out.push(qiFinish({ text, choices: cc.map(i => r[i] || ''), ans: ac >= 0 ? r[ac] : '', mark: -1, diff: dc >= 0 ? QI_DIFF(r[dc] || '') : '' }));
+      const tp = tfParse(text);
+      out.push(qiFinish({ text: tp.t, tf: tp.tf, tfAns: tp.ans, choices: cc.map(i => r[i] || ''), ans: ac >= 0 ? r[ac] : '', mark: -1, diff: dc >= 0 ? QI_DIFF(r[dc] || '') : '' }));
     });
     return out.filter(q => q.choices.length >= 2);
   }
   rows.forEach(r0 => {
     let r = r0.slice(); while (r.length && !r[r.length - 1]) r.pop();
     if (r.length && /^[0-9٠-٩]+[.)-]?$/.test(r[0])) r.shift();
+    // صف صح/خطأ: «نص السؤال | صح» أو سؤال عليه علامة الإجابة
+    if (r.length >= 1 && r.length <= 3 && r[0]) {
+      const tp = tfParse(r[0]), w = r.length >= 2 ? tfWord(r[r.length - 1]) : -1;
+      if ((r.length === 2 && w >= 0) || (r.length === 3 && w >= 0 && QI_DIFF(r[1])) || (r.length === 1 && tp.tf && tp.ans >= 0)) {
+        out.push(qiFinish({ text: tp.t, tf: true, tfAns: w >= 0 ? w : tp.ans, choices: [], diff: r.length === 3 ? QI_DIFF(r[1]) : '' })); return;
+      }
+    }
     if (r.length < 3) return;
     const text = r[0]; let rest = r.slice(1).filter(Boolean), diff = '', ans = '';
     if (rest.length > 2 && QI_DIFF(rest[rest.length - 1]) && rest[rest.length - 1].length <= 8) diff = QI_DIFF(rest.pop());
@@ -1741,8 +1781,8 @@ function qiFromLines(items) {
   const isCh = x => x.h === 'c' || (QI_CHOICE.test(x.t) && !QI_QNUM.test(x.t));
   const labeled = items.some(isCh);
   const nested = items.some(x => x.h === 'c');
-  const out = []; let cur = null;
-  const newQ = t => { cur = { text: t, choices: [], mark: -1, mk: [], ans: null, diff: '' }; out.push(cur); };
+  const out = []; let cur = null, tfSec = false;
+  const newQ = t => { const tp = tfParse(t); cur = { text: tp.t, tf: tp.tf, tfAns: tp.ans, tfSec, choices: [], mark: -1, mk: [], ans: null, diff: '' }; out.push(cur); };
   const addCh = (t, mk) => {
     if (QI_MARK.test(t)) { cur.mark = cur.choices.length; t = t.replace(QI_MARK, ''); }
     if (mk) cur.mk.push(cur.choices.length);
@@ -1753,6 +1793,11 @@ function qiFromLines(items) {
     if (!t) { if (cur && cur.choices.length >= 2) cur = null; continue; }
     const am = t.match(QI_ANS);
     if (am && cur) { cur.ans = am[1]; continue; }
+    // عنوان قسم: «السؤال الثاني: ضع علامة (صح) أو (خطأ)…» يبدأ قسم صح/خطأ، وأي عنوان آخر للأسئلة ينهيه
+    if (TF_HINT.test(t) && !/^\s*[0-9٠-٩]+\s*[\)\-–.:]/.test(t)) { tfSec = true; cur = null; continue; }
+    if (/^(?:السؤال|سؤال)\s+(?:ال)?(?:أول|اول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)/.test(t) || /اختر|إختر|الإجابة الصحيحة|الاجابة الصحيحة|أكمل|املأ|املئ/.test(t) && !/^\s*[0-9٠-٩]/.test(t)) { tfSec = /صح|خطأ|خطا/.test(t) && TF_HINT.test(t); cur = null; continue; }
+    // سؤال صح/خطأ عليه علامة الإجابة في آخره يبدأ سؤالاً جديداً دائماً
+    if (!isCh(x) && TF_END.test(t) && !TF_HINT.test(t) && tfWord((t.match(TF_END) || [])[1] || (t.match(TF_END) || [])[2]) >= 0 && (!cur || cur.tf || cur.tfSec || labeled || cur.choices.length >= 2 || QI_QNUM.test(t))) { const qm2 = t.match(QI_QNUM); newQ(qm2 ? qm2[2] : t); cur = null; continue; }
     if (cur && x.h !== 'q' && isCh(x)) {
       // خيارات متعددة بنفس السطر: أ) ...   ب) ...
       const parts = x.h === 'c' ? [t] : qiSplitInline(x.raw);
@@ -1769,6 +1814,7 @@ function qiFromLines(items) {
   }
   return out.map(qiFinish).filter(q => q.text && q.choices.length >= 2);
 }
+qiFromLines.tf = true;
 
 /* قراءة ملف Word (docx) */
 async function qiDocx(file) {
@@ -1924,7 +1970,7 @@ function qiCard(i) {
   return `<div class="exam-q" id="qi-${i}" style="padding:14px;margin-bottom:10px;${q.on && !skip ? '' : 'opacity:.5'}">
     <div class="row between wrap" style="gap:8px;margin-bottom:8px">
       <label class="row" style="gap:8px;margin:0;cursor:pointer;color:var(--txt)"><input type="checkbox" style="width:auto" ${q.on ? 'checked' : ''} onchange="qiToggle(${i},this.checked)"><span class="qn" style="width:26px;height:26px;font-size:.8rem">${i + 1}</span></label>
-      <div class="row" style="gap:6px">${q.dup ? '<span class="badge badge-amber">مكرر</span>' : ''}${q.extra ? '<span class="badge badge-amber">أكثر من 4 خيارات — أُخذت أول 4</span>' : ''}${q.correct < 0 ? '<span class="badge badge-rose">حدّد الإجابة الصحيحة</span>' : '<span class="badge badge-emerald">جاهز</span>'}${q.diff ? `<span class="badge badge-gray">${esc(q.diff)}</span>` : ''}</div>
+      <div class="row" style="gap:6px">${q.tf ? '<span class="badge badge-cyan">صح / خطأ</span>' : ''}${q.dup ? '<span class="badge badge-amber">مكرر</span>' : ''}${q.extra ? '<span class="badge badge-amber">أكثر من 4 خيارات — أُخذت أول 4</span>' : ''}${q.correct < 0 ? '<span class="badge badge-rose">حدّد الإجابة الصحيحة</span>' : '<span class="badge badge-emerald">جاهز</span>'}${q.diff ? `<span class="badge badge-gray">${esc(q.diff)}</span>` : ''}</div>
     </div>
     <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>
     ${q.choices.map((c, ci) => `<div class="opt-row ${ci === q.correct ? 'sel' : ''}" style="padding:7px 10px;margin-bottom:5px;${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12)' : ''}" onclick="qiSetAns(${i},${ci})"><span class="ol" style="${ci === q.correct ? 'background:var(--emerald);color:#fff;border-color:transparent' : ''}">${String.fromCharCode(65 + ci)}</span><span style="flex:1">${esc(c)}</span>${ci === q.correct ? '<span class="text-emerald">✓ الصحيحة</span>' : ''}</div>`).join('')}
