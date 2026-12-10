@@ -396,6 +396,7 @@ tbody tr:hover{background:var(--surface2)}
 .hd-tools button:hover,.hd-gear:hover{background:rgba(255,255,255,.4)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
+.q-img{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:6px 0 12px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:zoom-in}
 .bh-ded{display:block;font-size:.68rem;font-weight:800;color:#e11d48;line-height:1.1;margin-top:1px}
 .grade-sheet td.td-calc{background:rgba(13,148,136,.08);font-weight:800;color:#0f766e;text-align:center}
 .col-head{display:flex;align-items:center;justify-content:center;gap:1px;flex-direction:row;flex-wrap:nowrap}
@@ -966,7 +967,7 @@ function viewTeacherApp() {
         ${navBtn('settings', 'settings', 'الإعدادات')}
       </nav>
       <div class="side-foot">
-        <button class="nav-item" onclick="DB.export()"><span class="hex">${ico('download')}</span> نسخة احتياطية</button>
+        <button class="nav-item" onclick="fullBackup()"><span class="hex">${ico('download')}</span> نسخة احتياطية</button>
         <button class="nav-item logout" onclick="teacherLogout()"><span class="hex">${ico('logout')}</span> تسجيل الخروج</button>
       </div>
     </aside>
@@ -1466,6 +1467,135 @@ function allMarks() {
 }
 
 /* ===== لوحة التحكم ===== */
+
+/* ===== نسخة احتياطية كاملة خارج الخادم (ملف على حاسبة المدرّس) ===== */
+const BK_DAYS = 7;
+const bkLast = () => { try { return +localStorage.getItem('ct_bk_last') || 0; } catch (e) { return 0; } };
+const bkAgeDays = () => { const t = bkLast(); return t ? Math.floor((Date.now() - t) / 864e5) : null; };
+function dlFile(name, text) {
+  const b = new Blob([text], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function fullBackup() {
+  if (!SRV.on) { DB.export(); try { localStorage.setItem('ct_bk_last', String(Date.now())); } catch (e) {} render(); return; }
+  if (!SRV.teacher) return openReloginModal();
+  const t = toast('جارٍ تجهيز النسخة الكاملة…', 'info');
+  try {
+    const g = async u => { const r = await fetch(u, { cache: 'no-store' }); if (r.status === 401) { SRV.teacher = false; throw new Error('انتهت الجلسة — سجّل الدخول'); } if (!r.ok) throw new Error('تعذّر التنزيل (' + r.status + ')'); return r.json(); };
+    const m = await g('/api/backup?part=main');
+    const images = [];
+    for (let i = 0; i < m.imageIds.length; i += 20) images.push(...(await g('/api/backup?part=images&ids=' + m.imageIds.slice(i, i + 20).join(','))).images);
+    const archives = [];
+    for (const id of m.archiveIds) { const a = (await g('/api/backup?part=archive&id=' + id)).archive; if (a) archives.push(a); }
+    const pack = { format: 'ct-full-backup', v: 1, created: new Date().toISOString(), site: location.host, data: m.data, results: m.results, images, archives };
+    const n = new Date(), stamp = n.toISOString().slice(0, 10) + '_' + String(n.getHours()).padStart(2, '0') + String(n.getMinutes()).padStart(2, '0');
+    dlFile('teacher-platform-full-backup_' + stamp + '.json', JSON.stringify(pack));
+    try { localStorage.setItem('ct_bk_last', String(Date.now())); } catch (e) {}
+    toast(`تم تنزيل النسخة الكاملة: ${(m.data && m.data.students || []).length} طالب، ${m.results.length} نتيجة، ${images.length} صورة، ${archives.length} أرشيف`, 'success');
+    render();
+  } catch (e) { toast(e.message || 'تعذّر تنزيل النسخة', 'error'); }
+}
+function restoreFullBackup(file) {
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let pk; try { pk = JSON.parse(rd.result); } catch (e) { toast('ملف غير صالح', 'error'); return; }
+    // ملف قديم (بيانات فقط) يُستعاد بالطريقة القديمة
+    if (!pk || pk.format !== 'ct-full-backup') { if (pk && Array.isArray(pk.teachers)) { DB._archive = true; DB.data = pk; DB.saveLocal(); DB.init(); toast('تم استيراد البيانات', 'success'); render(); } else toast('صيغة الملف غير مدعومة', 'error'); return; }
+    const d = pk.data || {};
+    confirmDialog(`استعادة نسخة ${String(pk.created || '').slice(0, 10)}؟ (${(d.students || []).length} طالب، ${(pk.results || []).length} نتيجة، ${(pk.images || []).length} صورة، ${(pk.archives || []).length} أرشيف)\nبياناتك الحالية تُحفظ تلقائياً في «النسخ التلقائية» قبل الاستعادة، والنتائج الحالية لا تُحذف.`, async () => {
+      if (!SRV.on) { DB._archive = true; DB.data = Object.assign(d, { results: pk.results || [] }); DB.saveLocal(); DB.init(); render(); return; }
+      try {
+        const post = async b => { const r = await J('/api/backup', b), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'تعذّرت الاستعادة'); return j; };
+        toast('جارٍ الاستعادة…', 'info');
+        const im = pk.images || []; for (let i = 0; i < im.length; i += 15) await post({ part: 'images', images: im.slice(i, i + 15) });
+        for (const a of (pk.archives || [])) await post({ part: 'archive', archive: a });
+        const res = pk.results || [];
+        const j = await post({ part: 'main', data: d, results: res.slice(0, 2000) });
+        for (let i = 2000; i < res.length; i += 2000) await post({ part: 'main', data: d, results: res.slice(i, i + 2000) });
+        setVer(j.ver); setDirty(false); await srvLoad(); render();
+        toast('تمت الاستعادة بنجاح', 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    }, 'استعادة');
+  };
+  rd.readAsText(file);
+}
+function bkReminder() {
+  if (!SRV.on) return '';
+  const age = bkAgeDays();
+  if (age !== null && age < BK_DAYS) return '';
+  return `<div class="card cut-sm mb-16 row between wrap" style="gap:10px;padding:12px 16px;border-color:#f59e0b;background:rgba(245,158,11,.08)">
+    <div><b>${ico('download')} ${age === null ? 'لم تنزّل نسخة احتياطية على حاسبتك بعد' : `آخر نسخة احتياطية على حاسبتك قبل ${age} يوم`}</b><div class="hint">نسخة كاملة (الطلاب، الدرجات، النتائج، الأسئلة وصورها، الأرشيف) تحميك حتى لو حدث شيء للخادم. احفظ الملف في Google Drive أو فلاشة.</div></div>
+    <button class="btn btn-primary" onclick="fullBackup()">${ico('download')} تنزيل نسخة كاملة الآن</button></div>`;
+}
+
+/* ===== أرشيف السنة الدراسية ===== */
+async function openArchives() {
+  if (!SRV.on) { toast('الأرشيف يعمل على الموقع المنشور فقط', 'error'); return; }
+  const r = await fetch('/api/archive', { cache: 'no-store' }), j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'تعذّر جلب الأرشيف', 'error'); return; }
+  const L = j.archives || [];
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('folder')} أرشيف السنوات الدراسية</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body">${L.length ? `<div class="table-wrap"><table><thead><tr><th>الأرشيف</th><th>التاريخ</th><th>الطلاب</th><th>النتائج</th><th>إجراءات</th></tr></thead><tbody>${L.map(a => `<tr><td><b>${esc(a.title)}</b></td><td>${esc(String(a.created_at).slice(0, 10))}</td><td>${a.nstu}</td><td>${a.nres}</td>
+      <td><div class="t-actions" style="gap:6px"><button class="btn btn-sm btn-secondary" onclick="dlArchive('${a.id}')">${ico('download')} تنزيل</button><button class="btn btn-sm btn-ghost" onclick="restoreArchive('${a.id}', ${JSON.stringify(a.title).replace(/"/g, '&quot;')})">${ico('upload')} استرجاع</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">لا يوجد أرشيف بعد. عند بدء سنة دراسية جديدة تُحفظ السنة الحالية هنا.</p>'}</div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إغلاق</button></div></div>`);
+}
+async function dlArchive(id) {
+  const r = await fetch('/api/backup?part=archive&id=' + id, { cache: 'no-store' }), j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.archive) { toast('تعذّر التنزيل', 'error'); return; }
+  dlFile('archive_' + String(j.archive.title).replace(/[^\p{L}\p{N}]+/gu, '_') + '.json', JSON.stringify(j.archive));
+}
+function restoreArchive(id, title) {
+  confirmDialog(`استرجاع «${title}» ليصبح هو البيانات الحالية؟\nالبيانات الحالية لا تضيع: تُحفظ تلقائياً كأرشيف جديد باسم «قبل استرجاع…».`, async () => {
+    const r = await J('/api/archive', { action: 'restore', id }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || 'تعذّر الاسترجاع', 'error'); return; }
+    setVer(j.ver); setDirty(false); await srvLoad(); closeModal(); render(); toast('تم الاسترجاع', 'success');
+  }, 'استرجاع');
+}
+function openNewYear() {
+  if (!SRV.on) { toast('بدء سنة جديدة يعمل على الموقع المنشور فقط', 'error'); return; }
+  const nd = new Date(), y0 = nd.getMonth() >= 7 ? nd.getFullYear() : nd.getFullYear() - 1, d = DB.load();
+  const chk = (id, t, on = true) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" id="ny-${id}" style="width:auto" ${on ? 'checked' : ''}> ${t}</label>`;
+  openModal(`<div class="modal" style="max-width:560px"><div class="modal-head"><h3>${ico('folder')} بدء سنة دراسية جديدة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body">
+      <p class="hint mb-16">أولاً تُحفظ <b>نسخة كاملة</b> من السنة الحالية (كل البيانات ونتائج الاختبارات) في الأرشيف، وتستطيع تنزيلها أو استرجاعها في أي وقت. بعدها يُفرَّغ ما تختاره أدناه فقط.</p>
+      <div class="field"><label>اسم الأرشيف</label><input id="ny-title" value="${esc(`السنة الدراسية ${y0}-${y0 + 1}`)}"></div>
+      <b style="display:block;margin-bottom:8px">ما الذي يُفرَّغ للسنة الجديدة؟</b>
+      ${chk('grades', 'درجات سجل الدرجات والسجلات المضافة (تبقى الأعمدة كما هي)')}
+      ${chk('att', 'سجلات الحضور والغياب')}
+      ${chk('bh', 'تأشيرات السلوك')}
+      ${chk('res', 'نتائج الاختبارات الإلكترونية (تنتقل إلى الأرشيف)')}
+      ${chk('notes', 'السجل الشفهي والسجل الخاص وشؤون الطلاب')}
+      ${chk('exams', 'إيقاف تفعيل كل الاختبارات')}
+      ${chk('students', 'حذف قائمة الطلاب (تبقى في الأرشيف)', false)}
+      <p class="hint">لا يتأثر: بنك الأسئلة وصورها، الصفوف والشعب، الاختبارات نفسها، الإعدادات.</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="doNewYear()">${ico('check')} أرشفة وبدء سنة جديدة</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+async function doNewYear() {
+  const v = k => !!($('#ny-' + k) || {}).checked, title = ($('#ny-title').value || '').trim();
+  const opts = { grades: v('grades'), att: v('att'), bh: v('bh'), res: v('res'), notes: v('notes'), exams: v('exams'), students: v('students') };
+  const btn = document.querySelector('.modal-foot .btn-primary'); if (btn) { btn.disabled = true; btn.textContent = 'جارٍ الأرشفة…'; }
+  try {
+    // نتأكد أن آخر تعديلات هذه الصفحة وصلت الخادم قبل الأرشفة
+    if (isDirty()) { DB.saveLocal(); await new Promise(r => setTimeout(r, 2500)); }
+    const r = await J('/api/archive', { action: 'create', title, clearResults: opts.res }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'تعذّرت الأرشفة');
+    await srvLoad();
+    const d = DB.load();
+    const clearReg = g => { if (g && g.cells) g.cells = {}; };
+    if (opts.grades) { setRegister('grades'); clearReg(d.grades); clearReg(d.schoolReg); (d.extraRegs || []).forEach(x => clearReg(x.reg)); d.autoApplied = {}; }
+    if (opts.att) d.attendance = [];
+    if (opts.bh && d.behavior) d.behavior.marks = [];
+    if (opts.notes) { d.oralGrades = []; d.affairs = []; d.studentAffairs = []; }
+    if (opts.exams) d.exams.forEach(e => { e.active = false; });
+    if (opts.students) d.students = [];
+    if (opts.res) { d.results = []; DB.known = new Set(); }
+    DB._archive = true; DB.save(d); closeModal(); render();
+    toast(`تمت أرشفة «${j.title}» وبدأت سنة جديدة`, 'success');
+  } catch (e) { toast(e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = 'أرشفة وبدء سنة جديدة'; } }
+}
+
 function secDashboard() {
   const d = DB.load();
   const marks = allMarks();
@@ -1499,6 +1629,7 @@ function secDashboard() {
     <div class="ttl-row"><div class="page-head-ico">${ico('home', 'lg')}</div><div><h2>لوحة التحكم</h2><div class="desc">نظرة تحليلية شاملة على أداء الطلاب والاختبارات</div></div></div>
     <span class="badge badge-gray">${ico('clock')} ${today}</span>
   </div>
+  ${bkReminder()}
   <div class="dash-hero card">
     <div class="dh-left">
       <div class="dh-greet">مرحباً بك، ${esc(t.name)}</div>
@@ -1595,7 +1726,7 @@ function secQuestions() {
     <button class="btn btn-sm btn-danger" onclick="delQSel()">${ico('trash')} حذف المحدد</button>
     <button class="btn btn-sm btn-ghost" onclick="state.qSel=[];render()">إلغاء التحديد</button></div>` : ''}
   ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة ${cur ? 'في هذه المجموعة' : ''}</h3><p class="text-muted">${cur && cur !== '_none' ? 'حدّد أسئلة من «الكل» وانقلها إلى هذه المجموعة، أو أضف/استورد أسئلة وهي مفتوحة' : 'أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك'}</p></div>`
-  : `<div class="table-wrap"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" title="تحديد الكل" ${sel.length === list.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];render()"></th><th>#</th><th>نص السؤال</th><th>المجموعة</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td><input type="checkbox" style="width:auto" ${sel.includes(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)"></td><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${esc(q.text)}${used.has(q.id) ? ' <span class="badge badge-cyan" title="مستخدم في اختبار">في اختبار</span>' : ''}</td><td>${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : '<span class="text-muted">—</span>'}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
+  : `<div class="table-wrap"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" title="تحديد الكل" ${sel.length === list.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];render()"></th><th>#</th><th>نص السؤال</th><th>المجموعة</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td><input type="checkbox" style="width:auto" ${sel.includes(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)"></td><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${q.img ? `<img src="${esc(imgSrc(q.img))}" alt="" loading="lazy" style="height:34px;max-width:60px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline-end:6px;border:1px solid var(--border)">` : ''}${esc(q.text)}${used.has(q.id) ? ' <span class="badge badge-cyan" title="مستخدم في اختبار">في اختبار</span>' : ''}</td><td>${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : '<span class="text-muted">—</span>'}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
 }
 function eqPickGroup(on) { const g = ($('#eq-grp') || {}).value || ''; $$('.eq').forEach(x => { if (!g || x.dataset.g === g) x.checked = on; }); }
 function qToggle(id, on) { const a = new Set(state.qSel || []); on ? a.add(id) : a.delete(id); state.qSel = [...a]; render(); }
@@ -1656,13 +1787,47 @@ function restoreQTrash() {
     d2.qTrash = []; DB.save(d2); toast(`تم استرجاع ${n} سؤال`, 'success'); render();
   }, 'استرجاع');
 }
+/* ===== صور الأسئلة ===== */
+const imgSrc = v => String(v || '').startsWith('data:') ? v : '/api/img?id=' + encodeURIComponent(v);
+const qImg = (q, cls = 'q-img') => q && q.img ? `<img class="${cls}" src="${esc(imgSrc(q.img))}" alt="صورة السؤال" loading="lazy" onclick="zoomImg(this.src)">` : '';
+function zoomImg(src) { openModal(`<div class="modal lg" style="background:#111;padding:8px" onclick="closeModal()"><img src="${esc(src)}" style="width:100%;max-height:85vh;object-fit:contain;display:block;border-radius:8px"></div>`); }
+// تصغير الصورة في المتصفح قبل الرفع (أقصى عرض 1000 بكسل) حتى تبقى خفيفة وسريعة للطلاب
+function shrinkImage(file, max = 1000) {
+  return new Promise((ok, bad) => {
+    if (!/^image\//.test(file.type)) return bad(new Error('اختر ملف صورة'));
+    const fr = new FileReader();
+    fr.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    }; im.onerror = () => bad(new Error('تعذّر قراءة الصورة')); im.src = fr.result; };
+    fr.onerror = () => bad(new Error('تعذّر قراءة الملف')); fr.readAsDataURL(file);
+  });
+}
+async function qImgPick(input) {
+  const f = input.files && input.files[0]; input.value = ''; if (!f) return;
+  const box = $('#q-img-box'); if (box) box.innerHTML = '<span class="text-muted">جارٍ رفع الصورة…</span>';
+  try {
+    const data = await shrinkImage(f);
+    let val = data;
+    if (SRV.on) { const r = await J('/api/img', { data }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'تعذّر رفع الصورة'); val = j.id; }
+    state.qImgVal = val; qImgBox();
+  } catch (e) { toast(e.message, 'error'); qImgBox(); }
+}
+function qImgBox() {
+  const box = $('#q-img-box'); if (!box) return; const v = state.qImgVal;
+  box.innerHTML = v ? `<div class="row" style="gap:10px;align-items:flex-start"><img src="${esc(imgSrc(v))}" style="max-width:220px;max-height:140px;border-radius:8px;border:1px solid var(--border)"><button type="button" class="btn btn-sm btn-ghost" onclick="state.qImgVal='';qImgBox()">${ico('trash')} إزالة الصورة</button></div>` : '';
+}
 function openQModal(id) {
   const d = DB.load();
   const q = id ? d.questions.find(x => x.id === id) : { text: '', choices: ['', '', '', ''], correct: 0, difficulty: 'سهل', topic: TOPICS[0] };
   const ch = (q.choices.length >= 4 ? q.choices.slice(0, 4) : [...q.choices, '', '', '', ''].slice(0, 4));
+  state.qImgVal = q.img || ''; setTimeout(qImgBox, 0);
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('help')} ${id ? 'تعديل سؤال' : 'إضافة سؤال جديد'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
     <div class="field"><label>نص السؤال</label><textarea id="q-text" rows="2" placeholder="اكتب نص السؤال بوضوح...">${esc(q.text)}</textarea></div>
+    <div class="field"><label>صورة للسؤال (اختياري)</label><div class="row wrap" style="gap:8px"><button type="button" class="btn btn-sm btn-secondary" onclick="$('#q-img-file').click()">${ico('upload')} ${q.img ? 'تغيير الصورة' : 'إضافة صورة'}</button><input type="file" id="q-img-file" accept="image/*" style="display:none" onchange="qImgPick(this)"><span class="hint" style="margin:0">مثل صورة جهاز أو واجهة برنامج — تُصغَّر تلقائياً</span></div><div id="q-img-box" class="mt-8"></div></div>
     <div class="qmeta">
       <input id="q-topic" type="hidden" value="${esc(q.topic)}">
       <div class="field" style="flex:1"><label>المجموعة (موضوع الكتاب)</label><select id="q-group"><option value="">بدون مجموعة</option>${qGroups(d).map(g => `<option value="${g.id}" ${(id ? q.group : (state.qGroup && state.qGroup !== '_none' ? state.qGroup : '')) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
@@ -1679,10 +1844,10 @@ function saveQ(id) {
   const choices = [0, 1, 2, 3].map(i => $('#q-ch-' + i).value.trim()).filter(v => v);
   if (choices.length < 2) { toast('أدخل خيارين على الأقل', 'error'); return; }
   const correct = Math.min(+($$('input[name=qcor]').find(r => r.checked)?.value || 0), choices.length - 1);
-  const topic = $('#q-topic').value, diff = $('#q-diff').value, group = ($('#q-group') || {}).value || '';
+  const topic = $('#q-topic').value, diff = $('#q-diff').value, group = ($('#q-group') || {}).value || '', img = state.qImgVal || '';
   const d = DB.load();
-  if (id) { const q = d.questions.find(x => x.id === id); Object.assign(q, { text, choices, correct, topic, difficulty: diff }); if (group) q.group = group; else delete q.group; }
-  else d.questions.push(Object.assign({ id: uid(), text, choices, correct, topic, difficulty: diff }, group ? { group } : {}));
+  if (id) { const q = d.questions.find(x => x.id === id); Object.assign(q, { text, choices, correct, topic, difficulty: diff }); if (group) q.group = group; else delete q.group; if (img) q.img = img; else delete q.img; }
+  else d.questions.push(Object.assign({ id: uid(), text, choices, correct, topic, difficulty: diff }, group ? { group } : {}, img ? { img } : {}));
   DB.save(d); closeModal(); toast('تم حفظ السؤال بنجاح', 'success'); render();
 }
 function delQ(id) { confirmDialog('هل تريد حذف هذا السؤال نهائياً؟', () => { const d = DB.load(); d.questions = d.questions.filter(q => q.id !== id); DB.save(d); toast('تم حذف السؤال', 'success'); render(); }, 'حذف'); }
@@ -2729,6 +2894,7 @@ function openExamModal(id) {
       <b style="display:block;margin-bottom:8px">${ico('lock')} منع الغش وعرض النتائج</b>
       <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:6px"><input type="checkbox" id="e-shq" ${e.shuffleQ !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الأسئلة لكل طالب</label>
       <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:10px"><input type="checkbox" id="e-shc" ${e.shuffleC !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الخيارات لكل طالب</label>
+      <div class="field" style="margin-bottom:10px"><label>الخروج من صفحة الاختبار (تبويب أو تطبيق آخر)</label><select id="e-leave">${[[0, 'تنبيه فقط — يظهر للمدرّس في المراقبة'], [1, 'تسليم تلقائي من أول خروج'], [2, 'تسليم تلقائي بعد مرتين'], [3, 'تسليم تلقائي بعد 3 مرات'], [5, 'تسليم تلقائي بعد 5 مرات']].map(([v, t]) => `<option value="${v}" ${(+e.maxLeave || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="qmeta">
         <div class="field" style="flex:1;min-width:200px"><label>عرض الإجابات الصحيحة للطالب</label><select id="e-ans">${[['after', 'بعد إيقاف الاختبار (مستحسن)'], ['now', 'فوراً بعد التسليم'], ['never', 'لا تُعرض أبداً']].map(([v, t]) => `<option value="${v}" ${(e.showAns || 'after') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field" style="flex:1;min-width:200px"><label>ترحيل الدرجة تلقائياً إلى سجل الدرجات</label><select id="e-post"><option value="">بدون ترحيل</option>${leafPaths((d.grades || {}).columns || []).map(l => `<option value="${l.id}" ${e.postCol === l.id ? 'selected' : ''}>${esc(l.name)} (من ${l.max})</option>`).join('')}</select></div>
@@ -2744,7 +2910,7 @@ function saveExam(id) {
   const classId = $('#e-class').value; const ids = $$('.eq').filter(c => c.checked).map(c => c.value);
   if (ids.length === 0) { toast('اختر سؤالاً واحداً على الأقل', 'error'); return; }
   const d = DB.load();
-  const o = { title, classId, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
+  const o = { title, classId, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, maxLeave: +(($('#e-leave') || {}).value || 0), showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
   if (id) { const e = d.exams.find(x => x.id === id); Object.assign(e, o); }
   else d.exams.push(Object.assign({ id: uid() }, o));
   DB.save(d); closeModal(); toast('تم حفظ الاختبار', 'success'); applyAutoPosts(); render();
@@ -2846,9 +3012,11 @@ function secMonitor() {
         <span class="badge badge-amber">يمتحن: ${cnt(0)}</span><span class="badge badge-emerald">سلّم: ${cnt(2)}</span><span class="badge badge-rose">انتهى وقته: ${cnt(1)}</span><span class="badge badge-gray">لم يبدأ: ${cnt(3)}</span>
         <span class="badge badge-gray">المدة: ${ex.duration} د · ${(ex.questionIds || []).length} سؤال</span>${filtered ? `<span class="badge badge-violet">${esc([stg, sec].filter(Boolean).join(' · '))} — ${studs.length} طالب</span>` : ''}
       </div></div>
-  <div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>الحالة</th><th>التقدّم</th><th>الوقت المتبقي</th><th>الاتصال</th><th>تمديد</th></tr></thead><tbody>${rows.map((r, i) => {
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>الحالة</th><th>خروج</th><th>التقدّم</th><th>الوقت المتبقي</th><th>الاتصال</th><th>تمديد</th></tr></thead><tbody>${rows.map((r, i) => {
     const tot = (r.p && r.p.total) || (ex.questionIds || []).length || 1, ans = (r.p && r.p.answered) || 0;
-    return `<tr><td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td><span class="badge ${r.st[1]}">${r.st[0]}</span></td>
+    const rr = res.get(r.s.id), lv = rr ? (+rr.leaves || 0) : ((r.p && +r.p.leaves) || 0), recent = !rr && r.p && r.p.lastLeave && now - r.p.lastLeave < 30;
+    return `<tr${recent ? ' style="background:rgba(225,29,72,.08)"' : ''}><td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td><span class="badge ${r.st[1]}">${r.st[0]}</span>${rr && rr.auto_leave ? '<br><small class="text-rose">سُلِّم تلقائياً بسبب الخروج</small>' : ''}</td>
+      <td>${lv ? `<span class="badge badge-rose" title="عدد مرات خروج الطالب من صفحة الاختبار">🚪 ${lv}</span>${recent ? '<br><small class="text-rose">خرج الآن</small>' : ''}` : '<span class="text-muted">—</span>'}</td>
       <td style="min-width:170px">${r.k === 0 || r.k === 1 ? `<div class="track" style="height:9px;background:var(--surface3);border-radius:99px;overflow:hidden"><div style="height:100%;width:${Math.round(ans / tot * 100)}%;background:var(--grad)"></div></div><small class="text-muted">أجاب ${ans} من ${tot}${r.p && r.p.at ? ' · عند السؤال ' + r.p.at : ''}</small>` : r.txt ? `<b>${r.txt}</b>` : '<span class="text-muted">—</span>'}</td>
       <td>${r.k === 0 ? `<b style="font-family:monospace;font-size:1rem" class="${r.rem < 60 ? 'text-rose' : ''}">${mmss(r.rem)}</b>${r.a.extra_sec ? `<br><small class="text-emerald">+${Math.round(r.a.extra_sec / 60)} د إضافية</small>` : ''}` : '<span class="text-muted">—</span>'}</td>
       <td>${r.k <= 1 ? (r.on ? '<span class="text-emerald">● متصل</span>' : '<span class="text-rose">● منقطع</span>') : '<span class="text-muted">—</span>'}</td>
@@ -2872,13 +3040,52 @@ function openResPick(key, onlyClassIds, stageKey) {
   openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('school')} ${isStage ? 'اختيار المرحلة' : 'اختيار الشعبة'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body" style="max-height:60vh;overflow:auto">${row('', isStage ? 'كل المراحل' : 'كل الشعب')}${items.length ? items.map(n => row(n, n)).join('') : '<p class="text-muted">لا توجد خيارات مسجّلة</p>'}</div></div>`);
 }
+/* ===== تحليل الأسئلة: نسبة الإجابة الصحيحة لكل سؤال، والخيار الخاطئ الأكثر اختياراً ===== */
+function qStats(d, examId) {
+  const st = new Map(), filt = resFiltered(d).filter(r => (!examId || r.examId === examId) && Array.isArray(r.answers));
+  filt.forEach(r => {
+    const ex = d.exams.find(e => e.id === r.examId);
+    const ids = Array.isArray(r.qids) && r.qids.length === r.answers.length ? r.qids : (ex ? (ex.questionIds || []).filter(id => d.questions.some(q => q.id === id)) : []);
+    if (ids.length !== r.answers.length) return;
+    ids.forEach((qid, i) => {
+      const q = d.questions.find(x => x.id === qid); if (!q) return;
+      const o = st.get(qid) || { q, n: 0, ok: 0, blank: 0, picks: new Array(q.choices.length).fill(0) };
+      const a = r.answers[i]; o.n++;
+      if (a === null || a === undefined) o.blank++; else { if (a === q.correct) o.ok++; if (o.picks[a] !== undefined) o.picks[a]++; }
+      st.set(qid, o);
+    });
+  });
+  return [...st.values()].map(o => ({ ...o, pct: o.n ? Math.round(o.ok / o.n * 100) : 0 })).sort((a, b) => a.pct - b.pct || b.n - a.n);
+}
+function openQAnalysis() {
+  const d = DB.load(), ex = state.qaExam || '', list = qStats(d, ex);
+  const exams = d.exams.filter(e => (d.results || []).some(r => r.examId === e.id));
+  const stg = state.resStage || '', sec = state.resSec || '';
+  const color = p => p < 40 ? '#e11d48' : p < 70 ? '#f59e0b' : '#10b981';
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('trending')} تحليل الأسئلة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+  <div class="modal-body">
+    <div class="row wrap" style="gap:8px;margin-bottom:10px"><select style="width:auto;min-width:220px" onchange="state.qaExam=this.value;openQAnalysis()"><option value="">كل الاختبارات</option>${exams.map(e => `<option value="${e.id}" ${ex === e.id ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}</select>
+      ${stg || sec ? `<span class="badge badge-violet">${esc([stg, sec].filter(Boolean).join(' · '))}</span>` : ''}<span class="hint" style="margin:0">مرتبة من الأصعب (أقل نسبة إجابة صحيحة) إلى الأسهل</span></div>
+    ${!list.length ? '<p class="text-muted">لا توجد نتائج كافية للتحليل بعد.</p>' : `
+    <div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge badge-rose">صعبة (أقل من 40%): ${list.filter(x => x.pct < 40).length}</span><span class="badge badge-amber">متوسطة: ${list.filter(x => x.pct >= 40 && x.pct < 70).length}</span><span class="badge badge-emerald">سهلة (70% فأكثر): ${list.filter(x => x.pct >= 70).length}</span></div>
+    ${list.map((o, i) => {
+      const wrong = o.picks.map((n, ci) => ({ n, ci })).filter(x => x.ci !== o.q.correct && x.n > 0).sort((a, b) => b.n - a.n)[0];
+      return `<div class="exam-q" style="padding:12px 14px;margin-bottom:8px;border-inline-start:4px solid ${color(o.pct)}">
+        <div class="row between wrap" style="gap:8px"><b style="flex:1;min-width:200px">${i + 1}. ${esc(o.q.text)}</b><span style="font-size:1.25rem;font-weight:900;color:${color(o.pct)}">${o.pct}%</span></div>
+        <div style="height:8px;background:var(--surface3);border-radius:99px;overflow:hidden;margin:8px 0"><div style="height:100%;width:${o.pct}%;background:${color(o.pct)}"></div></div>
+        <div class="hint" style="margin:0">أجاب صح ${o.ok} من ${o.n} طالب${o.blank ? ` · بدون إجابة ${o.blank}` : ''} · الصحيح: <b>${esc(o.q.choices[o.q.correct] || '')}</b>${wrong ? ` · <span class="text-rose">أكثر خطأ: «${esc(o.q.choices[wrong.ci])}» (${wrong.n} طالب)</span>` : ''}</div>
+      </div>`;
+    }).join('')}`}
+  </div>
+  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إغلاق</button></div></div>`);
+}
 function secResults() {
   const d = DB.load(); const r = resFiltered(d);
   const stg = state.resStage || '', sec = state.resSec || '';
   const clsBtns = (d.results || []).length ? `<button class="btn ${stg ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resStage')">${ico('school')} ${stg || 'المرحلة'}</button><button class="btn ${sec ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resSec', null, 'resStage')">${ico('school')} ${sec || 'الشعبة'}</button>` : '';
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('barChart', 'lg')}</div><div><h2>نتائج الاختبارات</h2><div class="desc">${r.length} نتيجة مسجّلة</div></div></div>
-    <div class="row wrap" style="gap:6px">${clsBtns}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
+    <div class="row wrap" style="gap:6px">${clsBtns}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="openQAnalysis()">${ico('trending')} تحليل الأسئلة</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
   </div>
   ${liveBox()}
   ${r.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('barChart', 'xl')}</div><h3>${(d.results || []).length ? 'لا توجد نتائج لهذا الاختيار' : 'لا توجد نتائج بعد'}</h3><p class="text-muted">${(d.results || []).length ? 'غيّر المرحلة أو الشعبة لعرض نتائج أخرى' : 'ستظهر نتائج الطلاب تلقائياً فور تسليم اختباراتهم'}</p></div>`
@@ -3716,12 +3923,16 @@ function secSettings() {
     <button class="btn btn-secondary" onclick="openHistoryModal()">${ico('clock')} عرض النسخ واستعادتها</button>
   </div>` : ''}
   <div class="card cut-sm"><h3 style="margin-bottom:14px">${ico('download')} النسخ الاحتياطي واستعادة البيانات</h3>
-    <p class="hint mb-16">احفظ نسخة احتياطية من كافة الصفوف والطلاب والأسئلة والدرجات بصيغة JSON.</p>
+    <p class="hint mb-16">نسخة كاملة على حاسبتك: الطلاب والصفوف والدرجات ونتائج الاختبارات والأسئلة وصورها وأرشيف السنوات. احفظ الملف في Google Drive أو فلاشة. ${bkAgeDays() === null ? '<b>لم تنزّل نسخة بعد.</b>' : `آخر نسخة: قبل ${bkAgeDays()} يوم.`}</p>
     <div class="row wrap">
-      <button class="btn btn-secondary" onclick="DB.export()">${ico('download')} تصدير نسخة احتياطية</button>
-      <button class="btn btn-secondary" onclick="document.getElementById('imp').click()">${ico('upload')} استيراد نسخة</button>
-      <input type="file" id="imp" accept=".json" style="display:none" onchange="DB._archive=true;DB.import(this.files[0],()=>{state.view='landing';state.teacher=null;render();toast('تم استيراد البيانات بنجاح','success')})">
+      <button class="btn btn-primary" onclick="fullBackup()">${ico('download')} تنزيل نسخة كاملة</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('imp').click()">${ico('upload')} استعادة من ملف</button>
+      <input type="file" id="imp" accept=".json" style="display:none" onchange="restoreFullBackup(this.files[0]);this.value=''">
     </div>
+    ${SRV.on ? `<hr style="border-color:var(--border);margin:18px 0">
+    <h3 style="margin-bottom:8px">${ico('folder')} السنة الدراسية</h3>
+    <p class="hint mb-16">في نهاية السنة: تُحفظ السنة كاملة في الأرشيف وتبدأ سجلات نظيفة للسنة الجديدة.</p>
+    <div class="row wrap"><button class="btn btn-primary" onclick="openNewYear()">${ico('plus')} بدء سنة دراسية جديدة</button><button class="btn btn-secondary" onclick="openArchives()">${ico('folder')} عرض الأرشيف</button></div>` : ''}
     <hr style="border-color:var(--border);margin:18px 0">
     <button class="btn btn-danger" onclick="resetData()">${ico('trash')} إعادة ضبط المصنع (بيانات افتراضية)</button>
   </div>`;
@@ -4018,7 +4229,7 @@ async function stuReview(examId) {
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('fileText')} ${esc(j.title)} — ${j.score} / ${j.total}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${j.items.map((q, i) => {
     const ok = q.chosen === q.correct;
     return `<div class="exam-q" style="padding:14px"><div class="row" style="gap:8px;margin-bottom:8px"><span class="qn" style="width:26px;height:26px;font-size:.8rem">${i + 1}</span><span class="badge ${ok ? 'badge-emerald' : 'badge-rose'}">${ok ? 'صحيحة' : q.chosen === null ? 'لم تُجب' : 'خاطئة'}</span></div>
-      <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>${q.choices.map((c, ci) => `<div style="padding:7px 11px;margin-bottom:5px;border-radius:8px;border:1px solid var(--border);${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12);font-weight:700' : ''}${ci === q.chosen && ci !== q.correct ? ';border-color:var(--rose);background:rgba(225,29,72,.1)' : ''}">${String.fromCharCode(65 + ci)}. ${esc(c)}${ci === q.correct ? ' <span class="text-emerald">✓ الصحيحة</span>' : ''}${ci === q.chosen && ci !== q.correct ? ' <span class="text-rose">(إجابتك)</span>' : ''}</div>`).join('')}</div>`;
+      <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>${qImg(q)}${q.choices.map((c, ci) => `<div style="padding:7px 11px;margin-bottom:5px;border-radius:8px;border:1px solid var(--border);${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12);font-weight:700' : ''}${ci === q.chosen && ci !== q.correct ? ';border-color:var(--rose);background:rgba(225,29,72,.1)' : ''}">${String.fromCharCode(65 + ci)}. ${esc(c)}${ci === q.correct ? ' <span class="text-emerald">✓ الصحيحة</span>' : ''}${ci === q.chosen && ci !== q.correct ? ' <span class="text-rose">(إجابتك)</span>' : ''}</div>`).join('')}</div>`;
   }).join('')}</div></div>`);
 }
 async function stuOpenGrades() {
@@ -4048,6 +4259,7 @@ async function srvStartExam(examId) {
     if (!r2.ok) { err(j2.error || 'تعذّر بدء الاختبار'); return; }
     state.activeExam = { exam: j2.exam, questions: j2.questions }; state.isPreview = false; state.student = j.student;
     state.answers = new Array(j2.questions.length).fill(null); state.flagged = new Array(j2.questions.length).fill(false);
+    state.leaves = j2.leaves || 0; state.lastLeave = 0; state.autoLeave = false; state.examDone = false; state.leftPending = false;
     state.curQ = 0; startExamTimer(Math.max(1, j2.remaining || (j2.exam.duration || 15) * 60)); state.view = 'studentExam'; render(); setTimeout(hbSend, 500);
   } catch (e) { err('تعذّر الاتصال بالخادم'); }
 }
@@ -4058,12 +4270,12 @@ async function srvShowGrades(code, err) {
   state.card = j.card; state.view = 'studentGrades'; render();
 }
 async function srvSubmit() {
-  const { exam, questions } = state.activeExam;
+  const { exam, questions } = state.activeExam; state.examDone = true;
   try {
-    const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, answers: state.answers }); const j = await r.json();
+    const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, answers: state.answers, leaves: state.leaves || 0, autoLeave: !!state.autoLeave }); const j = await r.json();
     if (!r.ok) { toast(j.error || 'تعذّر تسليم الاختبار', 'error'); studentExitAll(); return; }
     state.lastResult = { res: j.res, review: j.review, answersMode: j.answersMode, exam, questions: j.review ? questions.map((q, i) => ({ ...q, correct: (j.review[i] || {}).correct })) : questions }; state.view = 'studentResult'; render();
-  } catch (e) { toast('تعذّر الاتصال بالخادم — حاول التسليم مرة أخرى', 'error'); startExamTimer(60); }
+  } catch (e) { state.examDone = false; toast('تعذّر الاتصال بالخادم — حاول التسليم مرة أخرى', 'error'); startExamTimer(60); }
 }
 function startExam(examId) {
   if (SRV.on && !state.isPreview) return srvStartExam(examId);
@@ -4244,7 +4456,7 @@ function viewStudentExam() {
           <span class="qn">${i + 1}</span>
           <button class="btn btn-sm ${state.flagged[i] ? 'btn-warning' : 'btn-ghost'}" onclick="toggleFlag(${i})">${ico('flag')} ${state.flagged[i] ? 'معلّم للمراجعة' : 'تعليم للمراجعة'}</button>
         </div>
-        <h4>${esc(q.text)}</h4>
+        <h4>${esc(q.text)}</h4>${qImg(q)}
         ${q.choices.map((c, ci) => `<label class="opt-row ${ans[i] === ci ? 'sel' : ''}" onclick="selectAns(${i},${ci})"><span class="ol">${String.fromCharCode(65 + ci)}</span><span style="flex:1">${esc(c)}</span><input type="radio" name="q${i}" ${ans[i] === ci ? 'checked' : ''} onchange="selectAns(${i},${ci})"></label>`).join('')}
       </div>`).join('')}
     </div>
@@ -4272,7 +4484,7 @@ async function hbSend() {
   if (state.view !== 'studentExam' || state.isPreview || !SRV.on || !state.activeExam || _hbBusy) return;
   _hbBusy = true;
   try {
-    const r = await J('/api/student/progress', { code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length });
+    const r = await J('/api/student/progress', { code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves || 0, lastLeave: state.lastLeave || 0 });
     if (!r.ok) return;
     const j = await r.json();
     if (Number.isInteger(j.remaining) && Math.abs(j.remaining - state.timerSeconds) > 2 && state.timerInterval) {
@@ -4283,6 +4495,26 @@ async function hbSend() {
   } catch (e) {} finally { _hbBusy = false; }
 }
 setInterval(() => { if (state.view === 'studentExam' && !document.hidden) hbSend(); }, 10000);
+/* ===== كشف الغش: الخروج من صفحة الاختبار (تبويب آخر، تطبيق آخر، نافذة أخرى) ===== */
+let _lvAt = 0;
+function examLeft() {
+  if (state.view !== 'studentExam' || state.isPreview || !state.activeExam || state.examDone) return;
+  const now = Date.now(); if (now - _lvAt < 1500) return; _lvAt = now;   // حدث واحد لكل خروج (blur + hidden)
+  state.leaves = (state.leaves || 0) + 1; state.lastLeave = Math.floor(now / 1000); state.leftPending = true;
+  try { fetch('/api/student/progress', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves, lastLeave: state.lastLeave }) }); } catch (e) {}
+}
+function examBack() {
+  if (state.view !== 'studentExam' || !state.leftPending || !state.activeExam) return;
+  state.leftPending = false;
+  const max = +state.activeExam.exam.maxLeave || 0, n = state.leaves || 0;
+  if (max && n >= max) { state.autoLeave = true; toast(`تم تسليم الاختبار تلقائياً: خرجت من صفحة الاختبار ${n} مرات`, 'error'); submitExam(true); return; }
+  openModal(`<div class="modal" style="max-width:440px"><div class="modal-head"><h3>${ico('alert')} تحذير</h3></div>
+    <div class="modal-body"><p style="line-height:1.9;font-size:1.05rem">خرجت من صفحة الاختبار (${n}${max ? ' من ' + max : ''}).<br>${max ? `إذا خرجت <b>${max - n}</b> ${max - n === 1 ? 'مرة أخرى' : 'مرات أخرى'} سيُسلَّم اختبارك تلقائياً.` : 'يظهر خروجك للمدرّس.'}</p></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="closeModal()">متابعة الاختبار</button></div></div>`);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) examLeft(); else examBack(); });
+window.addEventListener('blur', () => examLeft());
+window.addEventListener('focus', () => examBack());
 let _scrT = null;
 window.addEventListener('scroll', () => {
   if (state.view !== 'studentExam') return; clearTimeout(_scrT);
@@ -4342,7 +4574,7 @@ function viewStudentResult() {
       const rv = r.review[i];
       return `<div class="exam-q" style="padding:16px">
         <div class="row" style="gap:8px;margin-bottom:8px"><span class="qn" style="width:28px;height:28px;font-size:.82rem">${i + 1}</span><span class="badge ${rv.ok ? 'badge-emerald' : 'badge-rose'}">${rv.ok ? 'إجابة صحيحة' : 'إجابة خاطئة'}</span></div>
-        <div style="font-weight:700;margin-bottom:10px">${esc(q.text)}</div>
+        <div style="font-weight:700;margin-bottom:10px">${esc(q.text)}</div>${qImg(q)}
         <div style="font-size:.88rem">${q.choices.map((c, ci) => `<div style="padding:8px 12px;margin-bottom:5px;border-radius:8px;border:1px solid var(--border);${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12);font-weight:700' : ''}${ci === rv.chosen && ci !== q.correct ? ';border-color:var(--rose);background:rgba(225,29,72,.1)' : ''}"><b>${String.fromCharCode(65 + ci)}.</b> ${esc(c)} ${ci === q.correct ? '<span class="text-emerald">(الإجابة الصحيحة)</span>' : ''}${ci === rv.chosen && ci !== q.correct ? ' <span class="text-rose">(إجابتك)</span>' : ''}</div>`).join('')}</div>
       </div>`;
     }).join('')}</div>`}
