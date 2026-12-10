@@ -1832,6 +1832,8 @@ function qiFromLines(items) {
     if (x.h === 'q' || (x.h === 'n' && (nested || labeled))) { newQ(qm ? qm[2] : t, qm && qm[1]); continue; }
     if (qm) { newQ(qm[2], qm[1]); continue; }
     if (!cur || (cur.choices.length >= 2 && labeled)) { newQ(t); continue; }
+    // سؤال صح/خطأ (له إجابة أو داخل قسم صح/خطأ) لا تُدمج بعده الأسطر: السطر التالي سؤال جديد
+    if (cur.ans != null || cur.tf || cur.tfAns >= 0 || (cur.tfSec && !cur.choices.length)) { newQ(t); continue; }
     if (labeled) { if (cur.choices.length) newQ(t); else cur.text += ' ' + t; continue; }
     // بدون حروف للخيارات: الكتلة المفصولة بسطر فارغ = سؤال ثم خياراته
     addCh(t, x.mk);
