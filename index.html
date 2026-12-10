@@ -2819,8 +2819,9 @@ function colMenu(id) {
   openModal(`<div class="modal">
     <div class="modal-head"><h3>${ico('settings')} ${esc(n.name)}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body">
-      ${a('✎ تعديل الاسم والدرجة', `openColumnModal('${id}')`)}
-      ${a('⑂ تقسيم إلى فرع', `openColumnModal('','${id}')`)}
+      ${n.calc ? a('∑ تعديل المجموع / المعدل والأعمدة', `openCalcModal('${id}')`, 'btn-primary') : a('✎ تعديل الاسم والدرجة', `openColumnModal('${id}')`)}
+      ${n.calc ? '' : a('⑂ تقسيم إلى فرع', `openColumnModal('','${id}')`)}
+      ${n.calc ? '' : a('∑ إضافة مجموع / معدل للأعمدة', `openCalcModal('','${id}')`, 'btn-primary')}
       ${a('+ إضافة عمود على اليمين', `startInsert('R','${id}')`)}
       ${a('+ إضافة عمود على اليسار', `startInsert('L','${id}')`)}
       ${a('→ تحريك لليمين', `moveCol('${id}',-1)`)}
@@ -2869,6 +2870,7 @@ function updateResultLabel(lbl) {
 function openColumnModal(id = '', parentId = '') {
   const { columns } = gradeSheet();
   const found = id ? findColNode(columns, id) : null;
+  if (found && found.node.calc) return openCalcModal(id);
   const c = found ? found.node : { name: '', max: 20 };
   const isParentWithChildren = found && colHasChildren(found.node);
   const parentFound = parentId ? findColNode(columns, parentId) : null;
@@ -2896,7 +2898,7 @@ function openColumnModal(id = '', parentId = '') {
       ${splitMode ? splitHtml : `<div class="field"><label>الاسم</label><input oninput="const p=document.getElementById('col-prev');if(p)p.textContent=this.value.trim()||'فرع جديد'" id="col-name" value="${esc(c.name)}" placeholder="مثال: الشهر الأول / عملي / نظري"></div>
       ${isParentWithChildren
         ? `<p class="hint">الدرجة العظمى لهذا العمود تُحسب تلقائياً من مجموع درجات فروعه (${getColMax(found.node)}).</p>`
-        : calcColUI(columns, id, c)}`}
+        : `<div class="field"><label>الدرجة العظمى</label><input id="col-max" type="number" min="1" value="${c.max || 20}"></div>`}`}
     </div>
     <div class="modal-foot">
       <button class="btn btn-primary" onclick="saveColumn('${id}','${parentId}')">${ico('check')} حفظ</button>
@@ -2907,24 +2909,46 @@ function openColumnModal(id = '', parentId = '') {
   if (splitMode) setTimeout(spGen, 0);
 }
 
-function calcColUI(columns, id, c) {
-  const isCalc = !!c.calc, cc = c.calc || { type: 'sum', of: [], round: false };
-  const nodes = []; const walk = (ns, dep) => (ns || []).forEach(n => { if (n.id !== id) nodes.push({ n, dep }); if (colHasChildren(n)) walk(n.children, dep + 1); }); walk(columns, 0);
-  return `<div class="field"><label>نوع العمود</label><div class="row wrap" style="gap:14px">
-      <label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="col-kind" value="input" style="width:auto" ${isCalc ? '' : 'checked'} onchange="colKindUI()"> إدخال درجات</label>
-      <label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="col-kind" value="calc" style="width:auto" ${isCalc ? 'checked' : ''} onchange="colKindUI()"> حساب تلقائي (مجموع / معدل)</label></div></div>
-    <div id="col-max-wrap" class="field" style="${isCalc ? 'display:none' : ''}"><label>الدرجة العظمى</label><input id="col-max" type="number" min="1" value="${isCalc ? 20 : (c.max || 20)}"></div>
-    <div id="col-calc-wrap" style="${isCalc ? '' : 'display:none'}">
-      <div class="field"><label>طريقة الحساب</label><select id="cc-type"><option value="sum" ${cc.type !== 'avg' ? 'selected' : ''}>المجموع</option><option value="avg" ${cc.type === 'avg' ? 'selected' : ''}>المعدل</option></select></div>
-      <div class="field"><label>الأعمدة الداخلة في الحساب (رئيسية أو فرعية)</label>
-        <div style="max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px">${nodes.length ? nodes.map(({ n, dep }) => `<label class="row" style="gap:8px;padding:4px 0;padding-right:${dep * 18}px;cursor:pointer"><input type="checkbox" class="cc-of" value="${n.id}" style="width:auto" ${(cc.of || []).includes(n.id) ? 'checked' : ''}> ${dep ? '<span class="text-muted">└</span> ' : ''}<b>${esc(n.name)}</b> <small class="text-muted">/${getColMax(n)}${colHasChildren(n) ? ' • رئيسي' : dep ? ' • فرعي' : ''}${n.calc ? ' • حسابي' : ''}</small></label>`).join('') : '<span class="text-muted">أضف أعمدة أولاً</span>'}</div></div>
+/* ===== ∑ مجموع / معدل من قائمة النقاط الثلاث ===== */
+function openCalcModal(calcId, anchorId) {
+  const { columns } = gradeSheet();
+  const f = calcId ? findColNode(columns, calcId) : null, c = f ? f.node : null;
+  const cc = (c && c.calc) || { type: 'sum', of: anchorId ? [anchorId] : [], round: false };
+  const nodes = []; const walk = (ns, dep) => (ns || []).forEach(n => { if (n.id !== calcId) nodes.push({ n, dep }); if (colHasChildren(n)) walk(n.children, dep + 1); }); walk(columns, 0);
+  const typeBtn = (v, t) => `<label class="row" style="gap:6px;cursor:pointer;padding:8px 14px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="cc-type" value="${v}" style="width:auto" ${cc.type === v || (v === 'sum' && cc.type !== 'avg') ? 'checked' : ''} onchange="ccName()"> <b>${t}</b></label>`;
+  openModal(`<div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3>${ico('calc')} ${c ? 'تعديل' : 'إضافة'} مجموع / معدل</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body">
+      <div class="field"><label>طريقة الحساب</label><div class="row wrap" style="gap:10px">${typeBtn('sum', 'المجموع')}${typeBtn('avg', 'المعدل')}</div></div>
+      <div class="field"><label>حدّد الأعمدة المراد <span id="cc-verb">${cc.type === 'avg' ? 'معدلها' : 'جمعها'}</span> <small class="text-muted">(رئيسية أو فرعية)</small></label>
+        <div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px">${nodes.length ? nodes.map(({ n, dep }) => `<label class="row" style="gap:8px;padding:5px 0;padding-right:${dep * 18}px;cursor:pointer"><input type="checkbox" class="cc-of" value="${n.id}" style="width:auto" ${(cc.of || []).includes(n.id) ? 'checked' : ''}> ${dep ? '<span class="text-muted">└</span> ' : ''}<b>${esc(n.name)}</b> <small class="text-muted">/${getColMax(n)}${colHasChildren(n) ? ' • رئيسي' : dep ? ' • فرعي' : ''}${n.calc ? ' • ' + (n.calc.type === 'avg' ? 'معدل' : 'مجموع') : ''}</small></label>`).join('') : '<span class="text-muted">لا توجد أعمدة</span>'}</div></div>
+      <div class="field"><label>اسم العمود</label><input id="cc-name" value="${esc(c ? c.name : 'المجموع')}" data-auto="${c ? '' : '1'}" oninput="this.dataset.auto=''"></div>
       <label class="row" style="gap:8px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="cc-round" style="width:auto" ${cc.round ? 'checked' : ''}> تقريب الناتج لأقرب عدد صحيح</label>
-      <p class="hint">لا تُكتب درجات في هذا العمود؛ يُحسب لكل طالب تلقائياً ويتحدّث فوراً. المعدل = متوسط الأعمدة المختارة التي لها درجة. لا يدخل في النتيجة النهائية ولا في مجموع العمود الرئيسي حتى لا تُحسب الدرجة مرتين.</p>
-    </div>`;
+      <p class="hint">يُحسب لكل طالب تلقائياً ويتحدّث فوراً عند تغيير أي درجة. المعدل = متوسط الأعمدة المحددة التي لها درجة. لا يدخل في النتيجة النهائية ولا في مجموع العمود الرئيسي حتى لا تُحسب الدرجة مرتين.</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="saveCalcCol('${calcId || ''}','${anchorId || ''}')">${ico('check')} حفظ</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>
+  </div>`);
+  ccName();
 }
-function colKindUI() {
-  const calc = ($('input[name="col-kind"]:checked') || {}).value === 'calc';
-  const a = $('#col-max-wrap'), b = $('#col-calc-wrap'); if (a) a.style.display = calc ? 'none' : ''; if (b) b.style.display = calc ? '' : 'none';
+function ccName() {
+  const t = ($('input[name="cc-type"]:checked') || {}).value, i = $('#cc-name');
+  const v = $('#cc-verb'); if (v) v.textContent = t === 'avg' ? 'معدلها' : 'جمعها';
+  if (i && i.dataset.auto) i.value = t === 'avg' ? 'المعدل' : 'المجموع';
+}
+function saveCalcCol(calcId, anchorId) {
+  const of = $$('.cc-of').filter(x => x.checked).map(x => x.value);
+  if (!of.length) { toast('حدّد عموداً واحداً على الأقل', 'error'); return; }
+  const type = ($('input[name="cc-type"]:checked') || {}).value === 'avg' ? 'avg' : 'sum';
+  const name = ($('#cc-name').value || '').trim() || (type === 'avg' ? 'المعدل' : 'المجموع');
+  const calc = { type, of, round: !!$('#cc-round').checked };
+  const d = DB.load();
+  if (calcId) { const f = findColNode(d.grades.columns, calcId); if (!f) return; f.node.name = name; f.node.calc = calc; }
+  else {
+    const node = { id: uid(), name, max: 0, calc };
+    const a = anchorId ? findColNode(d.grades.columns, anchorId) : null;
+    if (a) a.list.splice(a.index + 1, 0, node); else d.grades.columns.push(node);
+  }
+  DB.save(d); closeModal(); toast(calcId ? 'تم التعديل' : 'تمت إضافة عمود ' + name, 'success'); render();
 }
 function spGen() {
   const n = clamp(+$('#sp-n').value || 2, 1, 30);
