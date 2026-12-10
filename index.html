@@ -3417,7 +3417,7 @@ function fitPrint() {
   const z = Math.max(0.5, Math.min(1, zh, zw));
   const extra = (PH - 24) / z - V - (hT + hB);
   const pad = extra > 0 ? Math.min(40, 1 + extra / rows / 2 * 0.99).toFixed(1) : 1;
-  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}@media screen{.print-doc{max-width:${land ? 1100 : 840}px}}@media print{.print-doc{max-width:none!important;width:auto!important}.print-doc{zoom:${z.toFixed(3)}}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
+  st.textContent = `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}@media screen{.print-doc{max-width:${land ? 1100 : 840}px}}@media print{.print-doc{max-width:none!important;width:auto!important}.print-doc{zoom:${z.toFixed(3)}}.pd-table td{border:${(1.6 / z).toFixed(2)}px solid #64748b!important}.pd-table th{border-left-width:${(2.6 / z).toFixed(2)}px!important;border-right-width:${(2.6 / z).toFixed(2)}px!important}.pd-table thead tr+tr th{border-top-width:${(2.6 / z).toFixed(2)}px!important}.pd-table tbody td{padding-top:${pad}px!important;padding-bottom:${pad}px!important}}`;
 }
 window.addEventListener('beforeprint', fitPrint);
 window.addEventListener('resize', () => { if (typeof xlDraw === 'function') xlDraw(); });
