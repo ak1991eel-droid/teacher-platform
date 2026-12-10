@@ -374,6 +374,13 @@ tbody tr:hover{background:var(--surface2)}
 .grade-sheet th,.grade-sheet td{border:1px solid var(--border);padding:3px 3px;text-align:center}
 .grade-sheet thead th{background:#1e3a8a;color:#fff;font-weight:700;padding:2px 3px;font-size:.78rem;line-height:1.15}
 [data-theme="dark"] .grade-sheet thead th{background:#1e1b4b}
+/* فواصل واضحة بين الأعمدة والصفوف في جدول الإدخال */
+.grade-sheet thead th{border:1px solid #1e3a8a;border-left:2px solid #fff;border-right:2px solid #fff}
+.grade-sheet thead tr+tr th{border-top:2px solid #fff}
+.grade-sheet tbody td{border:1.5px solid #94a3b8}
+[data-theme="dark"] .grade-sheet thead th{border-left-color:rgba(255,255,255,.55);border-right-color:rgba(255,255,255,.55)}
+[data-theme="dark"] .grade-sheet thead tr+tr th{border-top-color:rgba(255,255,255,.55)}
+[data-theme="dark"] .grade-sheet tbody td{border-color:#475569}
 .grade-sheet th.th-idx{width:30px}.grade-sheet th.th-name,.grade-sheet td.td-name{text-align:right;min-width:110px;padding:3px 6px}
 .grade-sheet td.td-name small{display:block;font-size:.73rem;color:var(--muted);font-weight:400}
 .grade-sheet th.th-res{background:#0f766e;min-width:0}
