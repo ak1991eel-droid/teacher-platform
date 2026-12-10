@@ -17,9 +17,13 @@ import sPulse from '../lib/handlers/student-pulse.js';
 import sReview from '../lib/handlers/student-review.js';
 import sStart from '../lib/handlers/student-start.js';
 import sSubmit from '../lib/handlers/student-submit.js';
+import aiImport, { ping as aiPing } from '../lib/handlers/ai-import.js';
+
+// القراءة الذكية قد تستغرق عشرات الثواني
+export const config = { maxDuration: 60 };
 
 const ROUTES = {
-  'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session,
+  'ai/import': aiImport, 'ai/ping': (req, res) => aiPing(req, res).catch(e => res.status(500).json({ error: String(e) })), 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session,
   'student/grades': sGrades, 'student/login': sLogin, 'student/progress': sProgress, 'student/pulse': sPulse,
   'student/review': sReview, 'student/start': sStart, 'student/submit': sSubmit
 };

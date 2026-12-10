@@ -1973,11 +1973,13 @@ function qiPick(accept) {
   i.onchange = async () => {
     const f = i.files[0]; if (!f) return;
     try {
-      const list = await qiRead(f);
-      if (!list.length) { toast('لم أجد أسئلة بالصيغة المطلوبة في الملف', 'error'); return; }
-      const d = DB.load(), have = new Set(d.questions.map(q => qiNorm(q.text).toLowerCase())), seen = new Set();
-      state.qi = { file: f.name, diff: 'سهل', skipDup: true, items: list.map(q => { const k = q.text.toLowerCase(); const dup = have.has(k) || seen.has(k); seen.add(k); return { ...q, dup, on: true }; }) };
+      let list = [];
+      try { list = await qiRead(f); } catch (e) { if (!SRV.on) throw e; }
+      if (!list.length && !SRV.on) { toast('لم أجد أسئلة بالصيغة المطلوبة في الملف', 'error'); return; }
+      state.qi = { file: f.name, fileObj: f, diff: 'سهل', skipDup: true, items: qiMark(list), ai: null };
       openQiModal();
+      // قراءة ذكية تلقائية إذا لم تُفهم الأسئلة كلها بالقواعد
+      if (SRV.on && (!list.length || list.some(q => q.correct < 0))) qiSmart(true);
     } catch (e) { console.error(e); toast(e.message || 'تعذّر قراءة الملف', 'error'); }
   };
   i.click();
@@ -2009,7 +2011,7 @@ function qiCard(i) {
   return `<div class="exam-q" id="qi-${i}" style="padding:14px;margin-bottom:10px;${q.on && !skip ? '' : 'opacity:.5'}">
     <div class="row between wrap" style="gap:8px;margin-bottom:8px">
       <label class="row" style="gap:8px;margin:0;cursor:pointer;color:var(--txt)"><input type="checkbox" style="width:auto" ${q.on ? 'checked' : ''} onchange="qiToggle(${i},this.checked)"><span class="qn" style="width:26px;height:26px;font-size:.8rem">${i + 1}</span></label>
-      <div class="row" style="gap:6px">${q.tf ? '<span class="badge badge-cyan">صح / خطأ</span>' : ''}${q.dup ? '<span class="badge badge-amber">مكرر</span>' : ''}${q.extra ? '<span class="badge badge-amber">أكثر من 4 خيارات — أُخذت أول 4</span>' : ''}${q.correct < 0 ? '<span class="badge badge-rose">حدّد الإجابة الصحيحة</span>' : '<span class="badge badge-emerald">جاهز</span>'}${q.diff ? `<span class="badge badge-gray">${esc(q.diff)}</span>` : ''}</div>
+      <div class="row" style="gap:6px">${q.aiFix ? '<span class="badge badge-violet">🤖 إجابة ذكية</span>' : ''}${q.tf ? '<span class="badge badge-cyan">صح / خطأ</span>' : ''}${q.dup ? '<span class="badge badge-amber">مكرر</span>' : ''}${q.extra ? '<span class="badge badge-amber">أكثر من 4 خيارات — أُخذت أول 4</span>' : ''}${q.correct < 0 ? '<span class="badge badge-rose">حدّد الإجابة الصحيحة</span>' : '<span class="badge badge-emerald">جاهز</span>'}${q.diff ? `<span class="badge badge-gray">${esc(q.diff)}</span>` : ''}</div>
     </div>
     <div style="font-weight:700;margin-bottom:8px">${esc(q.text)}</div>
     ${q.choices.map((c, ci) => `<div class="opt-row ${ci === q.correct ? 'sel' : ''}" style="padding:7px 10px;margin-bottom:5px;${ci === q.correct ? 'border-color:var(--emerald);background:rgba(5,150,105,.12)' : ''}" onclick="qiSetAns(${i},${ci})"><span class="ol" style="${ci === q.correct ? 'background:var(--emerald);color:#fff;border-color:transparent' : ''}">${String.fromCharCode(65 + ci)}</span><span style="flex:1">${esc(c)}</span>${ci === q.correct ? '<span class="text-emerald">✓ الصحيحة</span>' : ''}</div>`).join('')}
@@ -2032,11 +2034,103 @@ function qiRefresh(i) {
 function qiSetAns(i, ci) { state.qi.items[i].correct = ci; state.qi.items[i].on = true; qiRefresh(i); }
 function qiToggle(i, on) { state.qi.items[i].on = on; qiRefresh(i); }
 function qiSetDup(on) { state.qi.skipDup = on; state.qi.items.forEach((_, i) => qiRefresh(i)); }
+function qiMark(list) {
+  const d = DB.load(), have = new Set(d.questions.map(q => qiNorm(q.text).toLowerCase())), seen = new Set();
+  return list.map(q => { const k = qiNorm(q.text).toLowerCase(); const dup = have.has(k) || seen.has(k); seen.add(k); return { ...q, dup, on: true }; });
+}
+/* ===== القراءة الذكية بالذكاء الاصطناعي ===== */
+// نص الملف كما هو (مع تعليم النص الغامق/الملوّن بـ ★ ليفهم الذكاء الاصطناعي الإجابات المعلّمة)
+async function qiRawText(f) {
+  const nm = f.name.toLowerCase();
+  if (/\.(xlsx|xlsm|csv)$/.test(nm)) { const x = await readSheetFile(f); return x.sheets.map(sh => sh.rows.map(r => (r || []).map(c => String(c ?? '').trim()).join(' | ')).filter(l => l.replace(/[\s|]/g, '')).join('\n')).join('\n\n'); }
+  if (nm.endsWith('.docx')) {
+    const get = await xlUnzip(await f.arrayBuffer()), xml = await get('word/document.xml'); if (!xml) return '';
+    const doc = new DOMParser().parseFromString(xml, 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const on = el => { if (!el) return false; const v = el.getAttributeNS(W, 'val') ?? el.getAttribute('w:val'); return !v || !/^(0|false|none|off)$/i.test(v); };
+    const isMk = r => { const pr = r.getElementsByTagNameNS(W, 'rPr')[0]; if (!pr) return false; const c = pr.getElementsByTagNameNS(W, 'color')[0], cv = c ? String(c.getAttributeNS(W, 'val') ?? c.getAttribute('w:val') ?? '').toLowerCase() : ''; return on(pr.getElementsByTagNameNS(W, 'b')[0]) || on(pr.getElementsByTagNameNS(W, 'u')[0]) || !!pr.getElementsByTagNameNS(W, 'highlight')[0] || (cv && cv !== 'auto' && cv !== '000000'); };
+    const para = p => {
+      const runs = [...p.getElementsByTagNameNS(W, 'r')].map(r => ({ t: [...r.childNodes].map(n => n.localName === 't' ? n.textContent : n.localName === 'tab' ? ' ' : n.localName === 'br' ? '\n' : '').join(''), m: isMk(r) })).filter(x => x.t);
+      const some = runs.some(x => x.m && x.t.trim()), all = runs.filter(x => x.t.trim()).every(x => x.m);
+      return runs.map(x => some && !all && x.m && x.t.trim() ? '★' + x.t + '★' : x.t).join('');
+    };
+    const out = [], num = {};
+    const walk = node => { for (const ch of node.children) {
+      if (ch.localName === 'p') { const np = ch.getElementsByTagNameNS(W, 'numPr')[0]; let pre = ''; if (np) { const id = (np.getElementsByTagNameNS(W, 'numId')[0] || {}).getAttribute?.('w:val') || '0'; num[id] = (num[id] || 0) + 1; pre = num[id] + '. '; } out.push(pre + para(ch)); }
+      else if (ch.localName === 'tbl') { for (const tr of ch.getElementsByTagNameNS(W, 'tr')) out.push([...tr.getElementsByTagNameNS(W, 'tc')].map(tc => [...tc.getElementsByTagNameNS(W, 'p')].map(para).join(' ')).join(' | ')); }
+      else if (/^(sdt|sdtContent|body)$/.test(ch.localName)) walk(ch);
+    } };
+    walk(doc.getElementsByTagNameNS(W, 'body')[0] || doc.documentElement);
+    return out.join('\n');
+  }
+  const t = (await f.text()).replace(/^\uFEFF/, '');
+  if (/<html|<body|<p[\s>]|<table|<div/i.test(t.slice(0, 5000))) {
+    const doc = new DOMParser().parseFromString(t, 'text/html'); doc.querySelectorAll('script,style,head,noscript').forEach(e => e.remove());
+    doc.querySelectorAll('b,strong,u,mark').forEach(e => { e.textContent = '★' + e.textContent + '★'; });
+    doc.querySelectorAll('ol').forEach(ol => [...ol.children].forEach((li, i) => li.insertAdjacentText('afterbegin', (i + 1) + '. ')));
+    doc.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6,br').forEach(e => e.insertAdjacentText('afterend', '\n'));
+    doc.querySelectorAll('td,th').forEach(e => e.insertAdjacentText('afterend', ' | '));
+    return (doc.body ? doc.body.textContent : '').split('\n').map(l => l.trim()).filter(Boolean).join('\n');
+  }
+  return t;
+}
+// تقسيم النص الطويل إلى أجزاء عند حدود الأسئلة، ويُلحق مفتاح الإجابات (إن وُجد في آخر الملف) بكل جزء
+function qiChunks(text, max = 11000) {
+  const lines = text.split('\n'); let key = '';
+  const ki = lines.findIndex(l => /^\s*(?:مفتاح\s*(?:ال)?(?:إجابة|اجابة|إجابات|الحل)|(?:ال)?(?:إجابات|اجابات|أجوبة|حلول)\b|answer\s*key|answers)\s*[:：]?\s*$/i.test(l));
+  if (ki >= 0 && text.length > max) { key = lines.slice(ki).join('\n'); lines.splice(ki); }
+  const out = []; let cur = '';
+  for (const l of lines) {
+    if (cur.length + l.length > max - key.length && /^\s*(?:[0-9٠-٩]+\s*[\)\-–.:]|السؤال|سؤال|ثانياً|ثالثاً|رابعاً)/.test(l) && cur.trim()) { out.push(cur); cur = ''; }
+    cur += l + '\n';
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map(c => key ? c + '\n' + key : c);
+}
+async function qiSmart(auto) {
+  const x = state.qi; if (!x || !x.fileObj || x.aiBusy) return;
+  if (!SRV.on) { toast('القراءة الذكية تعمل على الموقع المنشور فقط', 'error'); return; }
+  x.aiBusy = true; x.aiMsg = 'جارٍ تجهيز الملف…'; qiRefresh();
+  try {
+    const raw = await qiRawText(x.fileObj);
+    const parts = qiChunks(raw), got = [];
+    for (let i = 0; i < parts.length; i++) {
+      x.aiMsg = `🤖 الذكاء الاصطناعي يقرأ الملف${parts.length > 1 ? ` (الجزء ${i + 1} من ${parts.length})` : ''}… قد يستغرق نصف دقيقة`; qiRefresh();
+      const r = await J('/api/ai/import', { text: parts[i] }), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status === 401 ? 'انتهت الجلسة — سجّل الدخول مجدداً' : (j.error || 'تعذّرت القراءة الذكية'));
+      got.push(...(j.questions || []));
+    }
+    if (!got.length) throw new Error('لم يجد الذكاء الاصطناعي أسئلة في الملف');
+    const ai = got.map(q => ({ text: qiNorm(q.text), choices: q.choices.map(qiNorm), correct: q.correct, diff: '', extra: false, tf: !!q.tf, ai: true }));
+    const rules = x.items.filter(q => !q.ai);
+    // القواعد فهمت كل شيء تقريباً: نأخذ من الذكاء الاصطناعي الإجابات الناقصة فقط؛ وإلا نعتمد قراءة الذكاء الاصطناعي
+    const key = t => qiNorm(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    if (rules.length && rules.length >= ai.length * 0.9) {
+      const m = new Map(ai.map(q => [key(q.text), q])); let fixed = 0;
+      x.items.forEach(q => { if (q.correct < 0) { const a = m.get(key(q.text)); if (a && a.correct >= 0 && a.choices.length === q.choices.length) { q.correct = a.correct; q.aiFix = true; fixed++; } } });
+      x.ai = { mode: 'fix', n: fixed };
+    } else { x.rulesBak = x.items; x.items = qiMark(ai); x.ai = { mode: 'all', n: ai.length }; }
+    x.aiMsg = ''; x.aiBusy = false; openQiModal();
+    toast(x.ai.mode === 'all' ? `القراءة الذكية: ${x.ai.n} سؤال` : `القراءة الذكية أكملت ${x.ai.n} إجابة`, 'success');
+  } catch (e) {
+    x.aiBusy = false; x.aiMsg = ''; qiRefresh();
+    toast((auto ? 'القراءة الذكية: ' : '') + (e.message || 'تعذّرت القراءة الذكية'), 'error');
+  }
+}
+function qiRefresh() { const el = $('#qi-ai'); if (el) el.innerHTML = qiAiBar(); }
+function qiAiBar() {
+  const x = state.qi; if (!x) return '';
+  if (x.aiBusy) return `<div class="card row" style="gap:10px;padding:12px 14px;background:rgba(124,58,237,.08);border-color:#a78bfa"><div class="boot-spin" style="width:22px;height:22px;border-width:3px"></div><b>${esc(x.aiMsg || '')}</b></div><style>.boot-spin{border-radius:50%;border:4px solid var(--border);border-top-color:#7c3aed;animation:bootspin .8s linear infinite}@keyframes bootspin{to{transform:rotate(360deg)}}</style>`;
+  if (!SRV.on) return '';
+  return `<div class="card row between wrap" style="gap:10px;padding:10px 14px;background:rgba(124,58,237,.06)">
+    <span>${x.ai ? (x.ai.mode === 'all' ? `🤖 قرأها الذكاء الاصطناعي: ${x.ai.n} سؤال — راجعها قبل الإضافة` : `🤖 أكمل الذكاء الاصطناعي ${x.ai.n} إجابة ناقصة`) : '🤖 لم تُقرأ الأسئلة بشكل صحيح؟ جرّب القراءة الذكية'}</span>
+    <div class="row" style="gap:6px">${x.rulesBak ? `<button class="btn btn-sm btn-ghost" onclick="state.qi.items=state.qi.rulesBak;state.qi.rulesBak=null;state.qi.ai=null;openQiModal()">رجوع للقراءة العادية</button>` : ''}<button class="btn btn-sm btn-primary" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)" onclick="qiSmart()">🤖 ${x.ai ? 'إعادة القراءة الذكية' : 'قراءة ذكية'}</button></div></div>`;
+}
 function openQiModal() {
   const x = state.qi, n = qiCount();
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('upload')} مراجعة الأسئلة — ${esc(x.file)}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
     <div id="qi-sum" style="margin-bottom:12px">${qiSummary()}</div>
+    <div id="qi-ai" style="margin-bottom:12px">${qiAiBar()}</div>
     <div class="row wrap" style="gap:14px;margin-bottom:12px">
       <div class="field" style="margin:0;min-width:200px"><label>المستوى للأسئلة التي لم يُحدَّد مستواها</label><select onchange="state.qi.diff=this.value">${DIFFS.map(t => `<option ${x.diff === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       ${n.dup ? `<label class="row" style="gap:6px;margin:18px 0 0;cursor:pointer;color:var(--txt)"><input type="checkbox" style="width:auto" ${x.skipDup ? 'checked' : ''} onchange="qiSetDup(this.checked)"> تخطّي الأسئلة المكررة</label>` : ''}
