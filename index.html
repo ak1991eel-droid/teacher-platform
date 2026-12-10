@@ -804,7 +804,6 @@ function filterCommandPalette(q) {
     { k: 'classes', t: 'الصفوف والشعب', i: 'school' },
     { k: 'students', t: 'إدارة الطلاب', i: 'users' },
     { k: 'grades', t: 'سجل الدرجات', i: 'calc' },
-    { k: 'school', t: 'سجل المدرسة', i: 'calc' },
     { k: 'attendance', t: 'الحضور والغياب', i: 'checkSquare' },
     { k: 'exams', t: 'الاختبارات الإلكترونية', i: 'clipboard' },
     { k: 'portal', t: 'بوابة الطالب', i: 'award' },
@@ -953,7 +952,6 @@ function viewTeacherApp() {
         ${navBtn('students', 'users', 'الطلاب')}
         <div class="side-nav-label">التقييم الأكاديمي</div>
         ${navBtn('grades', 'calc', 'سجل الدرجات')}
-        ${navBtn('school', 'calc', 'سجل المدرسة')}
         ${(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => navBtn('reg_' + r.id, 'calc', esc(r.name))).join('')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
         ${navBtn('exams', 'clipboard', 'الاختبارات')}
@@ -1002,7 +1000,7 @@ const extraReg = (d, k) => (d && d.extraRegs || []).find(r => 'x:' + r.id === k)
 function regSlotGet(d, k) { return k === 'school' ? d.schoolReg : (extraReg(d, k) || {}).reg; }
 function regSlotPut(d, k, v) { if (k === 'school') d.schoolReg = v; else { const r = extraReg(d, k); if (r) r.reg = v; } }
 function regName(k) { k = k || state.regKey || 'grades'; return k === 'school' ? 'سجل المدرسة' : k.startsWith('x:') ? ((extraReg(DB.data, k) || {}).name || 'سجل') : 'سجل الدرجات'; }
-const secToReg = s => s === 'school' ? 'school' : /^reg_/.test(s || '') ? 'x:' + s.slice(4) : 'grades';
+const secToReg = s => /^reg_/.test(s || '') ? 'x:' + s.slice(4) : 'grades';
 function setRegister(k) {
   const d = DB.load(), cur = state.regKey || 'grades';
   if (cur === k) return;
@@ -1258,7 +1256,7 @@ function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; try
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
-    studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات', school: 'سجل المدرسة',
+    studentAffairs: 'شؤون الطلاب', oralGrades: 'السجل الشفهي', affairs: 'السجل الخاص', grades: 'سجل الدرجات',
     attendance: 'الحضور والغياب', exams: 'الاختبارات الإلكترونية', portal: 'بوابة الطالب', monitor: 'مراقبة الاختبار', results: 'النتائج', reports: 'التقارير والنسب', settings: 'الإعدادات'
   };
   return m[state.currentSection] || (/^reg_/.test(state.currentSection || '') ? regName() : '');
@@ -1266,7 +1264,7 @@ function sectionTitle() {
 function teacherSection() {
   const map = {
     dashboard: secDashboard, questions: secQuestions, classes: secClasses, students: secStudents,
-    studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades, school: secGrades,
+    studentAffairs: secStudentAffairs, oralGrades: secOralGrades, affairs: secAffairs, grades: secGrades,
     attendance: secAttendance, exams: secExams, portal: secPortal, monitor: secMonitor, results: secResults, reports: secReports, settings: secSettings
   };
   if (/^reg_/.test(state.currentSection || '') && (state.regKey || '').startsWith('x:')) return secGrades();
@@ -2567,7 +2565,7 @@ function portalStuState(d, st) {
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
   const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
   return { code: st.code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
-    gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
+    gradesOn: P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
 }
 function portalPreview() {
   const id = ($('#pp-stu') || {}).value, d = DB.load(), st = d.students.find(s => s.id === id);
@@ -2576,7 +2574,7 @@ function portalPreview() {
 }
 function secPortal() {
   const d = DB.load(), P = Object.assign({}, PORTAL_DEF, d.portal || {});
-  const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id]));
+  const exOn = P.examsOn !== false, grOn = P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id]));
   const active = d.exams.filter(x => x.active);
   const clsName = id => { const c = d.classes.find(c => c.id === id); return c ? c.name + (c.section ? ' - ' + c.section : '') : 'كل الصفوف'; };
   const hidCols = getAllLeafCols((d.grades && d.grades.columns) || []).filter(c => c.hidden).length;
@@ -2610,7 +2608,7 @@ function secPortal() {
     <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('barChart')} معاينة الدرجات</h3>${pill(grOn)}</div>
       <div class="mb-16">${gradesVisBtn()}</div>
       <p class="hint mb-8">ما يظهر داخل صفحة الدرجات:</p>
-      ${chk('grades', 'سجل الدرجات (الشهرية والفصلية)')}${chk('school', 'سجل المدرسة')}${(d.extraRegs || []).filter(r => !r.deleted).map(r => chk('reg_' + r.id, esc(r.name))).join('')}${chk('exams', 'نتائج الاختبارات الإلكترونية')}
+      ${chk('grades', 'سجل الدرجات (الشهرية والفصلية)')}${(d.extraRegs || []).filter(r => !r.deleted).map(r => chk('reg_' + r.id, esc(r.name))).join('')}${chk('exams', 'نتائج الاختبارات الإلكترونية')}
       <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
       ${chk('lockDuringExam', 'قفل المعاينة أثناء وجود اختبار مفعّل لم يسلّمه الطالب')}
       <p class="hint mt-8">${hidCols ? hidCols + ' عمود مخفي عن الطلاب في سجل الدرجات.' : 'كل أعمدة سجل الدرجات ظاهرة.'} لإخفاء عمود: من سجل الدرجات ⚙ ← «إخفاء الدرجة».</p>
@@ -3621,7 +3619,7 @@ function secSettings() {
   </div>`}
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('award')} صفحة درجات الطالب</h3>
     <p class="hint mb-16">عندما يُدخل الطالب كوده ولا يوجد اختبار مفعّل لصفه، تُفتح له صفحة درجاته. اختر ما يظهر فيها:</p>
-    ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ['school', 'سجل المدرسة'], ...(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => ['reg_' + r.id, r.name]), ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
+    ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ...(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => ['reg_' + r.id, r.name]), ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
     <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
     <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('visible') !== false ? 'checked' : ''} onchange="setPortal('visible',this.checked)"> إظهار معاينة الدرجات للطلاب</label>
     <label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt('lockDuringExam') ? 'checked' : ''} onchange="setPortal('lockDuringExam',this.checked)"> قفل معاينة الدرجات أثناء وجود اختبار مفعّل لم يسلّمه الطالب</label>
@@ -3850,7 +3848,7 @@ async function studentEnter(pre) {
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
       const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
-      state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam };
+      state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam };
     }
     state.pendingCode = code; state.view = 'studentHome';
     if (!state.stu.exams.length && (state.stu.done || []).length) setTimeout(() => toast('عزيزي الطالب، أنت ممتحن — سبق أن أدّيت هذا الاختبار', 'info'), 300);
@@ -3871,7 +3869,7 @@ async function studentRefresh() {
       const st = d.students.find(x => x.id === u.student.id) || {};
       u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
       u.done = doneExamsOf(d, st);
-      const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
+      const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
     }
     if (state.view === 'studentGrades' && (!u.gradesOn || (u.exams.length && u.lockDuringExam))) { state.view = 'studentHome'; state.card = null; toast(u.gradesOn ? 'تم تفعيل اختبار لك — أكمل اختبارك أولاً' : 'أخفى المدرس معاينة الدرجات حالياً', 'info'); render(); return; }
     if (state.view === 'studentHome' && !document.querySelector('#modal-root')) render();
@@ -4072,14 +4070,14 @@ function buildStudentCard(d, st, results) {
   };
   const registers = [];
   if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over); if (r) registers.push(r); }
-  if (P.school) { const r = reg(d.schoolReg, 'سجل المدرسة'); if (r) registers.push(r); }
+  // سجل المدرسة أُلغي من الواجهة (بياناته محفوظة في d.schoolReg ولا تُعرض)
   (d.extraRegs || []).forEach(x => { if (!x.deleted && P['reg_' + x.id]) { const r = reg(x.reg, x.name || 'سجل'); if (r) registers.push(r); } });
   const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => {
     const ex = (d.exams || []).find(e => e.id === r.examId) || {}, m = ex.showAns || 'after';
     return { examId: r.examId, title: ex.title || 'اختبار', score: r.score, total: r.total, date: r.date, canReview: !!ex.id && (m === 'now' || (m === 'after' && !ex.active)) };
   }) : [];
   return {
-    enabled: P.visible !== false && !!(P.grades || P.school || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])),
+    enabled: P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])),
     name: st.name, cls: cls ? cls.name + (cls.section ? ' - ' + cls.section : '') : '',
     school: d.schoolName || '', registers, exams
   };
@@ -4268,6 +4266,7 @@ function viewStudentResult() {
 const TEACHER_HASH = '#teacher';
 function restoreSection() {
   let s = 'dashboard'; try { s = sessionStorage.getItem('ct_sec') || 'dashboard'; } catch (e) {}
+  if (s === 'school') s = 'grades';
   if (/^reg_/.test(s) && !(DB.load().extraRegs || []).some(r => !r.deleted && 'reg_' + r.id === s)) s = 'dashboard';
   state.currentSection = 'dashboard'; setRegister(secToReg(s)); state.currentSection = s;
 }
