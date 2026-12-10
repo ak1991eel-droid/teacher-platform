@@ -829,6 +829,7 @@ function render() {
   if (state.view !== 'studentExam') stopExamTimer();
   let html = '';
   if (state.view === 'landing') html = viewLanding();
+  else if (state.view === 'booting') html = `<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted)"><div class="boot-spin"></div><div>جارٍ التحميل...</div></div><style>.boot-spin{width:38px;height:38px;border-radius:50%;border:4px solid var(--border);border-top-color:var(--primary,#4f46e5);animation:bootspin .8s linear infinite}@keyframes bootspin{to{transform:rotate(360deg)}}</style>`;
   else if (state.view === 'teacherLogin') html = viewTeacherLogin();
   else if (state.view === 'teacher') html = viewTeacherApp();
   else if (state.view === 'studentLogin') html = viewStudentLogin();
@@ -3400,10 +3401,10 @@ function renderStudentAcademicCard(st) {
 function viewStudentLogin() { return viewLanding(); }
 /* ===== واجهة الطالب: الاختبار + معاينة الدرجات (بنفس الكود) ===== */
 const PORTAL_DEF = { grades: true, school: false, exams: true, visible: true, lockDuringExam: false, examsOn: true };
-async function studentEnter() {
+async function studentEnter(pre) {
   const e = $('#err'), btn = $('#st-go');
   const err = m => { if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
-  const code = (($('#st-code') || {}).value || '').trim().toUpperCase();
+  const code = String(pre || ($('#st-code') || {}).value || '').trim().toUpperCase();
   if (!code) { err('يرجى إدخال كود الطالب'); return; }
   if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحقق...'; }
   try {
@@ -3851,12 +3852,18 @@ function safeInitApp() {
   try {
     Theme.init();
     DB.init();
-    if (location.hash === TEACHER_HASH) state.view = 'teacherLogin';
+    // إعادة تحميل داخل نفس التبويب (مدرّس أو طالب): شاشة تحميل بدل وميض صفحة الدخول
+    let tabOk = false, c = ''; try { tabOk = sessionStorage.getItem('ct_tab') === '1'; c = sessionStorage.getItem('stu_code') || ''; } catch (e) {}
+    const isT = location.hash === TEACHER_HASH;
+    if (isT) state.view = tabOk ? 'booting' : 'teacherLogin';
+    else if (c) state.view = 'booting';
     render();
-    initServer().then(() => {
+    initServer().then(async () => {
+      if (state.view !== 'booting') return;
+      if (isT) { state.view = 'teacherLogin'; render(); return; }
       // إعادة تحميل صفحة الطالب: يبقى داخل بكوده في نفس التبويب
-      let c = ''; try { c = sessionStorage.getItem('stu_code') || ''; } catch (e) {}
-      if (c && state.view === 'landing' && location.hash !== TEACHER_HASH) { const i = $('#st-code'); if (i) { i.value = c; studentEnter(); } }
+      try { await studentEnter(c); } catch (e) {}
+      if (state.view === 'booting') { state.view = 'landing'; render(); }
     });
   } catch (err) {
     console.error('خطأ أثناء تشغيل المنصة:', err);
