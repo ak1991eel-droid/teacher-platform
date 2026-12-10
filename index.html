@@ -907,7 +907,7 @@ function teacherLogout(force) {
   setRegister('grades');
   setDirty(false); state.sync = null;
   state.teacher = null; state.view = 'landing';
-  try { sessionStorage.removeItem('ct_tab'); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = 'landing'; render(); }
 
@@ -1222,16 +1222,16 @@ async function initServer() {
         // تبويب أو نافذة جديدة: يجب إدخال كلمة المرور من جديد
         await J('/api/logout').catch(() => {}); SRV.teacher = false;
       } else if (location.hash === TEACHER_HASH) {
-        // إعادة تحميل الصفحة داخل نفس التبويب: تبقى داخل اللوحة
-        await srvLoad();
+        // إعادة تحميل الصفحة داخل نفس التبويب: تبقى داخل اللوحة وفي نفس القسم
+        try { await srvLoad(); } catch (e) { await new Promise(r => setTimeout(r, 800)); await srvLoad(); }
         state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
-        state.view = 'teacher'; state.currentSection = 'dashboard';
+        state.view = 'teacher'; restoreSection();
       }
     }
     setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); render(); if (liveWanted()) startLive();
   } catch (e) {}
 }
-function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
+function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
@@ -3832,12 +3832,17 @@ function viewStudentResult() {
 /* ===== التهيئة عند التشغيل ===== */
 /* بوابة المدرّس مخفية عن الصفحة الرئيسية: تُفتح فقط من الرابط الخاص  /#teacher */
 const TEACHER_HASH = '#teacher';
+function restoreSection() {
+  let s = 'dashboard'; try { s = sessionStorage.getItem('ct_sec') || 'dashboard'; } catch (e) {}
+  if (/^reg_/.test(s) && !(DB.load().extraRegs || []).some(r => !r.deleted && 'reg_' + r.id === s)) s = 'dashboard';
+  state.currentSection = 'dashboard'; setRegister(secToReg(s)); state.currentSection = s;
+}
 async function openTeacherFromHash() {
   if (location.hash !== TEACHER_HASH || state.view === 'teacher') return;
   let tabOk = false; try { tabOk = sessionStorage.getItem('ct_tab') === '1'; } catch (e) {}
   // جلسة صالحة في نفس التبويب: ادخل مباشرة بدون كلمة المرور
   if (SRV.on && SRV.teacher && tabOk) {
-    try { await srvLoad(); state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' }; state.view = 'teacher'; state.currentSection = 'dashboard'; render(); return; } catch (e) {}
+    try { await srvLoad(); state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' }; state.view = 'teacher'; restoreSection(); render(); return; } catch (e) {}
   }
   state.view = 'teacherLogin'; render();
 }
