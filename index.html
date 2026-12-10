@@ -2640,7 +2640,7 @@ function secGrades() {
       <span class="badge badge-gray">الطلاب: ${studs.length}</span>
       <span class="badge ${avg >= 50 ? 'badge-emerald' : 'badge-rose'}">المتوسط: ${avg}${rt === 'sum' ? '' : '%'}</span>
       <span class="badge ${pass === res.length && res.length ? 'badge-emerald' : 'badge-gray'}">الناجحون: ${pass}/${res.length}</span>
-    </div><button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div>
+    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
   <div class="table-wrap"><table class="grade-sheet"><thead>
     ${headerRows.map((rCells, rIdx) => `<tr>
       ${rIdx === 0 ? `<th class="th-idx" rowspan="${depth}">#<br><button class="hd-gear" title="إعدادات الأعمدة والنتيجة والأعمدة المخفية" onclick="state.hdr=false;openColumnsManager()">⚙</button></th><th class="th-name" rowspan="${depth}">الطالب</th>` : ''}
@@ -2652,7 +2652,6 @@ function secGrades() {
         return `<th colspan="${cell.colSpan}" rowspan="${cell.rowSpan}" class="${thCls}"><div class="col-head"><span class="col-name">${esc(cell.node.name)}${cell.node.hideMax ? '' : `<small>${cell.maxVal}</small>`}</span>${hdrTools(cell.node)}</div></th>`;
       }).join('')}
       ${rIdx === 0 && result.show ? `<th class="th-res" rowspan="${depth}">${esc(resName)}</th>` : ''}
-      ${rIdx === 0 ? `<th class="th-res" rowspan="${depth}"><button class="hd-gear" style="font-size:.8rem;padding:4px 10px" onclick="state.hdr=true;openColumnModal()">+ عمود</button></th>` : ''}
     </tr>`).join('')}
   </thead><tbody>${studs.map((s, i) => {
     const row = cells[s.id] || {}; const r = studentResult(s.id); const cls = d.classes.find(x => x.id === s.classId);
@@ -2665,7 +2664,7 @@ function secGrades() {
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
       return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—"></td>`;
-    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}<td></td></tr>`;
+    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 
