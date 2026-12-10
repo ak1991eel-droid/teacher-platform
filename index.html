@@ -3488,12 +3488,12 @@ function printDocFor(tab, cls, t, d) {
       return `<tr><td>${i + 1}</td><td style="text-align:right">${esc(s.name)}</td>${dataCols.map(dc => {
         if (dc.type === 'subtotal') {
           const sub = evalColScore(dc.col, row);
-          return `<td style="background:#eef2ff;font-weight:700">${sub.has ? sub.val : '—'}</td>`;
+          return `<td style="background:#eef2ff;font-weight:700">${sub.has ? sub.val : ''}</td>`;
         }
         const v = row[dc.col.id];
         if (dc.col.hidden) return '<td>•••</td>';
-        return `<td>${v !== undefined && v !== null && v !== '' ? esc(v) : '—'}</td>`;
-      }).join('')}${result.show ? `<td><b>${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}</tr>`;
+        return `<td>${v !== undefined && v !== null && v !== '' ? esc(v) : ''}</td>`;
+      }).join('')}${result.show ? `<td><b>${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : ''}</b></td>` : ''}</tr>`;
     }).join('')}</tbody></table>`);
   } else {
     const list = (d.affairs || []).filter(a => ofClass(a.studentId));
