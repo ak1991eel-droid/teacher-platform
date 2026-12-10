@@ -1686,8 +1686,14 @@ const TF_HINT = /(صح|صحيح|✓|√)\s*\)?\s*(أو|او|\/|و)\s*\(?\s*(خط
 // علامة الإجابة في آخر نص السؤال: (صح) (خطأ) (✓) (×) أو «- صح»
 const TF_END = /\s*(?:[\(\[]\s*(صح|صحيح|صحيحة|خطأ|خطا|خاطئة|غلط|✓|✔|√|×|✗|✘|X|T|F)\s*[\)\]]|[\-–:]\s*(صح|صحيح|خطأ|خطا|غلط))\s*\.?\s*$/i;
 const TF_BLANK = /\s*[\(\[]\s*[\.…_\-\s]*[\)\]]\s*\.?\s*$/;
-function tfParse(text) {
+const TF_BOTH = /\s*[\(\[]?\s*(?:صح|صحيح|✓|√)\s*[\)\]]?\s*(?:\/|أو|او|-|–|,|،|\|)?\s*[\(\[]?\s*(?:خطأ|خطا|غلط|×|✗)\s*[\)\]]?\s*\.?\s*$/;
+const ORD = { 'أول': 1, 'اول': 1, 'ثاني': 2, 'ثالث': 3, 'رابع': 4, 'خامس': 5, 'سادس': 6, 'سابع': 7, 'ثامن': 8, 'تاسع': 9, 'عاشر': 10 };
+const secOrd = t => { const m = String(t).match(/(?:السؤال|سؤال)\s+(?:ال)?(أول|اول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)/); return m ? ORD[m[1]] : 0; };
+function tfParse(text, mkt, sec) {
   let t = qiNorm(text), ans = -1, tf = false;
+  // «العبارة ... ( صح / خطأ )» والصحيحة منها مُعلَّمة (غامق/ملوّن/مسطّر) في Word
+  if (TF_BOTH.test(t) && !/^(?:ضع|أجب|اجب)/.test(t)) { tf = true; t = t.replace(TF_BOTH, '').trim(); const w = tfWord(mkt); if (w >= 0) ans = w; return { t, tf, ans }; }
+  if (sec) { const R2 = /\s*[\-–:]?\s+(صح|خطأ|خطا)\s*\.?\s*$|\s*[\-–:]\s*(صح|خطأ|خطا)\s*\.?\s*$/; const m2 = t.match(R2); if (m2) return { t: t.replace(R2, '').trim(), tf: true, ans: tfWord(m2[1] || m2[2]) }; }
   const m = t.match(TF_END);
   if (m && !TF_HINT.test(t)) { ans = tfWord(m[1] || m[2]); if (ans >= 0) { tf = true; t = t.replace(TF_END, '').trim(); } }
   if (TF_BLANK.test(t)) { tf = true; t = t.replace(TF_BLANK, '').trim(); }
@@ -1707,6 +1713,7 @@ function qiResolve(ans, choices) {
 function qiFinish(q) {
   let choices = q.choices.map(qiNorm).filter(Boolean);
   // صح/خطأ: سؤال بلا خيارات عليه علامة إجابة، أو داخل قسم صح وخطأ، أو إجابته كلمة صح/خطأ
+  if (choices.length === 1 && tfWord(choices[0]) >= 0) { q.tf = true; if (!(q.tfAns >= 0)) q.tfAns = tfWord(choices[0]); choices = []; }
   if (choices.length < 2 && (q.tf || q.tfSec || tfWord(q.ans) >= 0)) {
     let c = q.tfAns >= 0 ? q.tfAns : tfWord(q.ans);
     return { text: qiNorm(q.text), choices: TF_CH.slice(), correct: c, diff: q.diff || '', extra: false, tf: true };
@@ -1781,23 +1788,34 @@ function qiFromLines(items) {
   const isCh = x => x.h === 'c' || (QI_CHOICE.test(x.t) && !QI_QNUM.test(x.t));
   const labeled = items.some(isCh);
   const nested = items.some(x => x.h === 'c');
-  const out = []; let cur = null, tfSec = false;
-  const newQ = t => { const tp = tfParse(t); cur = { text: tp.t, tf: tp.tf, tfAns: tp.ans, tfSec, choices: [], mark: -1, mk: [], ans: null, diff: '' }; out.push(cur); };
+  const out = []; let cur = null, tfSec = false, sec = 0, keyMode = false, kSec = 0, curX = null; const keys = [];
+  const newQ = (t, num) => { const tp = tfParse(t, curX && curX.mkt, tfSec); cur = { text: tp.t, tf: tp.tf, tfAns: tp.ans, tfSec, sec, num: num ? +qiDig(num) : 0, choices: [], mark: -1, mk: [], ans: null, diff: '' }; out.push(cur); };
+  const KEY_HEAD = /^(?:مفتاح\s*(?:ال)?(?:إجابة|اجابة|إجابات|اجابات|الحل|الأجوبة)|(?:ال)?(?:إجابات|اجابات|أجوبة|اجوبة|حلول)(?:\s*(?:ال)?(?:صحيحة|أسئلة|الاسئلة|الأسئلة|النموذجية))?|(?:ال)?(?:إجابة|اجابة|أجوبة)\s*(?:ال)?نموذجية|answer\s*key|answers)\s*[:：]?\s*$/i;
   const addCh = (t, mk) => {
     if (QI_MARK.test(t)) { cur.mark = cur.choices.length; t = t.replace(QI_MARK, ''); }
     if (mk) cur.mk.push(cur.choices.length);
     cur.choices.push(t);
   };
   for (const x of items) {
-    const t = x.t;
+    const t = x.t; curX = x;
     if (!t) { if (cur && cur.choices.length >= 2) cur = null; continue; }
+    // مفتاح الإجابات في آخر الملف: «1- ب  2- صح  3- ×»
+    if (KEY_HEAD.test(t)) { keyMode = true; cur = null; continue; }
+    if (keyMode) {
+      const so = secOrd(t); if (so) kSec = so;
+      const re = /([0-9٠-٩]+)\s*[\)\-–.:\/=]\s*([^\s0-9٠-٩,،]+(?:\s+[^\s0-9٠-٩,،]+)?)/g; let m;
+      while ((m = re.exec(t))) keys.push({ n: +qiDig(m[1]), v: m[2].replace(/[\(\)\[\]]/g, '').trim(), sec: kSec });
+      continue;
+    }
+    // سطر فيه كلمة الإجابة وحدها تحت سؤال صح/خطأ
+    if (cur && !cur.choices.length && tfWord(t) >= 0 && t.length <= 8 && (cur.tf || cur.tfSec || labeled)) { cur.tf = true; cur.tfAns = tfWord(t); continue; }
     const am = t.match(QI_ANS);
     if (am && cur) { cur.ans = am[1]; continue; }
     // عنوان قسم: «السؤال الثاني: ضع علامة (صح) أو (خطأ)…» يبدأ قسم صح/خطأ، وأي عنوان آخر للأسئلة ينهيه
-    if (TF_HINT.test(t) && !/^\s*[0-9٠-٩]+\s*[\)\-–.:]/.test(t)) { tfSec = true; cur = null; continue; }
-    if (/^(?:السؤال|سؤال)\s+(?:ال)?(?:أول|اول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)/.test(t) || /اختر|إختر|الإجابة الصحيحة|الاجابة الصحيحة|أكمل|املأ|املئ/.test(t) && !/^\s*[0-9٠-٩]/.test(t)) { tfSec = /صح|خطأ|خطا/.test(t) && TF_HINT.test(t); cur = null; continue; }
+    if (TF_HINT.test(t) && !/^\s*[0-9٠-٩]+\s*[\)\-–.:]/.test(t)) { tfSec = true; sec = secOrd(t) || sec + 1; cur = null; continue; }
+    if (/^(?:السؤال|سؤال)\s+(?:ال)?(?:أول|اول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)/.test(t) || /اختر|إختر|الإجابة الصحيحة|الاجابة الصحيحة|أكمل|املأ|املئ/.test(t) && !/^\s*[0-9٠-٩]/.test(t)) { tfSec = /صح|خطأ|خطا/.test(t) && TF_HINT.test(t); sec = secOrd(t) || sec + 1; cur = null; continue; }
     // سؤال صح/خطأ عليه علامة الإجابة في آخره يبدأ سؤالاً جديداً دائماً
-    if (!isCh(x) && TF_END.test(t) && !TF_HINT.test(t) && tfWord((t.match(TF_END) || [])[1] || (t.match(TF_END) || [])[2]) >= 0 && (!cur || cur.tf || cur.tfSec || labeled || cur.choices.length >= 2 || QI_QNUM.test(t))) { const qm2 = t.match(QI_QNUM); newQ(qm2 ? qm2[2] : t); cur = null; continue; }
+    if (!isCh(x) && TF_END.test(t) && !TF_HINT.test(t) && tfWord((t.match(TF_END) || [])[1] || (t.match(TF_END) || [])[2]) >= 0 && (!cur || cur.tf || cur.tfSec || labeled || cur.choices.length >= 2 || QI_QNUM.test(t))) { const qm2 = t.match(QI_QNUM); newQ(qm2 ? qm2[2] : t, qm2 && qm2[1]); cur = null; continue; }
     if (cur && x.h !== 'q' && isCh(x)) {
       // خيارات متعددة بنفس السطر: أ) ...   ب) ...
       const parts = x.h === 'c' ? [t] : qiSplitInline(x.raw);
@@ -1805,16 +1823,24 @@ function qiFromLines(items) {
       continue;
     }
     const qm = t.match(QI_QNUM);
-    if (x.h === 'q' || (x.h === 'n' && (nested || labeled))) { newQ(qm ? qm[2] : t); continue; }
-    if (qm) { newQ(qm[2]); continue; }
+    if (x.h === 'q' || (x.h === 'n' && (nested || labeled))) { newQ(qm ? qm[2] : t, qm && qm[1]); continue; }
+    if (qm) { newQ(qm[2], qm[1]); continue; }
     if (!cur || (cur.choices.length >= 2 && labeled)) { newQ(t); continue; }
     if (labeled) { if (cur.choices.length) newQ(t); else cur.text += ' ' + t; continue; }
     // بدون حروف للخيارات: الكتلة المفصولة بسطر فارغ = سؤال ثم خياراته
     addCh(t, x.mk);
   }
+  // تطبيق مفتاح الإجابات: برقم السؤال داخل نفس القسم، وإلا بأول سؤال بلا إجابة يحمل الرقم نفسه
+  if (keys.length) {
+    const has = q => q.ans || q.mark >= 0 || q.tfAns >= 0 || (q.mk && q.mk.length === 1);
+    keys.forEach(k => {
+      let q = k.sec ? out.find(o => o.num === k.n && o.sec === k.sec && !has(o)) : null;
+      if (!q) q = out.find(o => o.num === k.n && !has(o));
+      if (q) q.ans = k.v;
+    });
+  }
   return out.map(qiFinish).filter(q => q.text && q.choices.length >= 2);
 }
-qiFromLines.tf = true;
 
 /* قراءة ملف Word (docx) */
 async function qiDocx(file) {
@@ -1833,6 +1859,11 @@ async function qiDocx(file) {
       return isOn(pr.getElementsByTagNameNS(W, 'b')[0]) || isOn(pr.getElementsByTagNameNS(W, 'u')[0]) || !!pr.getElementsByTagNameNS(W, 'highlight')[0] || (cv && cv !== 'auto' && cv !== '000000');
     });
   };
+  const pMkText = p => [...p.getElementsByTagNameNS(W, 'r')].filter(r => {
+      const pr = r.getElementsByTagNameNS(W, 'rPr')[0]; if (!pr) return false;
+      const c = pr.getElementsByTagNameNS(W, 'color')[0], cv = c ? (at(c, 'val') || '').toLowerCase() : '';
+      return isOn(pr.getElementsByTagNameNS(W, 'b')[0]) || isOn(pr.getElementsByTagNameNS(W, 'u')[0]) || !!pr.getElementsByTagNameNS(W, 'highlight')[0] || (cv && cv !== 'auto' && cv !== '000000');
+    }).map(r => [...r.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('')).join('').trim();
   const lines = [], rows = [];
   const proc = node => {
     for (const ch of node.children) {
@@ -1840,8 +1871,8 @@ async function qiDocx(file) {
         const np = ch.getElementsByTagNameNS(W, 'numPr')[0];
         let h = '';
         if (np) { const il = np.getElementsByTagNameNS(W, 'ilvl')[0]; h = il && +at(il, 'val') > 0 ? 'c' : 'n'; }
-        const mk = pMk(ch);
-        pText(ch).split('\n').forEach((t, i) => lines.push({ t, h: i ? '' : h, mk }));
+        const mk = pMk(ch), mkt = pMkText(ch);
+        pText(ch).split('\n').forEach((t, i) => lines.push({ t, h: i ? '' : h, mk, mkt }));
       } else if (ch.localName === 'tbl') {
         for (const tr of ch.getElementsByTagNameNS(W, 'tr')) rows.push([...tr.getElementsByTagNameNS(W, 'tc')].map(tc => [...tc.getElementsByTagNameNS(W, 'p')].map(pText).join(' ')));
         lines.push({ t: '' });
