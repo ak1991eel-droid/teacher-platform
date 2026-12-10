@@ -2821,7 +2821,7 @@ function colMenu(id) {
     <div class="modal-body">
       ${n.calc ? a('∑ تعديل المجموع / المعدل والأعمدة', `openCalcModal('${id}')`, 'btn-primary') : a('✎ تعديل الاسم والدرجة', `openColumnModal('${id}')`)}
       ${n.calc ? '' : a('⑂ تقسيم إلى فرع', `openColumnModal('','${id}')`)}
-      ${n.calc ? '' : a('∑ إضافة مجموع / معدل للأعمدة', `openCalcModal('','${id}')`, 'btn-primary')}
+      ${n.calc ? a('↺ إلغاء الحساب (إرجاعه عمود درجات)', `calcToInput('${id}')`) : colHasChildren(n) ? '' : a('∑ جعله مجموع / معدل لأعمدة أخرى', `openCalcModal('${id}')`, 'btn-primary')}
       ${a('+ إضافة عمود على اليمين', `startInsert('R','${id}')`)}
       ${a('+ إضافة عمود على اليسار', `startInsert('L','${id}')`)}
       ${a('→ تحريك لليمين', `moveCol('${id}',-1)`)}
@@ -2917,7 +2917,7 @@ function openCalcModal(calcId, anchorId) {
   const nodes = []; const walk = (ns, dep) => (ns || []).forEach(n => { if (n.id !== calcId) nodes.push({ n, dep }); if (colHasChildren(n)) walk(n.children, dep + 1); }); walk(columns, 0);
   const typeBtn = (v, t) => `<label class="row" style="gap:6px;cursor:pointer;padding:8px 14px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="cc-type" value="${v}" style="width:auto" ${cc.type === v || (v === 'sum' && cc.type !== 'avg') ? 'checked' : ''} onchange="ccName()"> <b>${t}</b></label>`;
   openModal(`<div class="modal" style="max-width:520px">
-    <div class="modal-head"><h3>${ico('calc')} ${c ? 'تعديل' : 'إضافة'} مجموع / معدل</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-head"><h3>${ico('calc')} ${c && c.calc ? 'تعديل المجموع / المعدل' : c ? 'جعل «' + esc(c.name) + '» مجموعاً / معدلاً' : 'إضافة مجموع / معدل'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
     <div class="modal-body">
       <div class="field"><label>طريقة الحساب</label><div class="row wrap" style="gap:10px">${typeBtn('sum', 'المجموع')}${typeBtn('avg', 'المعدل')}</div></div>
       <div class="field"><label>حدّد الأعمدة المراد <span id="cc-verb">${cc.type === 'avg' ? 'معدلها' : 'جمعها'}</span> <small class="text-muted">(رئيسية أو فرعية)</small></label>
@@ -2929,6 +2929,14 @@ function openCalcModal(calcId, anchorId) {
     <div class="modal-foot"><button class="btn btn-primary" onclick="saveCalcCol('${calcId || ''}','${anchorId || ''}')">${ico('check')} حفظ</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>
   </div>`);
   ccName();
+}
+function calcToInput(id) {
+  const d = DB.load(), f = findColNode(d.grades.columns, id); if (!f || !f.node.calc) return;
+  const n = f.node; delete n.calc;
+  Object.values(d.grades.cells || {}).forEach(row => { delete row[id]; });
+  Object.entries(n.inputBak || {}).forEach(([sid, v]) => { (d.grades.cells[sid] = d.grades.cells[sid] || {})[id] = v; });
+  n.max = +n.inputMax || 20; delete n.inputBak; delete n.inputMax;
+  DB.save(d); closeModal(); toast('رجع «' + n.name + '» عمود إدخال درجات', 'success'); render();
 }
 function ccName() {
   const t = ($('input[name="cc-type"]:checked') || {}).value, i = $('#cc-name');
@@ -2942,7 +2950,16 @@ function saveCalcCol(calcId, anchorId) {
   const name = ($('#cc-name').value || '').trim() || (type === 'avg' ? 'المعدل' : 'المجموع');
   const calc = { type, of, round: !!$('#cc-round').checked };
   const d = DB.load();
-  if (calcId) { const f = findColNode(d.grades.columns, calcId); if (!f) return; f.node.name = name; f.node.calc = calc; }
+  if (calcId) {
+    const f = findColNode(d.grades.columns, calcId); if (!f) return;
+    if (!f.node.calc) {
+      // العمود نفسه يصبح مجموعاً/معدلاً: درجاته المكتوبة تُحفظ احتياطياً وتعود إذا أُلغي الحساب (لا فقدان بيانات)
+      const bak = {}; Object.entries(d.grades.cells || {}).forEach(([sid, row]) => { if (row[calcId] !== undefined) bak[sid] = row[calcId]; });
+      if (Object.keys(bak).length) f.node.inputBak = bak;
+      f.node.inputMax = f.node.max;
+    }
+    f.node.name = name; f.node.calc = calc;
+  }
   else {
     const node = { id: uid(), name, max: 0, calc };
     const a = anchorId ? findColNode(d.grades.columns, anchorId) : null;
