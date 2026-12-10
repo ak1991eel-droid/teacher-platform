@@ -389,6 +389,7 @@ tbody tr:hover{background:var(--surface2)}
 .hd-tools button:hover,.hd-gear:hover{background:rgba(255,255,255,.4)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
+.grade-sheet td.td-calc{background:rgba(13,148,136,.08);font-weight:800;color:#0f766e;text-align:center}
 .col-head{display:flex;align-items:center;justify-content:center;gap:1px;flex-direction:row;flex-wrap:nowrap}
 .col-head .col-name{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .col-head .col-name small{font-size:.7rem;font-weight:400;opacity:.85}
@@ -1010,7 +1011,7 @@ function withCanon(fn, ctx) {
   try { return fn.call(ctx); } finally { d.grades = act; d._main = main; }
 }
 (() => { const sl = DB.saveLocal, ex = DB.export, ini = DB.init;
-  DB.saveLocal = function () { return withCanon(function () { sl.call(this); DB.queuePush(JSON.stringify(this.data)); }, this); };
+  DB.saveLocal = function () { calcAllRegs(this.data); return withCanon(function () { sl.call(this); DB.queuePush(JSON.stringify(this.data)); }, this); };
   DB.export = function () { return withCanon(ex, this); };
   DB.init = function () { state.regKey = 'grades'; const r = ini.apply(this, arguments); try { const k = secToReg(state.currentSection); if (k !== 'grades' && this.data) setRegister(k); } catch (e) {} return r; };
 })();
@@ -1285,7 +1286,45 @@ function gradeSheet() {
 
 /* ===== دوال الشجرة متعددة المستويات للأعمدة ===== */
 function colHasChildren(col) { return Array.isArray(col.children) && col.children.length > 0; }
-function getColMax(col) { return colHasChildren(col) ? col.children.reduce((sum, ch) => sum + getColMax(ch), 0) : (+col.max || 0); }
+function getColMax(col) { return colHasChildren(col) ? col.children.filter(ch => !ch.calc).reduce((sum, ch) => sum + getColMax(ch), 0) : (+col.max || 0); }
+/* ===== الأعمدة الحسابية (مجموع / معدل لأعمدة رئيسية أو فرعية) =====
+   تُحسب تلقائياً عند كل حفظ وتُخزَّن قيمها في الخلايا، فتظهر في الجدول والطباعة وExcel وبوابة الطالب.
+   لا تدخل في مجموع العمود الرئيسي ولا في النتيجة النهائية حتى لا تُحسب الدرجة مرتين. */
+function calcColsApply(g) {
+  if (!g || !Array.isArray(g.columns)) return;
+  const all = []; const walk = ns => (ns || []).forEach(c => { all.push(c); if (colHasChildren(c)) walk(c.children); }); walk(g.columns);
+  const calcs = all.filter(c => !colHasChildren(c) && c.calc && Array.isArray(c.calc.of));
+  if (!calcs.length) return;
+  const byId = {}; all.forEach(c => { byId[c.id] = c; });
+  const r2 = v => Math.round(v * 100) / 100;
+  const maxOf = (c, seen) => {
+    if (seen.has(c.id)) return 0; seen = new Set(seen).add(c.id);
+    if (!colHasChildren(c) && c.calc) { const ms = (c.calc.of || []).map(i => byId[i]).filter(Boolean).map(x => maxOf(x, seen)); const t = ms.reduce((a, b) => a + b, 0); return c.calc.type === 'avg' ? (ms.length ? t / ms.length : 0) : t; }
+    return getColMax(c);
+  };
+  const valOf = (c, row, seen) => {
+    if (seen.has(c.id)) return null; seen = new Set(seen).add(c.id);
+    if (colHasChildren(c)) { let s = 0, any = false; c.children.forEach(k => { if (k.calc) return; const v = valOf(k, row, seen); if (v !== null) { s += v; any = true; } }); return any ? s : null; }
+    if (c.calc) {
+      const vs = (c.calc.of || []).map(i => byId[i]).filter(Boolean).map(x => valOf(x, row, seen)).filter(v => v !== null);
+      if (!vs.length) return null;
+      const t = vs.reduce((a, b) => a + b, 0), v = c.calc.type === 'avg' ? t / vs.length : t;
+      return c.calc.round ? Math.round(v) : r2(v);
+    }
+    const raw = row[c.id];
+    return raw !== undefined && raw !== null && raw !== '' && !isNaN(+raw) ? clamp(+raw, 0, +c.max || 100) : null;
+  };
+  calcs.forEach(c => { const m = maxOf(c, new Set()); c.max = c.calc.round ? Math.round(m) : r2(m); });
+  g.cells = g.cells || {};
+  Object.keys(g.cells).forEach(sid => {
+    const row = g.cells[sid] || {};
+    calcs.forEach(c => { const v = valOf(c, row, new Set()); if (v === null) delete row[c.id]; else row[c.id] = v; });
+  });
+}
+function calcAllRegs(d) {
+  if (!d) return;
+  try { [d.grades, d._main, d.schoolReg, ...(d.extraRegs || []).map(r => r.reg)].forEach(g => calcColsApply(g)); } catch (e) { console.error(e); }
+}
 function getTreeDepth(cols) {
   if (!cols || !cols.length) return 1;
   let maxD = 1;
@@ -1336,7 +1375,7 @@ function buildMultiHeaderRows(cols) {
 function evalColScore(col, stuRow) {
   if (colHasChildren(col)) {
     let sum = 0, hasAny = false;
-    col.children.forEach(ch => { const r = evalColScore(ch, stuRow); if (r.has) { sum += r.val; hasAny = true; } });
+    col.children.forEach(ch => { if (ch.calc) return; const r = evalColScore(ch, stuRow); if (r.has) { sum += r.val; hasAny = true; } });
     return { val: Math.round(sum * 100) / 100, has: hasAny };
   }
   const raw = stuRow[col.id];
@@ -1355,7 +1394,7 @@ function findColNode(cols, id, parent = null) {
 function studentResult(sid) {
   const { columns, cells } = gradeSheet();
   const row = cells[sid] || {};
-  const leaves = getAllLeafCols(columns);
+  const leaves = getAllLeafCols(columns).filter(c => !c.calc);
   let tm = 0, tmax = 0;
   leaves.forEach(c => {
     const v = row[c.id];
@@ -2489,7 +2528,7 @@ function secResults() {
 /* ===== ترحيل درجات الاختبار إلى سجل الدرجات ===== */
 function leafPaths(cols, pre = '') {
   let o = [];
-  (cols || []).forEach(c => { const n = pre ? pre + ' › ' + c.name : c.name; if (colHasChildren(c)) o = o.concat(leafPaths(c.children, n)); else o.push({ id: c.id, name: n, max: +c.max || 20 }); });
+  (cols || []).forEach(c => { const n = pre ? pre + ' › ' + c.name : c.name; if (colHasChildren(c)) o = o.concat(leafPaths(c.children, n)); else if (!c.calc) o.push({ id: c.id, name: n, max: +c.max || 20 }); });
   return o;
 }
 function openPostModal() {
@@ -2663,6 +2702,7 @@ function secGrades() {
       const c = dc.col;
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
+      if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
       return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—"></td>`;
     }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b></td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
@@ -2856,7 +2896,7 @@ function openColumnModal(id = '', parentId = '') {
       ${splitMode ? splitHtml : `<div class="field"><label>الاسم</label><input oninput="const p=document.getElementById('col-prev');if(p)p.textContent=this.value.trim()||'فرع جديد'" id="col-name" value="${esc(c.name)}" placeholder="مثال: الشهر الأول / عملي / نظري"></div>
       ${isParentWithChildren
         ? `<p class="hint">الدرجة العظمى لهذا العمود تُحسب تلقائياً من مجموع درجات فروعه (${getColMax(found.node)}).</p>`
-        : `<div class="field"><label>الدرجة العظمى</label><input id="col-max" type="number" min="1" value="${c.max || 20}"></div>`}`}
+        : calcColUI(columns, id, c)}`}
     </div>
     <div class="modal-foot">
       <button class="btn btn-primary" onclick="saveColumn('${id}','${parentId}')">${ico('check')} حفظ</button>
@@ -2867,6 +2907,25 @@ function openColumnModal(id = '', parentId = '') {
   if (splitMode) setTimeout(spGen, 0);
 }
 
+function calcColUI(columns, id, c) {
+  const isCalc = !!c.calc, cc = c.calc || { type: 'sum', of: [], round: false };
+  const nodes = []; const walk = (ns, dep) => (ns || []).forEach(n => { if (n.id !== id) nodes.push({ n, dep }); if (colHasChildren(n)) walk(n.children, dep + 1); }); walk(columns, 0);
+  return `<div class="field"><label>نوع العمود</label><div class="row wrap" style="gap:14px">
+      <label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="col-kind" value="input" style="width:auto" ${isCalc ? '' : 'checked'} onchange="colKindUI()"> إدخال درجات</label>
+      <label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="col-kind" value="calc" style="width:auto" ${isCalc ? 'checked' : ''} onchange="colKindUI()"> حساب تلقائي (مجموع / معدل)</label></div></div>
+    <div id="col-max-wrap" class="field" style="${isCalc ? 'display:none' : ''}"><label>الدرجة العظمى</label><input id="col-max" type="number" min="1" value="${isCalc ? 20 : (c.max || 20)}"></div>
+    <div id="col-calc-wrap" style="${isCalc ? '' : 'display:none'}">
+      <div class="field"><label>طريقة الحساب</label><select id="cc-type"><option value="sum" ${cc.type !== 'avg' ? 'selected' : ''}>المجموع</option><option value="avg" ${cc.type === 'avg' ? 'selected' : ''}>المعدل</option></select></div>
+      <div class="field"><label>الأعمدة الداخلة في الحساب (رئيسية أو فرعية)</label>
+        <div style="max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px">${nodes.length ? nodes.map(({ n, dep }) => `<label class="row" style="gap:8px;padding:4px 0;padding-right:${dep * 18}px;cursor:pointer"><input type="checkbox" class="cc-of" value="${n.id}" style="width:auto" ${(cc.of || []).includes(n.id) ? 'checked' : ''}> ${dep ? '<span class="text-muted">└</span> ' : ''}<b>${esc(n.name)}</b> <small class="text-muted">/${getColMax(n)}${colHasChildren(n) ? ' • رئيسي' : dep ? ' • فرعي' : ''}${n.calc ? ' • حسابي' : ''}</small></label>`).join('') : '<span class="text-muted">أضف أعمدة أولاً</span>'}</div></div>
+      <label class="row" style="gap:8px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="cc-round" style="width:auto" ${cc.round ? 'checked' : ''}> تقريب الناتج لأقرب عدد صحيح</label>
+      <p class="hint">لا تُكتب درجات في هذا العمود؛ يُحسب لكل طالب تلقائياً ويتحدّث فوراً. المعدل = متوسط الأعمدة المختارة التي لها درجة. لا يدخل في النتيجة النهائية ولا في مجموع العمود الرئيسي حتى لا تُحسب الدرجة مرتين.</p>
+    </div>`;
+}
+function colKindUI() {
+  const calc = ($('input[name="col-kind"]:checked') || {}).value === 'calc';
+  const a = $('#col-max-wrap'), b = $('#col-calc-wrap'); if (a) a.style.display = calc ? 'none' : ''; if (b) b.style.display = calc ? '' : 'none';
+}
 function spGen() {
   const n = clamp(+$('#sp-n').value || 2, 1, 30);
   const mx = $$('.sp-max'), old = $$('.sp-name').map((e, i) => [e.value, mx[i].value]);
@@ -2890,6 +2949,13 @@ function saveColumn(id, parentId) {
   if (!name) { toast('أدخل اسم العمود أو الفرع', 'error'); return; }
   const maxInp = $('#col-max');
   const max = maxInp ? clamp(+maxInp.value || 20, 1, 1000) : 20;
+  const kind = ($('input[name="col-kind"]:checked') || {}).value;
+  let calc = null;
+  if (kind === 'calc') {
+    const of = $$('.cc-of').filter(x => x.checked).map(x => x.value);
+    if (!of.length) { toast('اختر عموداً واحداً على الأقل للحساب', 'error'); return; }
+    calc = { type: $('#cc-type').value === 'avg' ? 'avg' : 'sum', of, round: !!($('#cc-round') || {}).checked };
+  }
   const nid = uid();
   const d = DB.load();
   if (!d.grades || !Array.isArray(d.grades.columns)) {
@@ -2900,7 +2966,14 @@ function saveColumn(id, parentId) {
     const found = findColNode(d.grades.columns, id);
     if (found) {
       found.node.name = name;
-      if (!colHasChildren(found.node)) found.node.max = max;
+      if (!colHasChildren(found.node)) {
+        if (calc) {
+          // تحويل عمود فيه درجات مُدخلة إلى حسابي: تُحفظ الدرجات الأصلية احتياطياً داخل العمود (لا فقدان بيانات)
+          if (!found.node.calc) { const bak = {}; Object.entries(d.grades.cells || {}).forEach(([sid, row]) => { if (row[id] !== undefined) bak[sid] = row[id]; }); if (Object.keys(bak).length) found.node.inputBak = bak; }
+          found.node.calc = calc;
+        }
+        else { if (found.node.calc) { delete found.node.calc; Object.values(d.grades.cells || {}).forEach(row => { delete row[id]; }); const bak = found.node.inputBak || {}; Object.entries(bak).forEach(([sid, v]) => { (d.grades.cells[sid] = d.grades.cells[sid] || {})[id] = v; }); delete found.node.inputBak; } found.node.max = max; }
+      }
     }
   } else if (parentId) {
     const parentFound = findColNode(d.grades.columns, parentId);
@@ -2919,7 +2992,7 @@ function saveColumn(id, parentId) {
       }
     }
   } else {
-    d.grades.columns.push({ id: nid, name, max });
+    d.grades.columns.push(calc ? { id: nid, name, max: 0, calc } : { id: nid, name, max });
   }
 
   if (!id && !parentId && state.insAdj) {
@@ -2961,6 +3034,7 @@ function saveCell(inp) {
   if (raw === '') delete row[cid];
   else if (!isNaN(+raw)) { const col = getAllLeafCols(d.grades.columns).find(c => c.id === cid); row[cid] = clamp(+raw, 0, col ? +col.max : 100); inp.value = row[cid]; }
   DB.save(d);
+  $$(`.td-calc[data-sid="${sid}"]`).forEach(td => { const v = (d.grades.cells[sid] || {})[td.dataset.cid]; td.textContent = v === undefined ? '—' : v; });
 }
 function saveCells() {
   const d = DB.load();
@@ -3625,7 +3699,7 @@ function buildStudentCard(d, st, results) {
   const cls = (d.classes || []).find(c => c.id === st.classId);
   const num = v => v !== undefined && v !== null && v !== '' && !isNaN(+v);
   const kids = c => Array.isArray(c.children) && c.children.length > 0;
-  const cmax = c => kids(c) ? c.children.reduce((s, k) => s + cmax(k), 0) : (+c.max || 0);
+  const cmax = c => kids(c) ? c.children.filter(k => !k.calc).reduce((s, k) => s + cmax(k), 0) : (+c.max || 0);
   const clip = (v, c) => Math.min(Math.max(+v, 0), +c.max || 100);
   const r2 = v => Math.round(v * 100) / 100;
   // ترحيل تلقائي: درجة الاختبار تظهر للطالب فوراً في العمود المختار حتى قبل أن يثبّتها المدرّس
@@ -3639,7 +3713,7 @@ function buildStudentCard(d, st, results) {
     if (!g || !Array.isArray(g.columns) || !g.columns.length) return null;
     const row = Object.assign({}, overlay || {}, (g.cells || {})[st.id] || {});
     const sub = c => {
-      if (kids(c)) { let s = 0, any = false; c.children.forEach(k => { const r = sub(k); if (r.any) { s += r.s; any = true; } }); return { s, any }; }
+      if (kids(c)) { let s = 0, any = false; c.children.forEach(k => { if (k.calc) return; const r = sub(k); if (r.any) { s += r.s; any = true; } }); return { s, any }; }
       return num(row[c.id]) ? { s: clip(row[c.id], c), any: true } : { s: 0, any: false };
     };
     const cols = [];
@@ -3659,7 +3733,7 @@ function buildStudentCard(d, st, results) {
       let tm = 0, tx = 0;
       const leaves = n => n.flatMap(c => kids(c) ? leaves(c.children) : [c]);
       // الأعمدة المخفية عن الطالب لا تدخل في نتيجته المعروضة
-      leaves(g.columns).forEach(c => { if (!c.hidden && num(row[c.id])) { tm += clip(row[c.id], c); tx += +c.max || 0; } });
+      leaves(g.columns).forEach(c => { if (!c.hidden && !c.calc && num(row[c.id])) { tm += clip(row[c.id], c); tx += +c.max || 0; } });
       const isSum = res.type === 'sum';
       result = { label: String(res.label || '').trim() || (isSum ? 'المجموع' : 'المعدل'), val: tx ? (isSum ? r2(tm) : Math.round(tm / tx * 100) + '%') : null, pass: tx ? tm / tx >= 0.5 : null };
     }
