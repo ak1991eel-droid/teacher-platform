@@ -452,6 +452,15 @@ tbody tr:hover{background:var(--surface2)}
 .pd-foot{margin-top:18px;text-align:center;font-size:.76rem;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px}
 .cards-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
 .stu-card-print{border:1.5px dashed #64748b;border-radius:10px;padding:14px 16px;background:#f8fafc;page-break-inside:avoid}
+.cards-doc{max-width:none!important;padding:0!important;background:transparent!important;box-shadow:none!important}
+.cards-page{position:relative;width:210mm;height:296mm;box-sizing:border-box;padding:9mm 9mm 11mm;margin:0 auto 14px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.12);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,1fr);gap:5mm;overflow:hidden;break-after:page;page-break-after:always;break-inside:avoid}
+.cards-page:last-child{break-after:auto;page-break-after:auto}
+.cards-page .stu-card-print{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:0;overflow:hidden;padding:4mm 5mm}
+.cards-page .sc-top{width:100%}
+.cards-page .sc-name{font-size:15pt;line-height:1.3}
+.cards-page .sc-lbl{font-size:9pt;color:#475569;margin-bottom:2mm}
+.cards-page .sc-code{font-size:20pt;padding:2mm 6mm;direction:ltr}
+.cards-pno{position:absolute;bottom:3.5mm;left:0;right:0;text-align:center;font-size:8pt;color:#94a3b8}
 .stu-card-print .sc-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;font-size:.78rem;color:#475569;font-weight:700}
 .stu-card-print .sc-name{font-size:1.05rem;font-weight:800;color:#0f172a;margin-bottom:6px}
 .stu-card-print .sc-code{display:inline-block;font-family:'Courier New',monospace;font-size:1.15rem;font-weight:900;background:#eef2ff;color:#3730a3;padding:4px 12px;border-radius:6px;border:1px solid #c7d2fe;letter-spacing:.08em}
@@ -469,6 +478,8 @@ tbody tr:hover{background:var(--surface2)}
   .print-doc{padding-bottom:5mm!important;break-after:avoid;page-break-after:avoid}
   .pd-table thead{display:table-header-group}
   .pd-table tr,.stu-card-print{page-break-inside:avoid;break-inside:avoid}
+  .cards-page{margin:0!important;box-shadow:none!important}
+  .print-doc.cards-doc{padding:0!important;zoom:1!important}
   .pd-table th,.pd-table td{min-width:30px;overflow-wrap:anywhere;word-break:break-word}
   .pd-table td:nth-child(2){min-width:120px;white-space:normal}
 }
@@ -3291,11 +3302,14 @@ function printDocFor(tab, cls, t, d) {
 
   if (tab === 'cards') {
     const list = sortStud(d.students.filter(s => !cls || s.classId === cls));
-    body = list.length ? `<div class="cards-grid">${list.map(s => {
+    // كل صفحة A4 ثابتة تحمل 10 بطاقات (عمودان × 5 صفوف) — لا تنكسر بطاقة بين صفحتين
+    const card = s => {
       const c = d.classes.find(x => x.id === s.classId);
-      return `<div class="stu-card-print"><div class="sc-top"><span>${esc(school)}</span><span>${c ? esc(c.name) + (c.section ? ' - ' + esc(c.section) : '') : ''}</span></div><div class="sc-name">${esc(s.name)}</div><div style="font-size:.8rem;color:#475569;margin-bottom:4px">كود دخول الطالب:</div><div class="sc-code">${s.code}</div></div>`;
-    }).join('')}</div>` : `<p class="pd-note">لا يوجد طلاب لطباعة بطاقاتهم.</p>`;
-    return `<div class="print-doc">${body}</div>`;
+      return `<div class="stu-card-print"><div class="sc-top"><span>${esc(school)}</span><span>${c ? esc(c.name) + (c.section ? ' - ' + esc(c.section) : '') : ''}</span></div><div class="sc-name">${esc(s.name)}</div><div class="sc-lbl">كود دخول الطالب</div><div class="sc-code">${esc(s.code)}</div></div>`;
+    };
+    const pages = []; for (let i = 0; i < list.length; i += 10) pages.push(list.slice(i, i + 10));
+    if (!pages.length) return `<div class="print-doc"><p class="pd-note">لا يوجد طلاب لطباعة بطاقاتهم.</p></div>`;
+    return `<div class="print-doc cards-doc">${pages.map((pg, n) => `<div class="cards-page">${pg.map(card).join('')}<div class="cards-pno">${n + 1} / ${pages.length}</div></div>`).join('')}</div>`;
   }
 
   if (tab === 'studentAffairs') {
