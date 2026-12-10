@@ -3063,7 +3063,7 @@ function secGrades() {
       if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
       const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
       return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
-    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">−${r.ded} سلوك</small>` : ''}</td>` : ''}</tr>`;
+    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 
