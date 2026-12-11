@@ -906,12 +906,34 @@ function viewTeacherLogin() {
     ${!SRV.on && TEACHER_AUTH ? `<p class="hint mt-16 text-center">بيانات الدخول الافتراضية: <b>admin</b> / <b>admin123</b></p>` : ''}
   </div>`;
 }
+/* التحقق بخطوتين: رمز من 6 أرقام يصل إلى Gmail المدرّس عند الدخول من جهاز جديد */
+function askOtp(j) {
+  return new Promise(done => {
+    window._otpDone = done; window._otpTok = j.token;
+    openModal(`<div class="modal" style="max-width:430px"><div class="modal-head"><h3>${ico('lock')} رمز التحقق</h3><button class="modal-close" onclick="closeModal();window._otpDone&&window._otpDone(false)">${ico('x')}</button></div>
+      <div class="modal-body"><p class="hint mb-16">هذا جهاز جديد. أرسلنا رمزاً من 6 أرقام إلى بريدك <b dir="ltr">${esc(j.to || '')}</b> — صالح 10 دقائق.</p>
+        <div class="form-error" id="otp-err"></div>
+        <div class="field"><input id="otp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="font-size:1.6rem;letter-spacing:.5em;text-align:center;direction:ltr" onkeydown="if(event.key==='Enter')sendOtp()"></div>
+        <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input type="checkbox" id="otp-trust" style="width:auto" checked> تذكّر هذا الجهاز 30 يوماً</label></div>
+      <div class="modal-foot"><button class="btn btn-primary" onclick="sendOtp()">${ico('check')} تأكيد</button></div></div>`);
+    $('#modal-root').onclick = null; setTimeout(() => $('#otp-code')?.focus(), 50);
+  });
+}
+async function sendOtp() {
+  const e = $('#otp-err'), code = normCode($('#otp-code').value);
+  try {
+    const r = await J('/api/login', { token: window._otpTok, code, remember: !!$('#otp-trust').checked }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { e.textContent = j.error || 'تعذّر التحقق'; e.classList.add('show'); if (j.restart) setTimeout(() => { closeModal(); window._otpDone(false); }, 1500); return; }
+    closeModal(); window._otpDone(true);
+  } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
+}
 async function teacherLogin() {
   if (SRV.on) {
     const e = $('#err'), un = $('#t-user').value.trim(), pw = $('#t-pass').value;
     try {
-      const r = await J('/api/login', { username: un, password: pw });
-      if (!r.ok) { const j = await r.json().catch(() => ({})); e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
+      const r = await J('/api/login', { username: un, password: pw }), j = await r.json().catch(() => ({}));
+      if (!r.ok) { e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
+      if (j.otp && !(await askOtp(j))) return;
       SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
       try { sessionStorage.setItem('ct_tab', '1'); history.replaceState(null, '', location.pathname + location.search + TEACHER_HASH); } catch (x) {}
       state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
@@ -1142,8 +1164,9 @@ function openReloginModal() {
 async function doRelogin() {
   const e = $('#rl-err');
   try {
-    const r = await J('/api/login', { username: $('#rl-user').value.trim(), password: $('#rl-pass').value });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); e.textContent = j.error || 'تعذّر الدخول'; e.classList.add('show'); return; }
+    const r = await J('/api/login', { username: $('#rl-user').value.trim(), password: $('#rl-pass').value }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { e.textContent = j.error || 'تعذّر الدخول'; e.classList.add('show'); return; }
+    if (j.otp && !(await askOtp(j))) return;
     SRV.teacher = true; try { sessionStorage.setItem('ct_tab', '1'); } catch (x) {}
     closeModal(); DB.saveLocal(); toast('تم الدخول — جارٍ رفع التعديلات', 'success');
   } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
