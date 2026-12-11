@@ -21,12 +21,13 @@ import aiImport from '../lib/handlers/ai-import.js';
 import img from '../lib/handlers/img.js';
 import backup from '../lib/handlers/backup.js';
 import archive from '../lib/handlers/archive.js';
+import { mailNow, cron as backupCron } from '../lib/handlers/backup-mail.js';
 
 // القراءة الذكية قد تستغرق عشرات الثواني
 export const config = { maxDuration: 60 };
 
 const ROUTES = {
-  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session,
+  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session,
   'student/grades': sGrades, 'student/login': sLogin, 'student/progress': sProgress, 'student/pulse': sPulse,
   'student/review': sReview, 'student/start': sStart, 'student/submit': sSubmit
 };
