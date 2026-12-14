@@ -999,6 +999,7 @@ function viewTeacherLogin() {
     ${!SRV.on && TEACHER_AUTH ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" placeholder="admin" autocomplete="off"></div>
     <div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
     <button class="btn btn-primary btn-block btn-lg" onclick="teacherLogin()">${SRV.on || TEACHER_AUTH ? 'تسجيل الدخول' : 'دخول'}</button>
+    ${SRV.on ? `<button class="btn btn-ghost btn-block mt-8" onclick="openPwReset(true)">نسيت كلمة المرور؟</button>` : ''}
     ${!SRV.on && TEACHER_AUTH ? `<p class="hint mt-16 text-center">بيانات الدخول الافتراضية: <b>admin</b> / <b>admin123</b></p>` : ''}
   </div>`;
 }
@@ -1030,10 +1031,7 @@ async function teacherLogin() {
       const r = await J('/api/login', { username: un, password: pw }), j = await r.json().catch(() => ({}));
       if (!r.ok) { e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
       if (j.otp && !(await askOtp(j))) return;
-      SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
-      try { sessionStorage.setItem('ct_tab', '1'); localStorage.setItem('ct_tdev', '1'); history.replaceState(null, '', location.pathname + TEACHER_HASH); } catch (x) {}
-      state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
-      state.view = 'teacher'; state.currentSection = 'dashboard'; render();
+      await afterTeacherLogin();
     } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
     return;
   }
@@ -1043,12 +1041,69 @@ async function teacherLogin() {
   if (!t) { const e = $('#err'); e.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة'; e.classList.add('show'); return; }
   state.teacher = t; state.view = 'teacher'; state.currentSection = 'dashboard'; render();
 }
+async function afterTeacherLogin() {
+  SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
+  try { sessionStorage.setItem('ct_tab', '1'); localStorage.setItem('ct_tdev', '1'); history.replaceState(null, '', location.pathname + TEACHER_HASH); } catch (x) {}
+  state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
+  state.view = 'teacher'; state.currentSection = 'dashboard'; render();
+}
+/* تغيير كلمة المرور / نسيتها: رمز من 6 أرقام يصل إلى بريد المدرّس، ثم كلمة مرور جديدة.
+   كل الأجهزة الأخرى تخرج تلقائياً، وكلمة المرور تُخزَّن مُجزّأة على الخادم. */
+function openPwReset(fromLogin) {
+  window._pwFromLogin = !!fromLogin; window._pwTok = null;
+  openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>${ico('lock')} ${fromLogin ? 'نسيت كلمة المرور' : 'تغيير كلمة المرور'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body" id="pw-body">
+    <p style="margin-top:0">نرسل رمزاً من 6 أرقام إلى <b>بريدك الإلكتروني</b>، ثم تكتب الرمز وكلمة المرور الجديدة.</p>
+    <div class="form-error" id="pw-err"></div>
+    <button class="btn btn-primary btn-block" id="pw-send" onclick="pwSend()">${ico('mail')} إرسال الرمز إلى بريدي</button>
+  </div></div>`);
+}
+async function pwSend() {
+  const e = $('#pw-err'), btn = $('#pw-send'); e.classList.remove('show'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
+  try {
+    const r = await J('/api/login', { forgot: 'start' }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { e.textContent = j.error || 'تعذّر الإرسال'; e.classList.add('show'); btn.disabled = false; btn.textContent = 'إعادة المحاولة'; return; }
+    window._pwTok = j.token;
+    $('#pw-body').innerHTML = `<p style="margin-top:0">أرسلنا الرمز إلى <b dir="ltr">${esc(j.to || '')}</b> — صالح 10 دقائق.</p>
+      <div class="form-error" id="pw-err"></div>
+      <div class="field"><label>الرمز (6 أرقام)</label><input id="pw-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;text-align:center;font-size:1.2rem" oninput="this.value=digitsLatin(this.value).replace(/\\D/g,'')"></div>
+      <div class="field"><label>كلمة المرور الجديدة</label><input id="pw-new" type="password" autocomplete="new-password" oninput="pwHint()"></div>
+      <div class="field"><label>أعد كتابتها</label><input id="pw-new2" type="password" autocomplete="new-password" oninput="pwHint()" onkeydown="if(event.key==='Enter')pwFinish()"></div>
+      <label class="row" style="gap:8px;cursor:pointer;margin:-4px 0 8px"><input type="checkbox" style="width:auto" onchange="['#pw-new','#pw-new2'].forEach(s=>$(s).type=this.checked?'text':'password')"> إظهار كلمة المرور</label>
+      <p class="hint" id="pw-hint">10 أحرف على الأقل، فيها حروف وأرقام. لا تستعملها في أي موقع آخر.</p>
+      <button class="btn btn-primary btn-block" id="pw-go" onclick="pwFinish()">${ico('check')} حفظ كلمة المرور الجديدة</button>
+      <button class="btn btn-ghost btn-block mt-8" onclick="openPwReset(window._pwFromLogin)">لم يصل الرمز؟ أرسل من جديد</button>`;
+    $('#pw-code').focus();
+  } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); btn.disabled = false; btn.textContent = 'إعادة المحاولة'; }
+}
+function pwStrong(p) { return p.length >= 10 && /[A-Za-z\u0600-\u06FF]/.test(p) && /[0-9٠-٩]/.test(p); }
+function pwHint() {
+  const a = $('#pw-new').value, b = $('#pw-new2').value, h = $('#pw-hint');
+  h.innerHTML = !a ? '10 أحرف على الأقل، فيها حروف وأرقام. لا تستعملها في أي موقع آخر.'
+    : !pwStrong(a) ? `<span class="text-rose">ضعيفة: ${a.length < 10 ? 'تحتاج ' + (10 - a.length) + ' أحرف بعد' : 'أضف حروفاً وأرقاماً معاً'}</span>`
+    : b && a !== b ? '<span class="text-rose">الكلمتان غير متطابقتين</span>' : '<span class="text-emerald">✓ قوية</span>' + (b ? ' · متطابقة' : '');
+}
+async function pwFinish() {
+  const e = $('#pw-err'), code = $('#pw-code').value, a = $('#pw-new').value, b = $('#pw-new2').value;
+  const err = m => { e.textContent = m; e.classList.add('show'); };
+  if (code.length !== 6) return err('اكتب الرمز المكوّن من 6 أرقام');
+  if (!pwStrong(a)) return err('كلمة المرور يجب أن تكون 10 أحرف على الأقل وفيها حروف وأرقام');
+  if (a !== b) return err('الكلمتان غير متطابقتين');
+  const btn = $('#pw-go'); btn.disabled = true;
+  try {
+    const r = await J('/api/login', { forgot: 'finish', token: window._pwTok, code, next: a }), j = await r.json().catch(() => ({}));
+    btn.disabled = false;
+    if (!r.ok) { err(j.error || 'تعذّر الحفظ'); if (j.restart) setTimeout(() => openPwReset(window._pwFromLogin), 1500); return; }
+    closeModal(); toast('تم تغيير كلمة المرور ✓ — وخرجت كل الأجهزة الأخرى', 'success');
+    if (window._pwFromLogin) await afterTeacherLogin();
+  } catch (x) { btn.disabled = false; err('تعذّر الاتصال بالخادم'); }
+}
 /* نافذة الخروج: خروج عادي، أو خروج ونسيان الحاسبة (حاسبة مشتركة/للطلاب)، أو إخراج كل الأجهزة الأخرى */
 function openLogout() {
   if (!SRV.on) { teacherLogout(); return; }
-  openModal(`<div class="modal" style="max-width:480px"><div class="modal-head"><h3>${ico('logout')} تسجيل الخروج</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
+  openModal(`<div class="modal" style="max-width:480px"><div class="modal-head"><h3>${ico('logout')} الخروج والأمان</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
     <button class="btn btn-secondary btn-block" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px" onclick="closeModal();teacherLogout(false,false)">${ico('logout')} <span><b>خروج</b><br><small class="hint">حاسبتك الشخصية — الدخول القادم بكلمة المرور فقط</small></span></button>
     <button class="btn btn-secondary btn-block mt-8" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px" onclick="closeModal();teacherLogout(false,true)">${ico('monitor')} <span><b>خروج ونسيان هذه الحاسبة</b><br><small class="hint">حاسبة المختبر أو حاسبة يستعملها الطلاب — الدخول منها بعدين يحتاج رمز بريدك</small></span></button>
+    <button class="btn btn-secondary btn-block mt-8" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px" onclick="openPwReset(false)">${ico('lock')} <span><b>تغيير كلمة المرور</b><br><small class="hint">برمز يصل إلى بريدك — وتخرج كل الأجهزة الأخرى</small></span></button>
     <button class="btn btn-ghost btn-block mt-8" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px;border:1px solid var(--border,#e2e8f0)" onclick="revokeAllDevices()">${ico('lock')} <span><b class="text-rose">إخراج كل الأجهزة الأخرى</b><br><small class="hint">إذا دخلت من حاسبة ونسيت تخرج منها: كل الحاسبات الأخرى تنطلب منها كلمة المرور + رمز البريد. تبقى داخل هنا</small></span></button>
   </div></div>`);
 }

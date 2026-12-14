@@ -64,7 +64,8 @@ Live site: Vercel (`/#teacher` opens the teacher login). GitHub: `ak1991eel-droi
 | `rl` | Rate-limit counters. |
 | `q_images` | Question images (base64). |
 | `archives` | School-year archives (data + results). |
-| `otp` | Email login codes (hashed). |
+| `otp` | Email login / password-reset codes (hashed). |
+| `auth_meta` | `gen` (bumped by "sign out all devices" / password change → invalidates every session & trusted device) and `pw_hash` (in-app password, scrypt). |
 
 Changing schema: only `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.
 
@@ -84,7 +85,7 @@ Key client functions to know: `DB.queuePush` (serialized saves with baseVer), `w
 |---|---|---|
 | `DATABASE_URL` (or `POSTGRES_URL`) | Neon Postgres connection string | yes |
 | `TEACHER_USERNAME` | teacher login name | yes |
-| `TEACHER_PASSWORD` | teacher password | yes |
+| `TEACHER_PASSWORD` | initial teacher password. Once the teacher changes it inside the platform (email code), the scrypt hash in `auth_meta.pw_hash` takes over and this value is ignored. | yes |
 | `SESSION_SECRET` | long random string for signing cookies | yes |
 | `GEMINI_API_KEY` | free Google AI Studio key for smart import | optional |
 | `AI_GATEWAY_API_KEY`, `AI_MODEL` | alternative AI provider | optional |
