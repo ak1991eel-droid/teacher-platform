@@ -3087,7 +3087,7 @@ function secExams() {
   ${d.exams.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3><p class="text-muted">أنشئ اختباراً إلكترونياً من أسئلة بنك الأسئلة</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th>عنوان الاختبار</th><th>الصف</th><th>الأسئلة</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>${d.exams.map((e, i) => {
     const cls = d.classes.find(c => c.id === e.classId);
-    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b></td><td>${esc(examTarget(d, e))}</td><td><span class="badge badge-gray">${examQN(e) < e.questionIds.length ? examQN(e) + ' من ' : ''}${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><button class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}" style="cursor:pointer" title="اضغط للتبديل" onclick="toggleExamActive('${e.id}')">${e.active ? '● مفعّل — إيقاف' : '○ موقوف — تفعيل'}</button></td><td><div class="t-actions"><button class="icon-btn" title="مراقبة مباشرة" onclick="state.monExam='${e.id}';setSection('monitor')">${ico('trending')}</button><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
+    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b>${postTargetBadge(d, e)}</td><td>${esc(examTarget(d, e))}</td><td><span class="badge badge-gray">${examQN(e) < e.questionIds.length ? examQN(e) + ' من ' : ''}${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><button class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}" style="cursor:pointer" title="اضغط للتبديل" onclick="toggleExamActive('${e.id}')">${e.active ? '● مفعّل — إيقاف' : '○ موقوف — تفعيل'}</button></td><td><div class="t-actions"><button class="icon-btn" title="مراقبة مباشرة" onclick="state.monExam='${e.id}';setSection('monitor')">${ico('trending')}</button><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 /* الاختبار لمن؟ شعبة محددة، أو كل شعب مرحلة (stage)، أو الجميع — نفس قاعدة الخادم */
@@ -3128,7 +3128,7 @@ function openExamModal(id) {
       <div class="field" style="margin-bottom:10px"><label>الخروج من صفحة الاختبار (تبويب أو تطبيق آخر)</label><select id="e-leave">${[[0, 'تنبيه فقط — يظهر للمدرّس في المراقبة'], [1, 'تسليم تلقائي من أول خروج'], [2, 'تسليم تلقائي بعد مرتين'], [3, 'تسليم تلقائي بعد 3 مرات'], [5, 'تسليم تلقائي بعد 5 مرات']].map(([v, t]) => `<option value="${v}" ${(+e.maxLeave || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="qmeta">
         <div class="field" style="flex:1;min-width:200px"><label>عرض الإجابات الصحيحة للطالب</label><select id="e-ans">${[['after', 'بعد إيقاف الاختبار (مستحسن)'], ['now', 'فوراً بعد التسليم'], ['never', 'لا تُعرض أبداً']].map(([v, t]) => `<option value="${v}" ${(e.showAns || 'after') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1;min-width:160px"><label>ترحيل الدرجة تلقائياً إلى</label><select id="e-preg" onchange="eqPostCols()">${regList(d).map(r => `<option value="${r.key}" ${(e.postReg || 'grades') === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1;min-width:160px"><label>ترحيل الدرجة تلقائياً إلى</label><select id="e-preg" onchange="eqPostCols()">${regList(d).map(r => `<option value="${r.key}" ${(e.postReg || (id ? 'grades' : (regList(d).some(x => x.key === state.regKey) ? state.regKey : 'grades'))) === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
         <div class="field" style="flex:1;min-width:180px"><label>العمود</label><select id="e-post" data-cur="${esc(e.postCol || '')}"></select></div>
       </div>
       <p class="hint">الترحيل: تُحوَّل درجة الطالب إلى الدرجة العظمى للعمود وتُقرَّب، فور التسليم. لا يُكتب فوق درجة كتبتها بيدك.</p>
@@ -3137,6 +3137,12 @@ function openExamModal(id) {
   </div>
   <div class="modal-foot"><button class="btn btn-primary" onclick="saveExam('${id || ''}')">${ico('check')} حفظ الاختبار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
   eqStageChange(); if (e.classId) $('#e-class').value = e.classId; eqCountUpd(); eqPostCols();
+}
+/* أين تُرحَّل درجة الاختبار؟ يظهر تحت اسم الاختبار حتى لا يحصل ترحيل لمكان غير مقصود */
+function postTargetBadge(d, e) {
+  if (!e.postCol) return '';
+  const g = regGrades(d, e.postReg), L = leafPaths((g || {}).columns || []), c = L.find(l => l.id === e.postCol), rn = (regList(d).find(r => r.key === (e.postReg || 'grades')) || {}).name || 'سجل محذوف';
+  return `<br><small class="${c ? 'text-muted' : 'text-rose'}">↪ يُرحَّل إلى: ${esc(rn)} › ${c ? esc(c.name) : 'عمود غير موجود'}</small>`;
 }
 function eqPostCols() {
   const d = DB.load(), sel = $('#e-post'); if (!sel) return;
