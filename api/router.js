@@ -43,6 +43,7 @@ export default async function handler(req, res) {
   delete q.__p;
   const h = ROUTES[p];
   if (!h) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'مسار غير موجود' }); }
-  try { await loadGen(); } catch (e) {}
+  // مسارات الطالب لا تحتاج التحقق من جلسة المدرّس: لا استعلام إضافي
+  if (!p.startsWith('student/')) { try { await loadGen(); } catch (e) {} }
   return h(req, res);
 }
