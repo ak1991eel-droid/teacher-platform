@@ -891,6 +891,35 @@ async function installApp() {
     <p class="hint">إذا لم يظهر خيار التثبيت فقد تكون المنصة مثبّتة سابقاً على هذا الجهاز — ابحث عنها في قائمة ابدأ.</p>
   </div></div>`);
 }
+/* البرنامج المثبّت يعمل بشاشة كاملة: بدون شريط عنوان ولا أزرار تصغير/تكبير/إغلاق.
+   أول ضغطة (أو زر الدخول) تفتح الشاشة الكاملة. Esc يُظهر نافذة الخروج، وEsc مرة ثانية (أو زر «خروج») يغلق البرنامج. */
+let _fsOn = false;
+function appFull() {
+  if (!appInstalled() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  if ($('#app-exit')) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+document.addEventListener('pointerdown', () => appFull(), true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#app-exit')) { e.preventDefault(); appClose(); } return; } appFull(); }, true);
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) { _fsOn = true; $('#app-exit')?.remove(); return; }
+  if (_fsOn && appInstalled()) { _fsOn = false; appExitAsk(); }
+});
+function appExitAsk() {
+  if ($('#app-exit')) return;
+  const unsaved = SRV.on && (isDirty() || _pending);
+  const r = document.createElement('div'); r.className = 'modal-root'; r.id = 'app-exit'; r.style.zIndex = 99999;
+  r.innerHTML = `<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('logout')} الخروج من البرنامج</h3></div>
+    <div class="modal-body"><p style="margin:0">${unsaved ? '<b class="text-rose">بعض التعديلات لم تصل للخادم بعد.</b> انتظر حتى تظهر «✓ محفوظ على الخادم» ثم اخرج.' : 'اضغط <b>Esc</b> مرة ثانية أو زر «خروج» لإغلاق البرنامج.'}</p></div>
+    <div class="modal-foot"><button class="btn btn-danger" onclick="appClose()">${ico('logout')} خروج</button><button class="btn btn-primary" onclick="$('#app-exit').remove();appFull()">رجوع للبرنامج</button></div></div>`;
+  document.body.appendChild(r);
+}
+function appClose() {
+  if (SRV.on && (isDirty() || _pending) && !confirm('بعض التعديلات لم تصل للخادم بعد وقد تضيع. الخروج رغم ذلك؟')) return;
+  window.close();
+  setTimeout(() => toast('إذا لم تُغلق النافذة اضغط Alt + F4', 'error'), 400);
+}
+
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
 /* ===== العرض الرئيسي ===== */
