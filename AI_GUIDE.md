@@ -46,6 +46,7 @@ Live site: Vercel (`/#teacher` opens the teacher login). GitHub: `ak1991eel-droi
 | `vercel.json` | `builds` (router.js + index.html only), rewrite `/api/:path*` → router, security headers (CSP), cron `/api/cron/backup` every Friday 03:00 UTC. |
 | `package.json` | deps: `@neondatabase/serverless`, `nodemailer`. ES modules. |
 | `README.md` | Short deployment notes (Arabic). |
+| `manifest.webmanifest`, `sw.js`, `icon*.png`, `app.ico` | Installable desktop/mobile app (PWA). sw.js is network-first for the page only and never touches `/api`. Every static file must also be listed in `vercel.json` → `builds`. |
 
 **Add a new server route:** create `lib/handlers/x.js` exporting a handler `(req,res)`, import it in `api/router.js`, add one line to `ROUTES`. Do NOT add new files under `api/`.
 
