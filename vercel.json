@@ -38,9 +38,17 @@
     {
       "src": "app.ico",
       "use": "@vercel/static"
+    },
+    {
+      "src": "manifest-student.webmanifest",
+      "use": "@vercel/static"
     }
   ],
   "rewrites": [
+    {
+      "source": "/lab",
+      "destination": "/index.html"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api/router.js?__p=:path*"
@@ -62,6 +70,19 @@
     },
     {
       "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/manifest-student.webmanifest",
       "headers": [
         {
           "key": "Content-Type",

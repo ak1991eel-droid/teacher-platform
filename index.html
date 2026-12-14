@@ -4,7 +4,9 @@
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest" id="mf">
+<script>/* حاسبات المختبر: الرابط /lab يثبّت «بوابة الطالب» كبرنامج منفصل يفتح دائماً على واجهة الطالب */
+(function(){try{var lab=location.pathname.replace(/\/+$/,'')==='/lab';if(lab)sessionStorage.setItem('ct_lab','1');if(lab||sessionStorage.getItem('ct_lab')==='1'){document.getElementById('mf').href='/manifest-student.webmanifest';}}catch(e){}})();</script>
 <link rel="shortcut icon" href="/app.ico">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -878,16 +880,18 @@ function gradeInput(inp) {
 let _installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; });
 window.addEventListener('appinstalled', () => { _installEvt = null; toast('تم تثبيت المنصة — تجدها على سطح المكتب وقائمة ابدأ', 'success'); try { render(); } catch (x) {} });
+function isLab() { try { return sessionStorage.getItem('ct_lab') === '1'; } catch (e) { return false; } }
 function appInstalled() { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true; } catch (e) { return false; } }
 async function installApp() {
   if (appInstalled()) { toast('المنصة مثبّتة ومفتوحة كبرنامج', 'success'); return; }
   if (_installEvt) { const e = _installEvt; _installEvt = null; e.prompt(); try { await e.userChoice; } catch (x) {} return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), safari = /^((?!chrome|android|edg).)*safari/i.test(navigator.userAgent);
-  openModal(`<div class="modal"><div class="modal-head"><h3>${ico('monitor')} تثبيت المنصة على الحاسبة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
+  const appName = isLab() ? 'بوابة الطالب' : 'منصة مدرّس الحاسوب';
+  openModal(`<div class="modal"><div class="modal-head"><h3>${ico('monitor')} تثبيت ${appName} على الحاسبة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
     <p>تُثبَّت المنصة كبرنامج: تفتح بنافذة خاصة، وأيقونة على سطح المكتب وقائمة ابدأ، وبنفس بياناتك وتحديثاتك.</p>
     ${ios ? `<ol style="line-height:2"><li>افتح الموقع من متصفح Safari.</li><li>اضغط زر المشاركة <b>⬆</b>.</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</li></ol>`
     : safari ? `<ol style="line-height:2"><li>من قائمة <b>ملف</b> في Safari.</li><li>اختر <b>«إضافة إلى Dock»</b>.</li></ol>`
-    : `<ol style="line-height:2"><li>افتح الموقع من متصفح <b>Chrome</b> أو <b>Edge</b>.</li><li>اضغط أيقونة التثبيت <b>⊕</b> في نهاية شريط العنوان،<br>أو من قائمة <b>⋮</b> اختر <b>«تثبيت منصة مدرّس الحاسوب»</b> (في Edge: التطبيقات ← تثبيت هذا الموقع كتطبيق).</li><li>اضغط <b>تثبيت</b>.</li></ol>`}
+    : `<ol style="line-height:2"><li>افتح الموقع من متصفح <b>Chrome</b> أو <b>Edge</b>.</li><li>اضغط أيقونة التثبيت <b>⊕</b> في نهاية شريط العنوان،<br>أو من قائمة <b>⋮</b> اختر <b>«تثبيت ${appName}»</b> (في Edge: التطبيقات ← تثبيت هذا الموقع كتطبيق).</li><li>اضغط <b>تثبيت</b>.</li></ol>`}
     <p class="hint">إذا لم يظهر خيار التثبيت فقد تكون المنصة مثبّتة سابقاً على هذا الجهاز — ابحث عنها في قائمة ابدأ.</p>
   </div></div>`);
 }
@@ -963,6 +967,7 @@ function viewLanding() {
       <div class="field"><label>كود الطالب</label><input id="st-code" placeholder="123456" inputmode="numeric" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-family:'Courier New',monospace;text-transform:uppercase;font-size:1.1rem;letter-spacing:.08em;text-align:center" onkeydown="if(event.key==='Enter')studentEnter()"></div>
       <button class="btn btn-primary btn-block btn-lg" id="st-go" onclick="studentEnter()">دخول</button>
     </div>
+    ${isLab() && !appInstalled() ? `<button class="btn btn-secondary btn-block mt-16" onclick="installApp()">${ico('monitor')} تثبيت بوابة الطالب على هذه الحاسبة</button>` : ''}
   </div></div>`;
 }
 const TEACHER_AUTH = true;
@@ -1032,7 +1037,7 @@ function teacherLogout(force) {
   setDirty(false); state.sync = null;
   state.teacher = null; state.view = 'landing';
   // داخل البرنامج المثبّت: الخروج يرجع لشاشة دخول المدرّس، وفي المتصفح يرجع للصفحة الرئيسية
-  const inApp = appInstalled();
+  const inApp = appInstalled() && !isLab();
   try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + (inApp ? TEACHER_HASH : '')); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = inApp ? 'teacherLogin' : 'landing'; render(); }
@@ -4747,6 +4752,7 @@ window.addEventListener('popstate', () => {
 });
 async function openTeacherFromHash() {
   if (location.hash !== TEACHER_HASH || state.view === 'teacher') return;
+  if (isLab()) { try { history.replaceState(null, '', location.pathname); } catch (e) {} return; }
   if (state.stu && !state.stuPreview) { try { history.replaceState({ stu: 2 }, '', location.pathname + location.search); } catch (e) {} return; }
   // الوصول إلى #teacher من صفحات الطالب (مثل زر الرجوع) يطلب كلمة المرور دائماً
   if (isStuView()) { try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); } catch (e) {} state.view = 'teacherLogin'; render(); return; }
@@ -4767,11 +4773,12 @@ function safeInitApp() {
     // البرنامج المثبّت على حاسبة المدرّس يفتح على دخول المدرّس (رابط التشغيل ?app=teacher، أو جهاز دخل منه المدرّس سابقاً)
     try {
       const appT = new URLSearchParams(location.search).get('app') === 'teacher', tdev = localStorage.getItem('ct_tdev') === '1';
-      if (location.hash !== TEACHER_HASH && !c && (appT || (appInstalled() && tdev))) history.replaceState(null, '', location.pathname + TEACHER_HASH);
+      if (isLab()) { if (location.hash === TEACHER_HASH) history.replaceState(null, '', location.pathname); }
+      else if (location.hash !== TEACHER_HASH && !c && (appT || (appInstalled() && tdev))) history.replaceState(null, '', location.pathname + TEACHER_HASH);
       else if (appT) history.replaceState(null, '', location.pathname + location.hash);
     } catch (e) {}
     const isT = location.hash === TEACHER_HASH;
-    if (isT) { try { localStorage.setItem('ct_tdev', '1'); } catch (e) {} }
+    if (isT && !isLab()) { try { localStorage.setItem('ct_tdev', '1'); } catch (e) {} }
     if (isT) state.view = tabOk ? 'booting' : 'teacherLogin';
     else if (c) state.view = 'booting';
     render();
