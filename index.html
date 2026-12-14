@@ -878,7 +878,22 @@ function gradeInput(inp) {
 
 /* ===== تثبيت المنصة كبرنامج على الحاسبة (Windows / Mac / الموبايل) ===== */
 let _installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; setTimeout(labInstallAsk, 600); });
+/* حاسبات المختبر: أول فتح لرابط /lab تظهر نافذة التثبيت تلقائياً (المتصفح يشترط ضغطة واحدة من المستخدم على «تثبيت الآن») */
+function labInstallAsk() {
+  if (!isLab() || appInstalled() || !_installEvt || $('#modal-root') || $('#lab-inst')) return;
+  if (!/^(landing|booting)$/.test(state.view || '')) return;
+  try { if (sessionStorage.getItem('ct_lab_ask') === '1') return; sessionStorage.setItem('ct_lab_ask', '1'); } catch (e) {}
+  const r = document.createElement('div'); r.className = 'modal-root'; r.id = 'lab-inst';
+  r.innerHTML = `<div class="modal" style="max-width:440px;text-align:center"><div class="modal-body" style="padding:28px 24px">
+    <img src="/icon-192.png" alt="" style="width:84px;height:84px;border-radius:20px;margin-bottom:12px">
+    <h3 style="margin:0 0 8px">تثبيت بوابة الطالب على هذه الحاسبة</h3>
+    <p class="hint" style="margin:0 0 18px">تظهر أيقونة على سطح المكتب، وتفتح مباشرة على دخول الطالب بشاشة كاملة.</p>
+    <button class="btn btn-primary btn-block btn-lg" onclick="$('#lab-inst').remove();installApp()">${ico('monitor')} تثبيت الآن</button>
+    <button class="btn btn-ghost btn-block mt-8" onclick="$('#lab-inst').remove()">لاحقاً</button>
+  </div></div>`;
+  document.body.appendChild(r);
+}
 window.addEventListener('appinstalled', () => { _installEvt = null; toast('تم تثبيت المنصة — تجدها على سطح المكتب وقائمة ابدأ', 'success'); try { render(); } catch (x) {} });
 function isLab() { try { return sessionStorage.getItem('ct_lab') === '1'; } catch (e) { return false; } }
 function appInstalled() { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true; } catch (e) { return false; } }
