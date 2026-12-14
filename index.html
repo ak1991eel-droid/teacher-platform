@@ -846,6 +846,29 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* الحقول الرقمية لا تتغير بعجلة الماوس ولا بأسهم الكيبورد — تتغير بالكتابة فقط */
+document.addEventListener('wheel', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && document.activeElement === t) e.preventDefault(); }, { passive: false });
+document.addEventListener('keydown', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown')) e.preventDefault(); });
+/* خانة الدرجة: أعداد صحيحة فقط، بالكتابة فقط (الأرقام العربية تتحول تلقائياً) */
+const digitsLatin = v => String(v).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776);
+function gradeKey(e, inp) {
+  if (['.', ',', '٫', '،', 'e', 'E', '+', '-'].includes(e.key)) { e.preventDefault(); inp._dot = true; toast('الدرجة عدد صحيح فقط — بدون فواصل أو كسور', 'error'); return; }
+  // بعد كتابة فاصلة لا تُقبل أرقام أخرى (حتى لا تصير 7.5 ← 75) إلى أن يُمسح حرف أو تُغادر الخانة
+  if (e.key === 'Backspace' || e.key === 'Delete') inp._dot = false;
+  else if (inp._dot && /^[0-9٠-٩۰-۹]$/.test(e.key)) { e.preventDefault(); return; }
+  if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    // الانتقال للطالب التالي/السابق في نفس العمود
+    e.preventDefault();
+    const all = $$(`.cell-input[data-cid="${inp.dataset.cid}"]`), i = all.indexOf(inp), nx = all[i + (e.key === 'ArrowUp' ? -1 : 1)];
+    if (nx) { nx.focus(); nx.select(); } else inp.blur();
+  }
+}
+function gradeInput(inp) {
+  let v = digitsLatin(inp.value);
+  v = v.split(/[.,٫،]/)[0].replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 4);
+  if (v !== inp.value) inp.value = v;
+}
+
 /* ===== العرض الرئيسي ===== */
 function stopExamTimer() {
   if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
@@ -3328,7 +3351,7 @@ function secGrades() {
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
       if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
       const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
-      return `<td><input type="number" min="0" max="${c.max}" step="0.5" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
+      return `<td><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" title="اكتب الدرجة (عدد صحيح من 0 إلى ${c.max})" onkeydown="gradeKey(event,this)" oninput="gradeInput(this)" onfocus="this._dot=false" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
     }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
@@ -3698,7 +3721,8 @@ function saveCell(inp) {
   const sid = inp.dataset.sid, cid = inp.dataset.cid, raw = inp.value.trim();
   const row = d.grades.cells[sid] || (d.grades.cells[sid] = {});
   if (raw === '') delete row[cid];
-  else if (!isNaN(+raw)) { const col = getAllLeafCols(d.grades.columns).find(c => c.id === cid); row[cid] = clamp(+raw, 0, col ? +col.max : 100); inp.value = row[cid]; }
+  else if (/^\d+$/.test(raw)) { const col = getAllLeafCols(d.grades.columns).find(c => c.id === cid), mx = col ? +col.max : 100; if (+raw > mx) toast('الدرجة أكبر من الدرجة العظمى (' + mx + ') — سُجّلت ' + mx, 'error'); row[cid] = clamp(+raw, 0, mx); inp.value = row[cid]; }
+  else if (raw !== String(row[cid] ?? '')) { inp.value = row[cid] ?? ''; toast('الدرجة عدد صحيح فقط', 'error'); return; }
   DB.save(d);
   $$(`.td-calc[data-sid="${sid}"]`).forEach(td => { const v = (d.grades.cells[sid] || {})[td.dataset.cid]; td.textContent = v === undefined ? '—' : v; });
 }
@@ -3712,7 +3736,7 @@ function saveCells() {
     if (raw === '') delete d.grades.cells[sid][cid];
     else {
       const n = +raw;
-      if (!isNaN(n)) {
+      if (/^\d+$/.test(raw)) {
         const col = allLeaves.find(c => c.id === cid);
         d.grades.cells[sid][cid] = clamp(n, 0, col ? +col.max : 100);
       }
