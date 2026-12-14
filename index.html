@@ -1762,7 +1762,7 @@ function secQuestions() {
   ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة ${cur ? 'في هذه المجموعة' : ''}</h3><p class="text-muted">${cur && cur !== '_none' ? 'حدّد أسئلة من «الكل» وانقلها إلى هذه المجموعة، أو أضف/استورد أسئلة وهي مفتوحة' : 'أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك'}</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" title="تحديد الكل" ${sel.length === list.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];render()"></th><th>#</th><th>نص السؤال</th><th>المجموعة</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td><input type="checkbox" style="width:auto" ${sel.includes(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)"></td><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${q.img ? `<img src="${esc(imgSrc(q.img))}" alt="" loading="lazy" style="height:34px;max-width:60px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline-end:6px;border:1px solid var(--border)">` : ''}${esc(q.text)}${used.has(q.id) ? ' <span class="badge badge-cyan" title="مستخدم في اختبار">في اختبار</span>' : ''}</td><td>${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : '<span class="text-muted">—</span>'}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
 }
-function eqPickGroup(on) { const g = ($('#eq-grp') || {}).value || ''; $$('.eq').forEach(x => { if (!g || x.dataset.g === g) x.checked = on; }); }
+function eqPickGroup(on) { const g = ($('#eq-grp') || {}).value || ''; $$('.eq').forEach(x => { if (!g || x.dataset.g === g) x.checked = on; }); if (typeof eqCountUpd === 'function') eqCountUpd(); }
 function qToggle(id, on) { const a = new Set(state.qSel || []); on ? a.add(id) : a.delete(id); state.qSel = [...a]; render(); }
 function openQGroupModal(gid, after) {
   const d = DB.load(), g = gid ? qGroups(d).find(x => x.id === gid) : null;
@@ -2747,7 +2747,7 @@ function examsVisBtn() {
 }
 function doneExamsOf(d, st) {
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
-  return (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && taken.has(x.id)).map(x => ({ id: x.id, title: x.title }));
+  return (d.exams || []).filter(x => x.active && examFor(d, x, st) && taken.has(x.id)).map(x => ({ id: x.id, title: x.title }));
 }
 function openCloneReg() {
   openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>${ico('plus')} إضافة سجل جديد</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
@@ -2790,7 +2790,7 @@ function deleteReg() {
 function portalStuState(d, st) {
   const P = Object.assign({}, PORTAL_DEF, d.portal || {});
   const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
-  const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
+  const exams = P.examsOn === false ? [] : (d.exams || []).filter(x => x.active && examFor(d, x, st) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
   return { code: st.code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), exams: exams.map(x => ({ id: x.id, title: x.title, duration: x.duration })),
     gradesOn: P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam, examsOn: P.examsOn !== false };
 }
@@ -2867,7 +2867,7 @@ function secPortal() {
   if (state.ppSec && !d.classes.some(c => (c.section || '') === state.ppSec && (!state.ppStage || c.name === state.ppStage))) state.ppSec = '';
   const stg = state.ppStage || '', sec = state.ppSec || '', filtered = !!(stg || sec);
   const classes = sortCls(d.classes).filter(c => (!stg || c.name === stg) && (!sec || (c.section || '') === sec));
-  const inScope = x => !filtered || !x.classId || classes.some(c => c.id === x.classId);
+  const inScope = x => !filtered || (x.classId ? classes.some(c => c.id === x.classId) : x.stage ? classes.some(c => c.name === x.stage) : true);
   const shown = active.filter(inScope);
   const nStu = d.students.filter(s => classes.some(c => c.id === s.classId)).length;
   const pick = (key, label, val) => `<button class="btn ${val ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('${key}', null, 'ppStage')">${ico('school')} ${esc(val || label)}</button>`;
@@ -2885,7 +2885,7 @@ function secPortal() {
     <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('clipboard')} الاختبار الإلكتروني</h3>${pill(exOn && shown.length)}</div>
       <div class="mb-16">${examsVisBtn()}</div>
       ${!exOn ? '<p class="hint">الاختبارات مخفية: الطالب يرى «الاختبار مخفي حالياً من قبل المدرس». من بدأ اختباراً يستطيع إكماله.</p>'
-        : shown.length ? `<p class="hint mb-8">الاختبارات المفعّلة الآن${filtered ? ' لهذا الاختيار' : ''}:</p>${shown.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(x.title)}</b><span class="badge badge-gray">${esc(clsName(x.classId))}</span></div>`).join('')}`
+        : shown.length ? `<p class="hint mb-8">الاختبارات المفعّلة الآن${filtered ? ' لهذا الاختيار' : ''}:</p>${shown.map(x => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(x.title)}</b><span class="badge badge-gray">${esc(examTarget(d, x))}</span></div>`).join('')}`
         : '<p class="hint">لا يوجد اختبار مفعّل' + (filtered ? ' لهذا الاختيار' : '') + ' — الطالب يرى «لا يوجد اختبار مفعّل لك الآن». فعّل اختباراً من صفحة الاختبارات.</p>'}
     </div>
     <div class="card cut-sm"><div class="row between mb-16"><h3>${ico('barChart')} معاينة الدرجات</h3>${pill(grOn)}</div>
@@ -2907,23 +2907,40 @@ function secExams() {
   ${d.exams.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('clipboard', 'xl')}</div><h3>لا توجد اختبارات</h3><p class="text-muted">أنشئ اختباراً إلكترونياً من أسئلة بنك الأسئلة</p></div>`
   : `<div class="table-wrap"><table><thead><tr><th>#</th><th>عنوان الاختبار</th><th>الصف</th><th>الأسئلة</th><th>المدة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>${d.exams.map((e, i) => {
     const cls = d.classes.find(c => c.id === e.classId);
-    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b></td><td>${cls ? esc(cls.name) : 'الكل'}</td><td><span class="badge badge-gray">${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><button class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}" style="cursor:pointer" title="اضغط للتبديل" onclick="toggleExamActive('${e.id}')">${e.active ? '● مفعّل — إيقاف' : '○ موقوف — تفعيل'}</button></td><td><div class="t-actions"><button class="icon-btn" title="مراقبة مباشرة" onclick="state.monExam='${e.id}';setSection('monitor')">${ico('trending')}</button><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
+    return `<tr><td>${i + 1}</td><td><b>${esc(e.title)}</b></td><td>${esc(examTarget(d, e))}</td><td><span class="badge badge-gray">${examQN(e) < e.questionIds.length ? examQN(e) + ' من ' : ''}${e.questionIds.length} سؤال${e.grade ? ' • ' + e.grade + ' درجة' : ''}</span></td><td>${e.duration} د</td><td><button class="badge ${e.active ? 'badge-emerald' : 'badge-amber'}" style="cursor:pointer" title="اضغط للتبديل" onclick="toggleExamActive('${e.id}')">${e.active ? '● مفعّل — إيقاف' : '○ موقوف — تفعيل'}</button></td><td><div class="t-actions"><button class="icon-btn" title="مراقبة مباشرة" onclick="state.monExam='${e.id}';setSection('monitor')">${ico('trending')}</button><button class="icon-btn" title="معاينة الاختبار" onclick="previewExam('${e.id}')">${ico('eye')}</button><button class="icon-btn edit" onclick="openExamModal('${e.id}')">${ico('edit')}</button><button class="icon-btn del" onclick="delExam('${e.id}')">${ico('trash')}</button></div></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
+}
+/* الاختبار لمن؟ شعبة محددة، أو كل شعب مرحلة (stage)، أو الجميع — نفس قاعدة الخادم */
+function examFor(d, x, st) { return x.classId ? x.classId === st.classId : x.stage ? (d.classes.find(c => c.id === st.classId) || {}).name === x.stage : true; }
+function examTarget(d, e) { const c = e.classId && d.classes.find(c => c.id === e.classId); return c ? c.name + (c.section ? ' - ' + c.section : '') : e.stage ? e.stage + ' — كل الشعب' : 'الكل'; }
+function examQN(e) { const n = (e.questionIds || []).length, k = parseInt(e.qCount, 10) || 0; return k > 0 && k < n ? k : n; }
+function eqStageChange() {
+  const d = DB.load(), stg = $('#e-stage').value, sel = $('#e-class'), cur = sel.value;
+  const cls = sortCls(d.classes).filter(c => !stg || c.name === stg);
+  sel.innerHTML = `<option value="">${stg ? 'كل شعب ' + esc(stg) : 'جميع الصفوف'}</option>` + cls.map(c => `<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${esc(stg ? (c.section || c.name) : c.name + (c.section ? ' - ' + c.section : ''))}</option>`).join('');
+}
+function eqCountUpd() {
+  const sel = $$('.eq').filter(c => c.checked).length, inp = $('#e-qn'), info = $('#e-qn-info'); if (!inp || !info) return;
+  const k = parseInt(inp.value, 10) || 0;
+  info.innerHTML = `المحدد: <b>${sel}</b> سؤال · ` + (k > 0 && k < sel ? `كل طالب يمتحن بـ <b>${k}</b> سؤال عشوائي منها (تختلف من طالب لآخر)` : k > sel ? `<span class="text-rose">العدد أكبر من الأسئلة المحددة — سيمتحن بكل الـ ${sel}</span>` : 'كل طالب يمتحن بكل الأسئلة المحددة');
 }
 function openExamModal(id) {
   const d = DB.load(); const e = id ? d.exams.find(x => x.id === id) : { title: '', classId: '', questionIds: [], duration: 15, grade: 20, code: genCode(), active: true };
+  const eCls = e.classId && d.classes.find(c => c.id === e.classId), eStage = eCls ? eCls.name : (e.stage || '');
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('clipboard')} ${id ? 'تعديل اختبار' : 'اختبار إلكتروني جديد'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
     <div class="field"><label>عنوان الاختبار</label><input id="e-title" value="${esc(e.title)}" placeholder="مثال: اختبار الشهر الأول — الحاسوب"></div>
     <div class="qmeta">
-      <div class="field" style="flex:1"><label>الصف المستهدف</label><select id="e-class"><option value="">جميع الصفوف</option>${sortCls(d.classes).map(c => `<option value="${c.id}" ${e.classId === c.id ? 'selected' : ''}>${esc(c.name)}${c.section ? ' - ' + esc(c.section) : ''}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1"><label>المرحلة</label><select id="e-stage" onchange="eqStageChange()"><option value="">جميع المراحل</option>${[...new Set(sortCls(d.classes).map(c => c.name))].map(n => `<option value="${esc(n)}" ${eStage === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1"><label>الشعبة</label><select id="e-class"></select></div>
       <div class="field" style="flex:1"><label>المدة (بالدقائق)</label><input id="e-dur" type="number" min="1" value="${e.duration}"></div>
       <div class="field" style="flex:1"><label>درجة الاختبار</label><input id="e-grade" type="number" min="1" step="1" inputmode="numeric" value="${Math.round(e.grade || (e.questionIds || []).length || 20)}" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
     </div>
     <p class="hint" style="margin:-4px 0 10px">عدد صحيح فقط. تُحسب درجة الطالب من هذه الدرجة تناسبياً (وتُقرَّب لأقرب عدد صحيح).</p>
+    <div class="qmeta" style="align-items:flex-end"><div class="field" style="flex:0 0 190px"><label>عدد أسئلة الطالب</label><input id="e-qn" type="number" min="0" step="1" inputmode="numeric" placeholder="الكل" value="${parseInt(e.qCount, 10) || ''}" oninput="this.value=this.value.replace(/[^0-9]/g,'');eqCountUpd()"></div><p class="hint" id="e-qn-info" style="flex:1;margin:0 0 14px"></p></div>
     <div class="row between wrap" style="gap:8px;margin-bottom:8px"><label style="margin:0">اختر الأسئلة من بنك الأسئلة</label>
       ${qGroups(d).length ? `<div class="row wrap" style="gap:6px"><select id="eq-grp" style="width:auto;min-width:160px"><option value="">كل المجموعات</option>${qGroups(d).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-secondary" onclick="eqPickGroup(true)">تحديد أسئلتها</button><button type="button" class="btn btn-sm btn-ghost" onclick="eqPickGroup(false)">إلغاء تحديدها</button></div>` : ''}</div>
-    ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" data-g="${esc(q.group || '')}" ${e.questionIds.includes(q.id) ? 'checked' : ''}><span style="flex:1">${esc(q.text)} ${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : ''}</span></label>`).join('')}</div>`}
+    ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" data-g="${esc(q.group || '')}" ${e.questionIds.includes(q.id) ? 'checked' : ''} onchange="eqCountUpd()"><span style="flex:1">${esc(q.text)} ${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : ''}</span></label>`).join('')}</div>`}
     <div class="card" style="background:var(--surface2);padding:14px;margin-top:12px">
       <b style="display:block;margin-bottom:8px">${ico('lock')} منع الغش وعرض النتائج</b>
       <label class="row" style="cursor:pointer;color:var(--txt);margin-bottom:6px"><input type="checkbox" id="e-shq" ${e.shuffleQ !== false ? 'checked' : ''} style="width:auto"> خلط ترتيب الأسئلة لكل طالب</label>
@@ -2938,13 +2955,15 @@ function openExamModal(id) {
     <label class="row" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="e-active" ${e.active ? 'checked' : ''} style="width:auto"> <span>تفعيل الاختبار وإتاحته للطلاب</span></label>
   </div>
   <div class="modal-foot"><button class="btn btn-primary" onclick="saveExam('${id || ''}')">${ico('check')} حفظ الاختبار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+  eqStageChange(); if (e.classId) $('#e-class').value = e.classId; eqCountUpd();
 }
 function saveExam(id) {
   const title = $('#e-title').value.trim(); if (!title) { toast('أدخل عنوان الاختبار', 'error'); return; }
-  const classId = $('#e-class').value; const ids = $$('.eq').filter(c => c.checked).map(c => c.value);
+  const classId = $('#e-class').value, stage = classId ? '' : ($('#e-stage').value || ''); const ids = $$('.eq').filter(c => c.checked).map(c => c.value);
   if (ids.length === 0) { toast('اختر سؤالاً واحداً على الأقل', 'error'); return; }
+  let qCount = parseInt(($('#e-qn') || {}).value, 10) || 0; if (qCount >= ids.length) qCount = 0;
   const d = DB.load();
-  const o = { title, classId, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, maxLeave: +(($('#e-leave') || {}).value || 0), showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
+  const o = { title, classId, stage, qCount, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, maxLeave: +(($('#e-leave') || {}).value || 0), showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
   if (id) { const e = d.exams.find(x => x.id === id); Object.assign(e, o); }
   else d.exams.push(Object.assign({ id: uid() }, o));
   DB.save(d); closeModal(); toast('تم حفظ الاختبار', 'success'); applyAutoPosts(); render();
@@ -3007,12 +3026,12 @@ function secMonitor() {
   if (!exams.some(e => e.id === state.monExam)) state.monExam = (exams.find(e => e.active) || exams[0]).id;
   const ex = exams.find(e => e.id === state.monExam);
   // تصفية حسب المرحلة والشعبة (ضمن صفوف هذا الاختبار فقط)
-  const scope = d.classes.filter(c => !ex.classId || c.id === ex.classId), scopeIds = scope.map(c => c.id);
+  const scope = d.classes.filter(c => ex.classId ? c.id === ex.classId : !ex.stage || c.name === ex.stage), scopeIds = scope.map(c => c.id);
   if (state.monStage && !scope.some(c => c.name === state.monStage)) state.monStage = '';
   if (state.monSec && !scope.some(c => (c.section || '') === state.monSec && (!state.monStage || c.name === state.monStage))) state.monSec = '';
   const stg = state.monStage || '', sec = state.monSec || '', filtered = !!(stg || sec);
   const studs = sortStud(d.students.filter(s => {
-    if (ex.classId && s.classId !== ex.classId) return false;
+    if (!examFor(d, ex, s)) return false;
     const c = d.classes.find(x => x.id === s.classId) || {};
     return (!stg || c.name === stg) && (!sec || (c.section || '') === sec);
   }));
@@ -3044,10 +3063,10 @@ function secMonitor() {
       <div class="row wrap mt-16" style="gap:8px">
         <span class="row" style="gap:6px"><span style="width:9px;height:9px;border-radius:50%;background:${M ? '#10b981' : '#f59e0b'}"></span><b style="font-size:.85rem">${M ? 'مباشر' : 'جارٍ الاتصال...'}</b></span>
         <span class="badge badge-amber">يمتحن: ${cnt(0)}</span><span class="badge badge-emerald">سلّم: ${cnt(2)}</span><span class="badge badge-rose">انتهى وقته: ${cnt(1)}</span><span class="badge badge-gray">لم يبدأ: ${cnt(3)}</span>
-        <span class="badge badge-gray">المدة: ${ex.duration} د · ${(ex.questionIds || []).length} سؤال</span>${filtered ? `<span class="badge badge-violet">${esc([stg, sec].filter(Boolean).join(' · '))} — ${studs.length} طالب</span>` : ''}
+        <span class="badge badge-gray">المدة: ${ex.duration} د · ${examQN(ex) < (ex.questionIds || []).length ? examQN(ex) + ' من ' : ''}${(ex.questionIds || []).length} سؤال</span>${filtered ? `<span class="badge badge-violet">${esc([stg, sec].filter(Boolean).join(' · '))} — ${studs.length} طالب</span>` : ''}
       </div></div>
   <div class="table-wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>الحالة</th><th>خروج</th><th>التقدّم</th><th>الوقت المتبقي</th><th>الاتصال</th><th>تمديد</th></tr></thead><tbody>${rows.map((r, i) => {
-    const tot = (r.p && r.p.total) || (ex.questionIds || []).length || 1, ans = (r.p && r.p.answered) || 0;
+    const tot = (r.p && r.p.total) || examQN(ex) || 1, ans = (r.p && r.p.answered) || 0;
     const rr = res.get(r.s.id), lv = rr ? (+rr.leaves || 0) : ((r.p && +r.p.leaves) || 0), recent = !rr && r.p && r.p.lastLeave && now - r.p.lastLeave < 30;
     return `<tr${recent ? ' style="background:rgba(225,29,72,.08)"' : ''}><td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td><span class="badge ${r.st[1]}">${r.st[0]}</span>${rr && rr.auto_leave ? '<br><small class="text-rose">سُلِّم تلقائياً بسبب الخروج</small>' : ''}</td>
       <td>${lv ? `<span class="badge badge-rose" title="عدد مرات خروج الطالب من صفحة الاختبار">🚪 ${lv}</span>${recent ? '<br><small class="text-rose">خرج الآن</small>' : ''}` : '<span class="text-muted">—</span>'}</td>
@@ -4178,7 +4197,7 @@ async function studentEnter(pre) {
       const d = DB.load(), st = d.students.find(s => normCode(s.code) === code);
       if (!st) { err('كود الطالب غير موجود'); return; }
       const taken = new Set((d.results || []).filter(r => r.studentId === st.id).map(r => r.examId));
-      const exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
+      const exams = d.exams.filter(x => x.active && examFor(d, x, st) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id));
       const P = Object.assign({}, PORTAL_DEF, d.portal || {});
       state.stu = { code, student: { id: st.id, name: st.name }, done: doneExamsOf(d, st), examsOn: P.examsOn !== false, exams: (P.examsOn === false ? [] : exams).map(x => ({ id: x.id, title: x.title, duration: x.duration })), gradesOn: P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])), lockDuringExam: !!P.lockDuringExam };
     }
@@ -4199,7 +4218,7 @@ async function studentRefresh() {
     } else {
       const d = DB.load(), taken = new Set((d.results || []).filter(r => r.studentId === u.student.id).map(r => r.examId));
       const st = d.students.find(x => x.id === u.student.id) || {};
-      u.exams = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
+      u.exams = d.exams.filter(x => x.active && examFor(d, x, st) && x.questionIds.some(id => d.questions.find(q => q.id === id)) && !taken.has(x.id)).map(x => ({ id: x.id, title: x.title, duration: x.duration }));
       u.done = doneExamsOf(d, st);
       const P = Object.assign({}, PORTAL_DEF, d.portal || {}); u.gradesOn = P.visible !== false && !!(P.grades || P.exams || (d.extraRegs || []).some(x => !x.deleted && P['reg_' + x.id])); u.lockDuringExam = !!P.lockDuringExam; u.examsOn = P.examsOn !== false; if (!u.examsOn) u.exams = [];
     }
@@ -4258,7 +4277,7 @@ async function stuReview(examId) {
   } else {
     const d = DB.load(), ex = d.exams.find(e => e.id === examId), r0 = (d.results || []).find(x => x.examId === examId && x.studentId === u.student.id);
     if (!ex || !r0) return;
-    const qs = ex.questionIds.map(id => d.questions.find(q => q.id === id)).filter(Boolean);
+    const qs = (Array.isArray(r0.qids) && r0.qids.length === (r0.answers || []).length ? r0.qids : ex.questionIds).map(id => d.questions.find(q => q.id === id)).filter(Boolean);
     j = { title: ex.title, score: r0.score, total: r0.total, items: qs.map((q, i) => ({ text: q.text, choices: q.choices, correct: q.correct, chosen: (r0.answers || [])[i] ?? null })) };
   }
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('fileText')} ${esc(j.title)} — ${j.score} / ${j.total}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">${j.items.map((q, i) => {
@@ -4321,7 +4340,7 @@ function startExam(examId) {
   const st = d.students.find(s => s.code.toUpperCase() === sc);
   if (!st) { err('كود الطالب غير موجود'); return; }
   const taken = x => (d.results || []).some(r => r.examId === x.id && r.studentId === st.id);
-  const ok = d.exams.filter(x => x.active && (!x.classId || x.classId === st.classId) && x.questionIds.some(id => d.questions.find(q => q.id === id)));
+  const ok = d.exams.filter(x => x.active && examFor(d, x, st) && x.questionIds.some(id => d.questions.find(q => q.id === id)));
   const avail = ok.filter(x => !taken(x));
   if (!avail.length) {
     // لا يوجد اختبار متاح: تُفتح صفحة درجات الطالب
@@ -4340,7 +4359,8 @@ function startExam(examId) {
   // نفس خلط الخادم في الوضع المحلي
   const sh = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const id0 = n => [...Array(n).keys()];
-  const pq = ex.shuffleQ === false ? id0(orig.length) : sh(orig.length);
+  const kq = examQN(ex); let pq = kq < orig.length ? sh(orig.length).slice(0, kq) : ex.shuffleQ === false ? id0(orig.length) : sh(orig.length);
+  if (kq < orig.length && ex.shuffleQ === false) pq.sort((a, b) => a - b);
   const pc = pq.map(qi => ex.shuffleC === false ? id0(orig[qi].choices.length) : sh(orig[qi].choices.length));
   state.perm = { q: pq, c: pc, orig };
   const qs = pq.map((qi, k) => ({ ...orig[qi], choices: pc[k].map(j => orig[qi].choices[j]), correct: pc[k].indexOf(orig[qi].correct) }));
@@ -4572,8 +4592,9 @@ function submitExam(auto = false) {
   const n = questions.length, total = exam.grade || n;
   const rawScore = score; score = Math.round(rawScore / n * total);
   let canon = ans;
-  if (!state.isPreview && state.perm && state.perm.q.length === n) { canon = state.perm.orig.map(() => null); state.perm.q.forEach((qi, k) => { if (ans[k] !== null) canon[qi] = state.perm.c[k][ans[k]]; }); }
-  const res = { id: uid(), examId: exam.id, studentId: state.student.id, score, total, rawScore, rawTotal: n, answers: canon, date: new Date().toISOString().slice(0, 10) };
+  let qids;
+  if (!state.isPreview && state.perm && state.perm.q.length === n) { const sel = [...state.perm.q].sort((a, b) => a - b), pos = new Map(sel.map((qi, i) => [qi, i])); canon = sel.map(() => null); qids = sel.map(qi => state.perm.orig[qi].id); state.perm.q.forEach((qi, k) => { if (ans[k] !== null) canon[pos.get(qi)] = state.perm.c[k][ans[k]]; }); }
+  const res = { id: uid(), examId: exam.id, studentId: state.student.id, score, total, rawScore, rawTotal: n, answers: canon, ...(qids ? { qids } : {}), date: new Date().toISOString().slice(0, 10) };
   const mode = exam.showAns || 'after', show = state.isPreview || mode === 'now' || (mode === 'after' && !exam.active);
 
   if (!state.isPreview) {
