@@ -1252,13 +1252,15 @@ DB.queuePush = function (str) {
     return;
   }
   _pending = true; setDirty(true); syncUI('saving'); clearTimeout(_pushT); clearTimeout(_retryT);
+  // قائمة النتائج المعروفة تُؤخذ في نفس لحظة أخذ نسخة البيانات: نتيجة تصل بعدها (طالب سلّم أثناء الحفظ) لا تُعتبر محذوفة
+  const knownNow = JSON.stringify([...DB.known]);
   _pushT = setTimeout(async () => {
     // حفظ واحد في كل مرة: إذا كان هناك حفظ جارٍ نؤجّل هذا حتى ينتهي (وإلا يُرسل برقم نسخة قديم فيظهر «تعارض» وهمي)
     if (_inflight) { _again = true; return; }
     _inflight = true;
     try {
       const arch = !!DB._archive; DB._archive = false;
-      const r = await fetch('/api/data', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"data":' + str + ',"knownResultIds":' + JSON.stringify([...DB.known]) + ',"baseVer":' + getVer() + ',"archive":' + arch + '}' });
+      const r = await fetch('/api/data', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"data":' + str + ',"knownResultIds":' + knownNow + ',"kv":2,"baseVer":' + getVer() + ',"archive":' + arch + '}' });
       if (r.status === 401) { SRV.teacher = false; syncUI('err'); openReloginModal(); return; }
       if (r.status === 409) { const j = await r.json(); syncUI('err'); openConflictModal(j); return; }
       if (r.status === 426) { syncUI('err'); toast('هذه الصفحة قديمة — اضغط F5 لتحديثها، وتعديلاتك محفوظة', 'error'); return; }
@@ -3313,7 +3315,7 @@ function secResults() {
   const clsBtns = (d.results || []).length ? `<button class="btn ${stg ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resStage')">${ico('school')} ${stg || 'المرحلة'}</button><button class="btn ${sec ? 'btn-primary' : 'btn-secondary'}" onclick="openResPick('resSec', null, 'resStage')">${ico('school')} ${sec || 'الشعبة'}</button>` : '';
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('barChart', 'lg')}</div><div><h2>نتائج الاختبارات</h2><div class="desc">${r.length} نتيجة مسجّلة</div></div></div>
-    <div class="row wrap" style="gap:6px">${clsBtns}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="openQAnalysis()">${ico('trending')} تحليل الأسئلة</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
+    <div class="row wrap" style="gap:6px">${clsBtns}${SRV.on ? `<button class="btn btn-ghost" onclick="openResTrash()" title="النتائج المحذوفة — يمكن استرجاعها">${ico('trash')} المحذوفة</button>` : ''}${(d.results || []).length ? `<button class="btn btn-primary" onclick="openPostModal()">${ico('calc')} ترحيل إلى السجل</button><button class="btn btn-secondary" onclick="openQAnalysis()">${ico('trending')} تحليل الأسئلة</button><button class="btn btn-secondary" onclick="printTemplate('results')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="exportResultsCSV()">${ico('download')} تصدير Excel</button><button class="btn btn-ghost btn-sm" onclick="clearResults()">مسح الكل</button>` : ''}</div>
   </div>
   ${liveBox()}
   ${r.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('barChart', 'xl')}</div><h3>${(d.results || []).length ? 'لا توجد نتائج لهذا الاختيار' : 'لا توجد نتائج بعد'}</h3><p class="text-muted">${(d.results || []).length ? 'غيّر المرحلة أو الشعبة لعرض نتائج أخرى' : 'ستظهر نتائج الطلاب تلقائياً فور تسليم اختباراتهم'}</p></div>`
@@ -3322,6 +3324,29 @@ function secResults() {
     const fr = LIVE.fresh.has(x.id), pct = x.total ? Math.round(x.score / x.total * 100) : 0;
     return `<tr style="${fr ? 'background:rgba(16,185,129,.16);transition:background 1s' : ''}"><td>${i + 1}</td><td><b>${esc(st ? st.name : '—')}</b>${fr ? ' <span class="badge badge-emerald">جديد</span>' : ''}${ex ? `<br><small class="text-muted">${esc(ex.title)}</small>` : ''}</td><td><b>${x.score}/${x.total}</b> <span class="badge ${pct >= 50 ? 'badge-emerald' : 'badge-rose'}">${pct}%</span></td><td class="text-muted">${x.date}</td><td><button class="icon-btn del" onclick="delResult('${x.id}')">${ico('trash')}</button></td></tr>`;
   }).join('')}</tbody></table></div>`}`;
+}
+/* ===== النتائج المحذوفة: استرجاع ===== */
+async function openResTrash() {
+  let j; try { const r = await fetch('/api/results/trash', { cache: 'no-store' }); j = await r.json(); if (!r.ok) throw new Error(j.error); } catch (e) { toast('تعذّر تحميل النتائج المحذوفة', 'error'); return; }
+  const d = DB.load(), items = j.items || [];
+  const sn = id => (d.students.find(s => s.id === id) || {}).name || '—', en = id => (d.exams.find(e => e.id === id) || {}).title || '—';
+  openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('trash')} النتائج المحذوفة (${items.length})</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+  <div class="modal-body">${items.length ? `<p class="hint" style="margin-top:0">أشّر النتائج التي تريد إرجاعها. إذا الطالب أعاد الاختبار بعد الحذف تبقى نتيجته الجديدة ولا تُسترجع القديمة.</p>
+    <div class="table-wrap" style="max-height:380px;overflow:auto"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" onchange="$$('.rt').forEach(c=>{if(!c.disabled)c.checked=this.checked})"></th><th>الطالب</th><th>الاختبار</th><th>الدرجة</th><th>حُذفت في</th></tr></thead><tbody>
+    ${items.map(x => `<tr${x.taken ? ' style="opacity:.55"' : ''}><td><input type="checkbox" class="rt" value="${esc(x.id)}" style="width:auto" ${x.taken ? 'disabled title="الطالب له نتيجة حالية لهذا الاختبار"' : ''}></td><td>${esc(sn(x.data.studentId))}</td><td>${esc(en(x.data.examId))}</td><td>${esc(x.data.score)}/${esc(x.data.total)}</td><td><small>${esc(new Date(x.deletedAt).toLocaleString('ar-IQ'))}</small>${x.taken ? ' <span class="badge badge-gray">له نتيجة حالية</span>' : ''}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="text-muted">لا توجد نتائج محذوفة.</p>'}</div>
+  <div class="modal-foot">${items.length ? `<button class="btn btn-primary" onclick="restoreResTrash()">${ico('upload')} استرجاع المحدد</button>` : ''}<button class="btn btn-ghost" onclick="closeModal()">إغلاق</button></div></div>`);
+}
+async function restoreResTrash() {
+  const ids = $$('.rt').filter(c => c.checked).map(c => c.value);
+  if (!ids.length) { toast('أشّر نتيجة واحدة على الأقل', 'error'); return; }
+  try {
+    const r = await J('/api/results/trash', { ids }), j = await r.json();
+    if (!r.ok) { toast(j.error || 'تعذّر الاسترجاع', 'error'); return; }
+    if (Array.isArray(j.results) && DB.data) { DB.data.results = j.results; DB.known = new Set(j.results.map(x => x.id)); try { applyAutoPosts(); } catch (e) {} }
+    closeModal(); render();
+    toast(`تم استرجاع ${j.restored} نتيجة` + (j.skipped ? ` (تُخطّيت ${j.skipped} لأن الطالب له نتيجة حالية)` : ''), 'success');
+  } catch (e) { toast('تعذّر الاتصال بالخادم', 'error'); }
 }
 /* ===== ترحيل درجات الاختبار إلى سجل الدرجات ===== */
 function leafPaths(cols, pre = '') {

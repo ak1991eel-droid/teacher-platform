@@ -23,13 +23,14 @@ import backup from '../lib/handlers/backup.js';
 import archive from '../lib/handlers/archive.js';
 import { mailNow, cron as backupCron } from '../lib/handlers/backup-mail.js';
 import security from '../lib/handlers/security.js';
+import resTrash from '../lib/handlers/results-trash.js';
 import { loadGen } from '../lib/core.js';
 
 // القراءة الذكية قد تستغرق عشرات الثواني
 export const config = { maxDuration: 60 };
 
 const ROUTES = {
-  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session, 'security': security,
+  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session, 'security': security, 'results/trash': resTrash,
   'student/grades': sGrades, 'student/login': sLogin, 'student/progress': sProgress, 'student/pulse': sPulse,
   'student/review': sReview, 'student/start': sStart, 'student/submit': sSubmit
 };
