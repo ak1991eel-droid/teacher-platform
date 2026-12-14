@@ -22,17 +22,19 @@ import img from '../lib/handlers/img.js';
 import backup from '../lib/handlers/backup.js';
 import archive from '../lib/handlers/archive.js';
 import { mailNow, cron as backupCron } from '../lib/handlers/backup-mail.js';
+import security from '../lib/handlers/security.js';
+import { loadGen } from '../lib/core.js';
 
 // القراءة الذكية قد تستغرق عشرات الثواني
 export const config = { maxDuration: 60 };
 
 const ROUTES = {
-  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session,
+  'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session, 'security': security,
   'student/grades': sGrades, 'student/login': sLogin, 'student/progress': sProgress, 'student/pulse': sPulse,
   'student/review': sReview, 'student/start': sStart, 'student/submit': sSubmit
 };
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   const q = req.query || {};
   let p = Array.isArray(q.__p) ? q.__p.join('/') : (q.__p || '');
   if (!p) p = String(req.url || '').split('?')[0].replace(/^\/api\/?/, '');
@@ -40,5 +42,6 @@ export default function handler(req, res) {
   delete q.__p;
   const h = ROUTES[p];
   if (!h) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'مسار غير موجود' }); }
+  try { await loadGen(); } catch (e) {}
   return h(req, res);
 }

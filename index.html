@@ -995,7 +995,7 @@ function viewTeacherLogin() {
     <h2 style="margin-bottom:6px">تسجيل دخول المدرّس</h2>
     <p class="hint mb-16">${SRV.on ? 'أدخل اسم المستخدم وكلمة المرور' : (TEACHER_AUTH ? 'أدخل بيانات الاعتماد للوصول إلى لوحة الإدارة' : 'اضغط للدخول إلى لوحة الإدارة')}</p>
     <div class="form-error" id="err"></div>
-    ${SRV.on ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
+    ${SRV.on ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" name="ctp-${Date.now()}" autocomplete="new-password" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
     ${!SRV.on && TEACHER_AUTH ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" placeholder="admin" autocomplete="off"></div>
     <div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
     <button class="btn btn-primary btn-block btn-lg" onclick="teacherLogin()">${SRV.on || TEACHER_AUTH ? 'تسجيل الدخول' : 'دخول'}</button>
@@ -1010,7 +1010,7 @@ function askOtp(j) {
       <div class="modal-body"><p class="hint mb-16">هذا جهاز جديد. أرسلنا رمزاً من 6 أرقام إلى بريدك <b dir="ltr">${esc(j.to || '')}</b> — صالح 10 دقائق.</p>
         <div class="form-error" id="otp-err"></div>
         <div class="field"><input id="otp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="font-size:1.6rem;letter-spacing:.5em;text-align:center;direction:ltr" onkeydown="if(event.key==='Enter')sendOtp()"></div>
-        <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input type="checkbox" id="otp-trust" style="width:auto" checked> تذكّر هذا الجهاز 30 يوماً</label></div>
+        <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input type="checkbox" id="otp-trust" style="width:auto" checked> تذكّر هذا الجهاز 30 يوماً <small class="hint">(لا تؤشّرها على حاسبات المختبر أو حاسبة يستعملها غيرك)</small></label></div>
       <div class="modal-foot"><button class="btn btn-primary" onclick="sendOtp()">${ico('check')} تأكيد</button></div></div>`);
     $('#modal-root').onclick = null; setTimeout(() => $('#otp-code')?.focus(), 50);
   });
@@ -1043,9 +1043,27 @@ async function teacherLogin() {
   if (!t) { const e = $('#err'); e.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة'; e.classList.add('show'); return; }
   state.teacher = t; state.view = 'teacher'; state.currentSection = 'dashboard'; render();
 }
-function teacherLogout(force) {
+/* نافذة الخروج: خروج عادي، أو خروج ونسيان الحاسبة (حاسبة مشتركة/للطلاب)، أو إخراج كل الأجهزة الأخرى */
+function openLogout() {
+  if (!SRV.on) { teacherLogout(); return; }
+  openModal(`<div class="modal" style="max-width:480px"><div class="modal-head"><h3>${ico('logout')} تسجيل الخروج</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
+    <button class="btn btn-secondary btn-block" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px" onclick="closeModal();teacherLogout(false,false)">${ico('logout')} <span><b>خروج</b><br><small class="hint">حاسبتك الشخصية — الدخول القادم بكلمة المرور فقط</small></span></button>
+    <button class="btn btn-secondary btn-block mt-8" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px" onclick="closeModal();teacherLogout(false,true)">${ico('monitor')} <span><b>خروج ونسيان هذه الحاسبة</b><br><small class="hint">حاسبة المختبر أو حاسبة يستعملها الطلاب — الدخول منها بعدين يحتاج رمز بريدك</small></span></button>
+    <button class="btn btn-ghost btn-block mt-8" style="justify-content:flex-start;text-align:right;padding:12px 14px;white-space:normal;height:auto;line-height:1.6;gap:12px;border:1px solid var(--border,#e2e8f0)" onclick="revokeAllDevices()">${ico('lock')} <span><b class="text-rose">إخراج كل الأجهزة الأخرى</b><br><small class="hint">إذا دخلت من حاسبة ونسيت تخرج منها: كل الحاسبات الأخرى تنطلب منها كلمة المرور + رمز البريد. تبقى داخل هنا</small></span></button>
+  </div></div>`);
+}
+async function revokeAllDevices() {
+  confirmDialog('سيتم إخراجك من كل الحاسبات والمتصفحات الأخرى، وتُنسى كل الحاسبات المتذكَّرة. أي حاسبة غير هذه ستحتاج كلمة المرور ورمز التحقق من بريدك. متابعة؟', async () => {
+    try {
+      const r = await J('/api/security', { action: 'revokeAll' }), j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.error || 'تعذّر التنفيذ', 'error'); return; }
+      closeModal(); toast('تم إخراج كل الأجهزة الأخرى ✓ — هذه الحاسبة فقط داخلة' + (j.mail ? '، ووصلك إيميل تأكيد' : ''), 'success');
+    } catch (e) { toast('تعذّر الاتصال بالخادم', 'error'); }
+  });
+}
+function teacherLogout(force, forget) {
   if (SRV.on && !force && (isDirty() || _pending)) {
-    confirmDialog('بعض التعديلات لم تصل للخادم بعد. إن خرجت الآن ستضيع. انتظر حتى تظهر «✓ محفوظ على الخادم» ثم اخرج. هل تريد الخروج رغم ذلك؟', () => teacherLogout(true), 'خروج وفقدان التعديلات');
+    confirmDialog('بعض التعديلات لم تصل للخادم بعد. إن خرجت الآن ستضيع. انتظر حتى تظهر «✓ محفوظ على الخادم» ثم اخرج. هل تريد الخروج رغم ذلك؟', () => teacherLogout(true, forget), 'خروج وفقدان التعديلات');
     return;
   }
   setRegister('grades');
@@ -1054,7 +1072,7 @@ function teacherLogout(force) {
   // داخل البرنامج المثبّت: الخروج يرجع لشاشة دخول المدرّس، وفي المتصفح يرجع للصفحة الرئيسية
   const inApp = appInstalled() && !isLab();
   try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + (inApp ? TEACHER_HASH : '')); } catch (e) {}
-  if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
+  if (SRV.on) { J('/api/logout', { forget: !!forget }).catch(() => {}); SRV.teacher = false; if (forget) { try { localStorage.removeItem('ct_tdev'); } catch (e) {} } try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = inApp ? 'teacherLogin' : 'landing'; render(); }
 
 /* ===== إطار لوحة تحكم المدرّس ===== */
@@ -1090,7 +1108,7 @@ function viewTeacherApp() {
       <div class="side-foot">
         ${appInstalled() ? '' : `<button class="nav-item" onclick="installApp()"><span class="hex">${ico('monitor')}</span> تثبيت على الحاسبة</button>`}
         <button class="nav-item" onclick="fullBackup()"><span class="hex">${ico('download')}</span> نسخة احتياطية</button>
-        <button class="nav-item logout" onclick="teacherLogout()"><span class="hex">${ico('logout')}</span> تسجيل الخروج</button>
+        <button class="nav-item logout" onclick="openLogout()"><span class="hex">${ico('logout')}</span> تسجيل الخروج</button>
       </div>
     </aside>
     <div class="scrim" id="scrim" onclick="closeSidebar()"></div>
