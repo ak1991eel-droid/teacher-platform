@@ -1198,6 +1198,9 @@ function closeSidebar() { $('#side')?.classList.remove('open'); $('#scrim')?.cla
 const extraReg = (d, k) => (d && d.extraRegs || []).find(r => 'x:' + r.id === k);
 function regSlotGet(d, k) { return k === 'school' ? d.schoolReg : (extraReg(d, k) || {}).reg; }
 function regSlotPut(d, k, v) { if (k === 'school') d.schoolReg = v; else { const r = extraReg(d, k); if (r) r.reg = v; } }
+/* سجلات الدرجات: الأساسي ('grades') والسجلات المضافة ('x:<id>') — يُرجع كائن السجل الحي أياً كان السجل المعروض الآن */
+function regGrades(d, k) { k = k || 'grades'; return k === 'grades' ? (d._main || d.grades) : ((extraReg(d, k) || {}).reg || null); }
+function regList(d) { return [{ key: 'grades', name: 'سجل الدرجات' }].concat((d.extraRegs || []).filter(x => !x.deleted && x.reg).map(x => ({ key: 'x:' + x.id, name: x.name || 'سجل' }))); }
 function regName(k) { k = k || state.regKey || 'grades'; return k === 'school' ? 'سجل المدرسة' : k.startsWith('x:') ? ((extraReg(DB.data, k) || {}).name || 'سجل') : 'سجل الدرجات'; }
 const secToReg = s => /^reg_/.test(s || '') ? 'x:' + s.slice(4) : 'grades';
 function setRegister(k) {
@@ -1368,16 +1371,16 @@ async function srvLoad() {
 /* ===== الترحيل التلقائي لدرجات الاختبار إلى سجل الدرجات ===== */
 function applyAutoPosts() {
   const d = DB.data; if (!d || !Array.isArray(d.results)) return false;
-  const main = ((state.regKey || 'grades') !== 'grades' && d._main) ? d._main : d.grades;
-  if (!main || !Array.isArray(main.columns)) return false;
   d.autoApplied = d.autoApplied || {}; let ch = false;
-  const leaves = getAllLeafCols(main.columns);
+  // الترحيل إلى السجل والعمود اللذين اختارهما المدرّس في الاختبار. النتيجة الأحدث تكتب فوق القديمة
+  // (إعادة الاختبار تحدّث الدرجة في عمود الترحيل)، والنتائج بترتيب وصولها فتبقى الأخيرة.
   d.results.forEach(r => {
     if (d.autoApplied[r.id]) return;
     const ex = d.exams.find(e => e.id === r.examId); if (!ex || !ex.postCol || !r.total) return;
-    const col = leaves.find(c => c.id === ex.postCol); if (!col) return;
-    main.cells = main.cells || {}; const row = main.cells[r.studentId] || (main.cells[r.studentId] = {});
-    if (row[col.id] === undefined || row[col.id] === null || row[col.id] === '') row[col.id] = clamp(Math.round(r.score / r.total * (+col.max || 0)), 0, +col.max || 0);
+    const g = regGrades(d, ex.postReg); if (!g || !Array.isArray(g.columns)) return;
+    const col = getAllLeafCols(g.columns).find(c => c.id === ex.postCol); if (!col || col.calc) return;
+    g.cells = g.cells || {}; const row = g.cells[r.studentId] || (g.cells[r.studentId] = {});
+    row[col.id] = clamp(Math.round(r.score / r.total * (+col.max || 0)), 0, +col.max || 0);
     d.autoApplied[r.id] = true; ch = true;
   });
   if (ch) DB.save(d);
@@ -3125,14 +3128,21 @@ function openExamModal(id) {
       <div class="field" style="margin-bottom:10px"><label>الخروج من صفحة الاختبار (تبويب أو تطبيق آخر)</label><select id="e-leave">${[[0, 'تنبيه فقط — يظهر للمدرّس في المراقبة'], [1, 'تسليم تلقائي من أول خروج'], [2, 'تسليم تلقائي بعد مرتين'], [3, 'تسليم تلقائي بعد 3 مرات'], [5, 'تسليم تلقائي بعد 5 مرات']].map(([v, t]) => `<option value="${v}" ${(+e.maxLeave || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="qmeta">
         <div class="field" style="flex:1;min-width:200px"><label>عرض الإجابات الصحيحة للطالب</label><select id="e-ans">${[['after', 'بعد إيقاف الاختبار (مستحسن)'], ['now', 'فوراً بعد التسليم'], ['never', 'لا تُعرض أبداً']].map(([v, t]) => `<option value="${v}" ${(e.showAns || 'after') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1;min-width:200px"><label>ترحيل الدرجة تلقائياً إلى سجل الدرجات</label><select id="e-post"><option value="">بدون ترحيل</option>${leafPaths((d.grades || {}).columns || []).map(l => `<option value="${l.id}" ${e.postCol === l.id ? 'selected' : ''}>${esc(l.name)} (من ${l.max})</option>`).join('')}</select></div>
+        <div class="field" style="flex:1;min-width:160px"><label>ترحيل الدرجة تلقائياً إلى</label><select id="e-preg" onchange="eqPostCols()">${regList(d).map(r => `<option value="${r.key}" ${(e.postReg || 'grades') === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1;min-width:180px"><label>العمود</label><select id="e-post" data-cur="${esc(e.postCol || '')}"></select></div>
       </div>
       <p class="hint">الترحيل: تُحوَّل درجة الطالب إلى الدرجة العظمى للعمود وتُقرَّب، فور التسليم. لا يُكتب فوق درجة كتبتها بيدك.</p>
     </div>
     <label class="row" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="e-active" ${e.active ? 'checked' : ''} style="width:auto"> <span>تفعيل الاختبار وإتاحته للطلاب</span></label>
   </div>
   <div class="modal-foot"><button class="btn btn-primary" onclick="saveExam('${id || ''}')">${ico('check')} حفظ الاختبار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
-  eqStageChange(); if (e.classId) $('#e-class').value = e.classId; eqCountUpd();
+  eqStageChange(); if (e.classId) $('#e-class').value = e.classId; eqCountUpd(); eqPostCols();
+}
+function eqPostCols() {
+  const d = DB.load(), sel = $('#e-post'); if (!sel) return;
+  const cur = sel.value || sel.dataset.cur || '', g = regGrades(d, $('#e-preg').value) || { columns: [] };
+  const L = leafPaths(g.columns || []);
+  sel.innerHTML = `<option value="">بدون ترحيل</option>` + L.map(l => `<option value="${l.id}" ${cur === l.id ? 'selected' : ''}>${esc(l.name)} (من ${l.max})</option>`).join('');
 }
 function saveExam(id) {
   const title = $('#e-title').value.trim(); if (!title) { toast('أدخل عنوان الاختبار', 'error'); return; }
@@ -3140,8 +3150,13 @@ function saveExam(id) {
   if (ids.length === 0) { toast('اختر سؤالاً واحداً على الأقل', 'error'); return; }
   let qCount = parseInt(($('#e-qn') || {}).value, 10) || 0; if (qCount >= ids.length) qCount = 0;
   const d = DB.load();
-  const o = { title, classId, stage, qCount, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, maxLeave: +(($('#e-leave') || {}).value || 0), showAns: $('#e-ans').value, postCol: $('#e-post').value, createdAt: Date.now() };
-  if (id) { const e = d.exams.find(x => x.id === id); Object.assign(e, o); }
+  const o = { title, classId, stage, qCount, questionIds: ids, duration: +$('#e-dur').value || 15, grade: clamp(Math.round(+$('#e-grade').value) || 20, 1, 1000), code: ((id && (d.exams.find(x => x.id === id) || {}).code) || genCode()).toUpperCase(), active: $('#e-active').checked, shuffleQ: $('#e-shq').checked, shuffleC: $('#e-shc').checked, maxLeave: +(($('#e-leave') || {}).value || 0), showAns: $('#e-ans').value, postCol: $('#e-post').value, postReg: $('#e-post').value ? ($('#e-preg').value || 'grades') : '', createdAt: Date.now() };
+  if (id) {
+    const e = d.exams.find(x => x.id === id);
+    // تغيّر مكان الترحيل: نتائج هذا الاختبار تُرحَّل من جديد إلى المكان الجديد (الدرجات القديمة لا تُمسح)
+    if (o.postCol && (e.postCol !== o.postCol || (e.postReg || 'grades') !== o.postReg)) (d.results || []).forEach(r => { if (r.examId === id && d.autoApplied) delete d.autoApplied[r.id]; });
+    Object.assign(e, o);
+  }
   else d.exams.push(Object.assign({ id: uid() }, o));
   DB.save(d); closeModal(); toast('تم حفظ الاختبار', 'success'); applyAutoPosts(); render();
 }
@@ -3358,13 +3373,14 @@ function openPostModal() {
   const d = DB.load(); const ids = [...new Set((d.results || []).map(r => r.examId))];
   const exams = d.exams.filter(e => ids.includes(e.id));
   if (!exams.length) { toast('لا توجد نتائج لترحيلها', 'error'); return; }
-  const leaves = leafPaths(d.grades.columns || []);
   const fl = [state.resStage, state.resSec].filter(Boolean).join(' - ');
+  const ex0 = exams[0] || {}, rk0 = ex0.postReg || state.regKey || 'grades', leaves = leafPaths((regGrades(d, rk0) || {}).columns || []);
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('calc')} ترحيل درجات اختبار إلى سجل الدرجات</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
     <p class="hint mb-16">الطلاب المشمولون: ${fl ? esc(fl) : 'جميع المراحل والشعب'} (تتبع تصفية تبويب النتائج)</p>
     <div class="row wrap" style="gap:12px">
       <div class="field" style="flex:1;min-width:200px"><label>الاختبار</label><select id="pt-ex" onchange="postPreview()">${exams.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1;min-width:160px"><label>السجل</label><select id="pt-reg" onchange="postRegChange()">${regList(d).map(r => `<option value="${r.key}" ${rk0 === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
       <div class="field" style="flex:1;min-width:200px"><label>العمود المستهدف في السجل</label><select id="pt-col" onchange="postPreview()">${leaves.map(l => `<option value="${l.id}">${esc(l.name)} (${l.max})</option>`).join('')}<option value="NEW">＋ إنشاء عمود جديد</option></select></div>
     </div>
     <div class="row wrap" id="pt-new" style="gap:12px;display:none">
@@ -3380,14 +3396,19 @@ function openPostModal() {
   <div class="modal-foot"><button class="btn btn-primary" onclick="postApply()">${ico('check')} ترحيل الدرجات</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
   postPreview();
 }
+function postRegChange() {
+  const d = DB.load(), g = regGrades(d, $('#pt-reg').value) || { columns: [] };
+  $('#pt-col').innerHTML = leafPaths(g.columns || []).map(l => `<option value="${l.id}">${esc(l.name)} (${l.max})</option>`).join('') + '<option value="NEW">＋ إنشاء عمود جديد</option>';
+  postPreview();
+}
 function postCalc(colId) {
-  const d = DB.load(); const exId = $('#pt-ex').value, sel = $('#pt-col').value, isNew = sel === 'NEW';
-  const max = isNew ? clamp(+$('#pt-max').value || 20, 1, 1000) : ((leafPaths(d.grades.columns).find(l => l.id === sel) || {}).max || 20);
+  const d = DB.load(); const exId = $('#pt-ex').value, sel = $('#pt-col').value, isNew = sel === 'NEW', G = regGrades(d, $('#pt-reg').value) || d.grades;
+  const max = isNew ? clamp(+$('#pt-max').value || 20, 1, 1000) : ((leafPaths(G.columns).find(l => l.id === sel) || {}).max || 20);
   const rd = +$('#pt-round').value, over = $('#pt-over').checked, cid = colId || sel;
   return resFiltered(d).filter(x => x.examId === exId).map(x => {
     const raw = x.total ? x.score / x.total * max : 0;
     const v = clamp(rd ? Math.round(raw / rd) * rd : Math.round(raw * 100) / 100, 0, max);
-    const old = ((d.grades.cells || {})[x.studentId] || {})[cid];
+    const old = ((G.cells || {})[x.studentId] || {})[cid];
     const has = !isNew && old !== undefined && old !== null && old !== '';
     return { x, st: d.students.find(s => s.id === x.studentId), v, old, act: has ? (over ? 'over' : 'skip') : 'new' };
   });
@@ -3400,17 +3421,18 @@ function postPreview() {
     <div class="table-wrap" style="max-height:230px;overflow:auto"><table><thead><tr><th>الطالب</th><th>نتيجة الاختبار</th><th>الدرجة في السجل</th><th>الحالة</th></tr></thead><tbody>${rows.slice(0, 40).map(r => `<tr><td>${esc(r.st ? r.st.name : '—')}</td><td>${r.x.score}/${r.x.total}</td><td><b>${r.v}</b>${r.act !== 'new' && r.old !== undefined ? ` <small class="text-muted">(الحالية ${esc(r.old)})</small>` : ''}</td><td><span class="badge ${lab[r.act][1]}">${lab[r.act][0]}</span></td></tr>`).join('')}</tbody></table></div>${rows.length > 40 ? `<p class="hint">عرض أول 40 من ${rows.length}</p>` : ''}` : '<p class="text-muted" style="margin-top:12px">لا توجد نتائج لهذا الاختبار ضمن التصفية الحالية.</p>';
 }
 function postApply() {
-  const d = DB.load(); let cid = $('#pt-col').value;
+  const d = DB.load(); let cid = $('#pt-col').value; const rk = $('#pt-reg').value || 'grades', G = regGrades(d, rk);
+  if (!G) { toast('السجل غير موجود', 'error'); return; }
   if (cid === 'NEW') {
     const nm = $('#pt-name').value.trim(); if (!nm) { toast('أدخل اسم العمود الجديد', 'error'); return; }
-    cid = uid(); d.grades.columns.push({ id: cid, name: nm, max: clamp(+$('#pt-max').value || 20, 1, 1000) });
+    cid = uid(); G.columns.push({ id: cid, name: nm, max: clamp(+$('#pt-max').value || 20, 1, 1000) });
   }
   const rows = postCalc(cid).filter(r => r.act !== 'skip');
   if (!rows.length) { toast('لا توجد درجات جديدة للترحيل', 'error'); return; }
-  d.grades.cells = d.grades.cells || {};
-  rows.forEach(r => { (d.grades.cells[r.x.studentId] = d.grades.cells[r.x.studentId] || {})[cid] = r.v; });
+  G.cells = G.cells || {};
+  rows.forEach(r => { (G.cells[r.x.studentId] = G.cells[r.x.studentId] || {})[cid] = r.v; });
   DB.save(d); closeModal();
-  toast(`تم ترحيل ${rows.length} درجة إلى سجل الدرجات`, 'success'); render();
+  toast(`تم ترحيل ${rows.length} درجة إلى «${regList(d).find(x => x.key === rk).name}»`, 'success'); render();
 }
 function exportResultsCSV() {
   const d = DB.load();
@@ -4585,16 +4607,20 @@ function buildStudentCard(d, st, results) {
   const clip = (v, c) => Math.min(Math.max(+v, 0), +c.max || 100);
   const r2 = v => Math.round(v * 100) / 100;
   // ترحيل تلقائي: درجة الاختبار تظهر للطالب فوراً في العمود المختار حتى قبل أن يثبّتها المدرّس
-  const applied = d.autoApplied || {}, over = {};
+  // إلى السجل الذي اختاره المدرّس (الأساسي أو سجل مضاف)، والنتيجة الأحدث (إعادة الاختبار) تظهر بدل القديمة
+  const applied = d.autoApplied || {}, overs = {};
   const findLeaf = (cols, id) => { for (const c of cols || []) { if (kids(c)) { const f = findLeaf(c.children, id); if (f) return f; } else if (c.id === id) return c; } return null; };
+  const regOf = k => !k || k === 'grades' ? d.grades : ((d.extraRegs || []).find(x => 'x:' + x.id === k) || {}).reg;
   (results || []).filter(r => r.studentId === st.id && !applied[r.id]).forEach(r => {
     const ex = (d.exams || []).find(e => e.id === r.examId); if (!ex || !ex.postCol || !r.total) return;
-    const col = findLeaf((d.grades || {}).columns, ex.postCol); if (col) over[col.id] = Math.round(r.score / r.total * (+col.max || 0));
+    const k = ex.postReg || 'grades', col = findLeaf((regOf(k) || {}).columns, ex.postCol);
+    if (col && !col.calc) (overs[k] = overs[k] || {})[col.id] = Math.round(r.score / r.total * (+col.max || 0));
   });
+  const over = overs.grades || {};
   const B = d.behavior || {}, bhCol = B.col || '', bhDed = bhCol ? (B.marks || []).filter(m => m.studentId === st.id).length * (+B.per || 0) : 0;
   const reg = (g, title, overlay, main) => {
     if (!g || !Array.isArray(g.columns) || !g.columns.length) return null;
-    const row = Object.assign({}, overlay || {}, (g.cells || {})[st.id] || {});
+    const row = Object.assign({}, (g.cells || {})[st.id] || {}, overlay || {});
     if (main && bhDed && bhCol !== '_result' && num(row[bhCol])) row[bhCol] = Math.max(0, +row[bhCol] - bhDed);
     const sub = c => {
       if (kids(c)) { let s = 0, all = true, n = 0; c.children.forEach(k => { if (k.calc) return; n++; const r = sub(k); if (r.any) s += r.s; else all = false; }); return { s, any: all && n > 0 }; }
@@ -4630,7 +4656,7 @@ function buildStudentCard(d, st, results) {
   const registers = [];
   if (P.grades) { const r = reg(d.grades, 'سجل الدرجات', over, true); if (r) registers.push(r); }
   // سجل المدرسة أُلغي من الواجهة (بياناته محفوظة في d.schoolReg ولا تُعرض)
-  (d.extraRegs || []).forEach(x => { if (!x.deleted && P['reg_' + x.id]) { const r = reg(x.reg, x.name || 'سجل'); if (r) registers.push(r); } });
+  (d.extraRegs || []).forEach(x => { if (!x.deleted && P['reg_' + x.id]) { const r = reg(x.reg, x.name || 'سجل', overs['x:' + x.id]); if (r) registers.push(r); } });
   const exams = P.exams ? (results || []).filter(r => r.studentId === st.id).map(r => {
     const ex = (d.exams || []).find(e => e.id === r.examId) || {}, m = ex.showAns || 'after';
     return { examId: r.examId, title: ex.title || 'اختبار', score: r.score, total: r.total, date: r.date, canReview: !!ex.id && (m === 'now' || (m === 'after' && !ex.active)) };
