@@ -3420,7 +3420,7 @@ function exportResultsCSV() {
   });
   exportCSV('exam-results.csv', ['ت', 'الطالب', 'الدرجة', 'التاريخ'], rows);
 }
-function delResult(id) { const d = DB.load(); d.results = d.results.filter(r => r.id !== id); DB.save(d); toast('تم الحذف', 'success'); render(); }
+function delResult(id) { const d = DB.load(); d.results = d.results.filter(r => r.id !== id); DB.save(d); toast('تم حذف النتيجة — يستطيع الطالب أداء الاختبار من جديد (والنتيجة المحذوفة في «المحذوفة»)', 'success'); render(); }
 function clearResults() { confirmDialog('مسح جميع نتائج الاختبارات؟', () => { const d = DB.load(); d.results = []; DB.save(d); toast('تم المسح', 'success'); render(); }, 'مسح الكل'); }
 
 function secOralGrades() {
