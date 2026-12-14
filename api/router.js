@@ -43,6 +43,11 @@ export default async function handler(req, res) {
   delete q.__p;
   const h = ROUTES[p];
   if (!h) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).json({ error: 'مسار غير موجود' }); }
+  // قياس زمن المعالجة داخل الخادم (يظهر في أدوات المطوّر) للتمييز بين بطء الإنترنت وبطء الخادم
+  const t0 = Date.now(), sh = res.setHeader.bind(res);
+  res.setHeader = (k, v) => sh(k, v);
+  const j0 = res.json && res.json.bind(res);
+  if (j0) res.json = o => { try { if (!res.headersSent) sh('Server-Timing', 'app;dur=' + (Date.now() - t0)); } catch (e) {} return j0(o); };
   // مسارات الطالب لا تحتاج التحقق من جلسة المدرّس: لا استعلام إضافي
   if (!p.startsWith('student/')) { try { await loadGen(); } catch (e) {} }
   return h(req, res);
