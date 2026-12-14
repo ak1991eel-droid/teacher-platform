@@ -982,7 +982,7 @@ async function teacherLogin() {
       if (!r.ok) { e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
       if (j.otp && !(await askOtp(j))) return;
       SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
-      try { sessionStorage.setItem('ct_tab', '1'); history.replaceState(null, '', location.pathname + location.search + TEACHER_HASH); } catch (x) {}
+      try { sessionStorage.setItem('ct_tab', '1'); localStorage.setItem('ct_tdev', '1'); history.replaceState(null, '', location.pathname + TEACHER_HASH); } catch (x) {}
       state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
       state.view = 'teacher'; state.currentSection = 'dashboard'; render();
     } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
@@ -1002,9 +1002,11 @@ function teacherLogout(force) {
   setRegister('grades');
   setDirty(false); state.sync = null;
   state.teacher = null; state.view = 'landing';
-  try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  // داخل البرنامج المثبّت: الخروج يرجع لشاشة دخول المدرّس، وفي المتصفح يرجع للصفحة الرئيسية
+  const inApp = appInstalled();
+  try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + (inApp ? TEACHER_HASH : '')); } catch (e) {}
   if (SRV.on) { J('/api/logout').catch(() => {}); SRV.teacher = false; try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
-  state.teacher = null; state.view = 'landing'; render(); }
+  state.teacher = null; state.view = inApp ? 'teacherLogin' : 'landing'; render(); }
 
 /* ===== إطار لوحة تحكم المدرّس ===== */
 function viewTeacherApp() {
@@ -4733,7 +4735,14 @@ function safeInitApp() {
     DB.init();
     // إعادة تحميل داخل نفس التبويب (مدرّس أو طالب): شاشة تحميل بدل وميض صفحة الدخول
     let tabOk = false, c = ''; try { tabOk = sessionStorage.getItem('ct_tab') === '1'; c = sessionStorage.getItem('stu_code') || ''; } catch (e) {}
+    // البرنامج المثبّت على حاسبة المدرّس يفتح على دخول المدرّس (رابط التشغيل ?app=teacher، أو جهاز دخل منه المدرّس سابقاً)
+    try {
+      const appT = new URLSearchParams(location.search).get('app') === 'teacher', tdev = localStorage.getItem('ct_tdev') === '1';
+      if (location.hash !== TEACHER_HASH && !c && (appT || (appInstalled() && tdev))) history.replaceState(null, '', location.pathname + TEACHER_HASH);
+      else if (appT) history.replaceState(null, '', location.pathname + location.hash);
+    } catch (e) {}
     const isT = location.hash === TEACHER_HASH;
+    if (isT) { try { localStorage.setItem('ct_tdev', '1'); } catch (e) {} }
     if (isT) state.view = tabOk ? 'booting' : 'teacherLogin';
     else if (c) state.view = 'booting';
     render();

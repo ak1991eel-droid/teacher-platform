@@ -3,7 +3,7 @@
   "short_name": "منصة الحاسوب",
   "description": "سجل الدرجات والاختبارات الإلكترونية وبوابة الطالب",
   "id": "/",
-  "start_url": "/#teacher",
+  "start_url": "/?app=teacher#teacher",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
@@ -17,6 +17,6 @@
     { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "لوحة المدرّس", "url": "/#teacher", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    { "name": "لوحة المدرّس", "url": "/?app=teacher#teacher", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }
