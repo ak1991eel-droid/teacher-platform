@@ -1369,10 +1369,11 @@ function calcColsApply(g, eff) {
   };
   const valOf = (c, row, seen) => {
     if (seen.has(c.id)) return null; seen = new Set(seen).add(c.id);
-    if (colHasChildren(c)) { let s = 0, any = false; c.children.forEach(k => { if (k.calc) return; const v = valOf(k, row, seen); if (v !== null) { s += v; any = true; } }); return any ? s : null; }
+    // لا جمع ولا معدل إلا بعد تعبئة كل الخانات: خانة واحدة فارغة = النتيجة فارغة
+    if (colHasChildren(c)) { let s = 0, all = true, n = 0; c.children.forEach(k => { if (k.calc) return; n++; const v = valOf(k, row, seen); if (v === null) all = false; else s += v; }); return all && n ? s : null; }
     if (c.calc) {
-      const vs = (c.calc.of || []).map(i => byId[i]).filter(Boolean).map(x => valOf(x, row, seen)).filter(v => v !== null);
-      if (!vs.length) return null;
+      const vs = (c.calc.of || []).map(i => byId[i]).filter(Boolean).map(x => valOf(x, row, seen));
+      if (!vs.length || vs.some(v => v === null)) return null;
       const t = vs.reduce((a, b) => a + b, 0), v = c.calc.type === 'avg' ? t / vs.length : t;
       return c.calc.round ? Math.round(v) : r2(v);
     }
@@ -1443,9 +1444,10 @@ function buildMultiHeaderRows(cols) {
 }
 function evalColScore(col, stuRow) {
   if (colHasChildren(col)) {
-    let sum = 0, hasAny = false;
-    col.children.forEach(ch => { if (ch.calc) return; const r = evalColScore(ch, stuRow); if (r.has) { sum += r.val; hasAny = true; } });
-    return { val: Math.round(sum * 100) / 100, has: hasAny };
+    // مجموع العمود الرئيسي يظهر فقط بعد تعبئة كل فروعه
+    let sum = 0, all = true, n = 0;
+    col.children.forEach(ch => { if (ch.calc) return; n++; const r = evalColScore(ch, stuRow); if (r.has) sum += r.val; else all = false; });
+    return { val: Math.round(sum * 100) / 100, has: all && n > 0 };
   }
   const raw = stuRow[col.id];
   if (raw !== undefined && raw !== null && raw !== '' && !isNaN(+raw)) return { val: clamp(+raw, 0, +col.max || 100), has: true };
@@ -1478,12 +1480,13 @@ function studentResult(sid) {
   const { columns, cells } = gradeSheet();
   const row = effRow(sid, cells[sid]);
   const leaves = getAllLeafCols(columns).filter(c => !c.calc);
-  let tm = 0, tmax = 0;
+  let tm = 0, tmax = 0, missing = 0;
   leaves.forEach(c => {
     const v = row[c.id];
-    if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) { tm += clamp(+v, 0, +c.max || 100); tmax += +c.max || 0; }
+    if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) { tm += clamp(+v, 0, +c.max || 100); tmax += +c.max || 0; } else missing++;
   });
-  const has = tmax > 0;
+  // النتيجة النهائية (مجموع/معدل) لا تُحسب إلا بعد تعبئة كل خانات الطالب
+  const has = tmax > 0 && missing === 0;
   const d = DB.load(), rd = bhMain() && bhCfg(d).col === '_result' ? bhDed(d, sid) : 0;
   return { sum: Math.max(0, Math.round(tm * 100) / 100 - rd), maxSum: tmax, avg: has ? Math.max(0, Math.round(tm / tmax * 100) - rd) : 0, has, ded: rd };
 }
@@ -3344,7 +3347,7 @@ function secGrades() {
     return `<tr><td>${i + 1}</td><td class="td-name"><b>${esc(s.name)}</b><small>${cls ? esc(cls.name) + (cls.section ? ' - ' + esc(cls.section) : '') : ''}</small></td>${dataCols.map(dc => {
       if (dc.type === 'subtotal') {
         const sub = evalColScore(dc.col, erow);
-        return `<td class="td-subtotal">${sub.has ? sub.val : '—'}</td>`;
+        return `<td class="td-subtotal"${sub.has ? '' : ' title="يظهر بعد تعبئة كل الخانات"'}>${sub.has ? sub.val : '—'}</td>`;
       }
       const c = dc.col;
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
@@ -3352,7 +3355,7 @@ function secGrades() {
       if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
       const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
       return `<td><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" title="اكتب الدرجة (عدد صحيح من 0 إلى ${c.max})" onkeydown="gradeKey(event,this)" oninput="gradeInput(this)" onfocus="this._dot=false" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
-    }).join('')}${result.show ? `<td class="td-res"><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
+    }).join('')}${result.show ? `<td class="td-res"${r.has ? '' : ' title="يظهر بعد تعبئة كل خانات الطالب"'}><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 
@@ -4420,7 +4423,7 @@ function buildStudentCard(d, st, results) {
     const row = Object.assign({}, overlay || {}, (g.cells || {})[st.id] || {});
     if (main && bhDed && bhCol !== '_result' && num(row[bhCol])) row[bhCol] = Math.max(0, +row[bhCol] - bhDed);
     const sub = c => {
-      if (kids(c)) { let s = 0, any = false; c.children.forEach(k => { if (k.calc) return; const r = sub(k); if (r.any) { s += r.s; any = true; } }); return { s, any }; }
+      if (kids(c)) { let s = 0, all = true, n = 0; c.children.forEach(k => { if (k.calc) return; n++; const r = sub(k); if (r.any) s += r.s; else all = false; }); return { s, any: all && n > 0 }; }
       return num(row[c.id]) ? { s: clip(row[c.id], c), any: true } : { s: 0, any: false };
     };
     const cols = [];
@@ -4440,7 +4443,9 @@ function buildStudentCard(d, st, results) {
       let tm = 0, tx = 0;
       const leaves = n => n.flatMap(c => kids(c) ? leaves(c.children) : [c]);
       // الأعمدة المخفية عن الطالب لا تدخل في نتيجته المعروضة
-      leaves(g.columns).forEach(c => { if (!c.hidden && !c.calc && num(row[c.id])) { tm += clip(row[c.id], c); tx += +c.max || 0; } });
+      let missing = 0;
+      leaves(g.columns).forEach(c => { if (c.calc) return; if (!num(row[c.id])) { missing++; return; } if (!c.hidden) { tm += clip(row[c.id], c); tx += +c.max || 0; } });
+      if (missing) tx = 0;
       const isSum = res.type === 'sum', rd = main && bhCol === '_result' ? bhDed : 0;
       const sv = Math.max(0, tm - rd), pv = tx ? Math.max(0, Math.round(tm / tx * 100) - rd) : 0;
       result = { label: String(res.label || '').trim() || (isSum ? 'المجموع' : 'المعدل'), val: tx ? (isSum ? r2(sv) : pv + '%') : null, pass: tx ? (isSum ? sv / tx >= 0.5 : pv >= 50) : null };
