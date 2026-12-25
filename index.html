@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-25.5">
+<meta name="build" content="2026-12-25.6">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3428,7 +3428,7 @@ function secMonitor() {
   const now = Date.now() / 1000 + MON.offset, dur = (+ex.duration || 15) * 60;
   const rows = studs.map(s => {
     const a = att.get(s.id), r = res.get(s.id);
-    if (r) return { s, k: 2, st: r.expired ? ['انتهى الوقت', 'badge-rose'] : ['سلّم', 'badge-emerald'], txt: `${r.score} / ${r.total}` };
+    if (r) return { s, k: 2, st: r.expired ? [r.fromSaved ? 'انتهى الوقت · من إجاباته المحفوظة' : 'انتهى الوقت', 'badge-rose'] : ['سلّم', 'badge-emerald'], txt: `${r.score} / ${r.total}` };
     if (a) {
       const rem = +a.started + dur + (+a.extra_sec || 0) - now, p = a.progress || {}, on = a.seen && now - +a.seen < 25;
       return { s, k: rem > 0 ? 0 : 1, a, rem, p, on, st: rem > 0 ? ['يمتحن', 'badge-amber'] : ['انتهى الوقت — لم يسلّم', 'badge-rose'] };
