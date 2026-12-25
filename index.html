@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-25.4">
+<meta name="build" content="2026-12-25.5">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -319,6 +319,9 @@ tbody tr:hover{background:var(--surface2)}
 }
 .timer-box.urgent{background:rgba(225,29,72,.12);border-color:var(--rose);color:var(--rose);animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.65}}
+/* درجة كُتبت بأداة «تكملة حسب النظري»: لون خفيف على الشاشة فقط، لا يظهر في الطباعة */
+.cell-input.cell-auto{background:rgba(124,58,237,.1);border-style:dashed}
+.fl-new{background:rgba(5,150,105,.12)}
 /* علامة التحميل: داخل الأزرار، ونافذة صغيرة عند فتح الامتحان والدرجات والتسليم */
 @keyframes spin1{to{transform:rotate(360deg)}}
 .spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-top-color:transparent;animation:spin1 .8s linear infinite;flex:none}
@@ -3691,6 +3694,7 @@ function secGrades() {
 
   const { rows: headerRows, depth } = buildMultiHeaderRows(columns);
   const dataCols = getRenderDataCols(columns);
+  const flM = flMarks(d);
 
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('calc', 'lg')}</div><div><h2>${esc(regName())}</h2><div class="desc">ورقة درجات هرمية قابلة للتخصيص — قسّم الأعمدة إلى فروع وحدّد طريقة احتساب النتيجة</div></div></div>
@@ -3716,7 +3720,7 @@ function secGrades() {
       <span class="badge badge-gray">الطلاب: ${studs.length}</span>
       <span class="badge ${avg >= 50 ? 'badge-emerald' : 'badge-rose'}">المتوسط: ${avg}${rt === 'sum' ? '' : '%'}</span>
       <span class="badge ${pass === res.length && res.length ? 'badge-emerald' : 'badge-gray'}">الناجحون: ${pass}/${res.length}</span>
-    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
+    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-secondary" onclick="openFill()">${ico('calc')} تكملة حسب النظري</button>${flLast(d) ? `<button class="btn btn-ghost" onclick="flUndo()">${ico('clock')} تراجع عن التكملة</button>` : ''}<button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
   <div class="table-wrap"><table class="grade-sheet"><thead>
     ${headerRows.map((rCells, rIdx) => `<tr>
       ${rIdx === 0 ? `<th class="th-idx" rowspan="${depth}">#<br><button class="hd-gear" title="إعدادات الأعمدة والنتيجة والأعمدة المخفية" onclick="state.hdr=false;openColumnsManager()">⚙</button></th><th class="th-name" rowspan="${depth}">الطالب</th>` : ''}
@@ -3742,10 +3746,95 @@ function secGrades() {
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
       if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
       const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
-      return `<td><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" title="اكتب الدرجة (عدد صحيح من 0 إلى ${c.max})" onkeydown="gradeKey(event,this)" oninput="gradeInput(this)" onfocus="this._dot=false" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
+      return `<td><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" title="اكتب الدرجة (عدد صحيح من 0 إلى ${c.max})" onkeydown="gradeKey(event,this)" oninput="gradeInput(this)" onfocus="this._dot=false" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}${has && flM.has(s.id + '|' + c.id + '|' + v) ? ' cell-auto' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
     }).join('')}${result.show ? `<td class="td-res"${r.has ? '' : ' title="يظهر بعد تعبئة كل خانات الطالب"'}><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
+
+/* ===== تكملة الأعمدة الفارغة حسب النظري =====
+   نسبة الطالب في عمود المصدر (مثلاً 30 من 60 = نصف) تُطبَّق على الدرجة القصوى لكل عمود مختار.
+   قواعد: الخانات الفارغة فقط (لا يُكتب فوق أي درجة)، والطالب بلا درجة نظري يُترك، ومعاينة قبل الحفظ.
+   كل تكملة تُسجَّل في d.fillLog فيمكن التراجع عنها: التراجع يمسح ما كُتب آلياً فقط ويترك ما عدّله المدرّس. */
+const flBlank = v => v === undefined || v === null || v === '';
+const flReg = () => state.regKey || 'grades';
+function flCols(d) {
+  const by = {}; getAllLeafCols((d.grades || {}).columns || []).forEach(c => { by[c.id] = c; });
+  const linked = new Set((d.exams || []).filter(e => e.postCol && (e.postReg || 'grades') === flReg()).map(e => e.postCol));
+  return leafPaths((d.grades || {}).columns || []).map(p => ({ id: p.id, name: p.name, max: +(by[p.id] || {}).max || 0, calc: !!(by[p.id] || {}).calc, hidden: !!(by[p.id] || {}).hidden, linked: linked.has(p.id) }));
+}
+/* مصادر النظري الممكنة: أي عمود، أو عمود رئيسي مقسّم إلى فروع (مجموع فروعه بعد اكتمالها) */
+function flSrcs(d) {
+  const kids = c => colHasChildren(c) ? c.children.flatMap(kids) : [c], out = [];
+  const walk = (ns, pre) => (ns || []).forEach(c => { const n = pre ? pre + ' › ' + c.name : c.name; if (colHasChildren(c)) { const k = kids(c).filter(x => !x.calc); out.push({ id: c.id, name: n + ' (مجموع)', max: getColMax(c), ids: k.map(x => x.id) }); walk(c.children, n); } else if (!c.calc) out.push({ id: c.id, name: n, max: +c.max || 0, ids: [c.id] }); });
+  walk((d.grades || {}).columns, ''); return out.filter(x => x.max > 0);
+}
+/* توزيع بأعداد صحيحة يبقى مجموعها مطابقاً لنسبة الطالب: 30/60 على 15×4 = 8+8+7+7 */
+function flSplit(r, maxs, up) {
+  const x = maxs.map(m => r * m), lim = maxs.map(m => Math.floor(m));
+  if (up) return x.map((v, i) => Math.min(lim[i], Math.ceil(v - 1e-9)));
+  const o = x.map((v, i) => Math.min(lim[i], Math.floor(v + 1e-9))); let left = Math.round(x.reduce((a, b) => a + b, 0) + 1e-9) - o.reduce((a, b) => a + b, 0);
+  x.map((v, i) => [v - o[i], i]).sort((a, b) => Math.abs(b[0] - a[0]) > 1e-9 ? b[0] - a[0] : a[1] - b[1]).forEach(([, i]) => { if (left > 0 && o[i] < lim[i]) { o[i]++; left--; } });
+  return o;
+}
+/* نتيجة الحساب فقط، بلا كتابة */
+function flPlan(d, F) {
+  const src = flSrcs(d).find(c => c.id === F.src), tg = flCols(d).filter(c => F.on[c.id] && src && !src.ids.includes(c.id) && !c.calc && c.max > 0), cells = (d.grades || {}).cells || {};
+  const out = { src, tg, rows: [], skip: [], n: 0 };
+  if (!src || !(src.max > 0)) return out;
+  gradesStudents().forEach(s => {
+    const row = cells[s.id] || {}, vs = src.ids.map(i => row[i]);
+    if (vs.some(v => flBlank(v) || isNaN(+v))) { out.skip.push(s); return; }
+    const v = vs.reduce((a, b) => a + +b, 0), r = clamp(v / src.max, 0, 1), add = {}, empty = tg.filter(c => flBlank(row[c.id]));
+    flSplit(r, empty.map(c => c.max), F.up).forEach((x, i) => { add[empty[i].id] = x; out.n++; });
+    out.rows.push({ s, v, add, row });
+  });
+  return out;
+}
+function openFill() {
+  const d = DB.load(), cols = flCols(d), cells = (d.grades || {}).cells || {}, st = gradesStudents();
+  if (cols.filter(c => !c.calc).length < 2) { toast('يحتاج السجل عمودين على الأقل: النظري وعمود آخر', 'info'); return; }
+  const ok = flSrcs(d), src = ok.find(c => /نظري/.test(c.name)) || ok.find(c => c.max === 60) || [...ok].sort((a, b) => b.max - a.max)[0];
+  if (!src) return;
+  const F = state.fill = { src: src.id, on: {}, up: false };
+  // لا تُختار تلقائياً: الأعمدة المخفية، وأعمدة الاختبارات الإلكترونية (درجتها تأتي من الاختبار نفسه)
+  cols.forEach(c => { F.on[c.id] = !c.calc && !c.hidden && !c.linked && st.some(s => flBlank((cells[s.id] || {})[c.id])); });
+  openModal('<div class="modal lg"><div class="modal-head"><h3>' + ico('calc') + ' تكملة الأعمدة الفارغة حسب النظري</h3><button class="modal-close" onclick="closeModal()">' + ico('x') + '</button></div><div class="modal-body" id="fl-body"></div><div class="modal-foot" id="fl-foot"></div></div>');
+  flDraw();
+}
+function flSet(k, v, id) { const F = state.fill; if (k === 'on') F.on[id] = v; else F[k] = v; flDraw(); }
+function flDraw() {
+  const F = state.fill, d = DB.load(), P = flPlan(d, F), cols = flCols(d), b = $('#fl-body'); if (!b) return;
+  const top = b.scrollTop, half = P.src ? Math.round(P.src.max / 2) : 0, egv = P.src ? flSplit(half / P.src.max, P.tg.map(c => c.max), F.up) : [], eg = P.tg.slice(0, 4).map((c, i) => `${egv[i]} من ${c.max}`).join('، ');
+  b.innerHTML = `<div class="row wrap" style="gap:12px;align-items:flex-end"><div class="field" style="flex:1;min-width:200px;margin:0"><label>عمود النظري (الأساس)</label><select id="fl-src" onchange="flSet('src',this.value)">${flSrcs(d).map(c => `<option value="${c.id}" ${c.id === F.src ? 'selected' : ''}>${esc(c.name)} (${c.max})</option>`).join('')}</select></div>
+      <div class="field" style="min-width:180px;margin:0"><label>التقريب</label><select onchange="flSet('up',this.value==='1')"><option value="0">دقيق (المجموع يطابق نسبته)</option><option value="1" ${F.up ? 'selected' : ''}>لصالح الطالب (للأعلى)</option></select></div></div>
+    ${eg ? `<p class="hint mt-8">مثال: من أخذ ${half} من ${P.src.max} يأخذ: ${eg}</p>` : ''}
+    <div class="field mt-16" style="margin-bottom:6px"><label>الأعمدة التي تُكمَل (الخانات الفارغة فقط)</label></div>
+    <div class="row wrap" style="gap:8px">${cols.filter(c => !c.calc && c.max > 0 && !(P.src && P.src.ids.includes(c.id))).map(c => `<label class="row" style="gap:7px;cursor:pointer;color:var(--txt);border:1px solid var(--border);border-radius:10px;padding:7px 11px"><input type="checkbox" style="width:auto" ${F.on[c.id] ? 'checked' : ''} onchange="flSet('on',this.checked,'${c.id}')"> ${esc(c.name)} <small class="hint">(${c.max})${c.hidden ? ' · مخفي' : ''}${c.linked ? ' · درجته من اختبار إلكتروني' : ''}</small></label>`).join('')}</div>
+    <div class="row wrap mt-16" style="gap:8px"><span class="badge badge-emerald">خانات ستُملأ: ${P.n}</span><span class="badge badge-gray">طلاب: ${P.rows.filter(r => Object.keys(r.add).length).length}</span>${P.skip.length ? `<span class="badge badge-amber" title="${esc(P.skip.map(s => s.name).join('، '))}">بلا درجة نظري (يُتركون): ${P.skip.length}</span>` : ''}</div>
+    ${P.n ? `<div class="table-wrap mt-8" style="max-height:300px;overflow:auto"><table><thead><tr><th>الطالب</th><th>${esc(P.src.name)} (${P.src.max})</th>${P.tg.map(c => `<th>${esc(c.name)} (${c.max})</th>`).join('')}</tr></thead><tbody>${P.rows.filter(r => Object.keys(r.add).length).map(r => `<tr><td>${esc(r.s.name)}</td><td>${r.v}</td>${P.tg.map(c => r.add[c.id] !== undefined ? `<td class="fl-new"><b>${r.add[c.id]}</b></td>` : `<td class="text-muted">${esc(r.row[c.id])}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hint mt-8">الملوّن درجات جديدة، والرمادي درجاتك الموجودة ولن تتغير.</p>` : `<p class="hint mt-8">${P.tg.length ? 'لا توجد خانات فارغة لطلاب لديهم درجة نظري.' : 'اختر عموداً واحداً على الأقل.'}</p>`}`;
+  b.scrollTop = top;
+  $('#fl-foot').innerHTML = `<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" ${P.n ? '' : 'disabled'} onclick="flApply()">${ico('check')} تكملة ${P.n} خانة</button>`;
+}
+function flApply() {
+  const d = DB.load(), P = flPlan(d, state.fill); if (!P.n) return;
+  if (!d.grades.cells) d.grades.cells = {};
+  const log = [];
+  P.rows.forEach(r => { const row = d.grades.cells[r.s.id] || (d.grades.cells[r.s.id] = {}); Object.keys(r.add).forEach(c => { if (flBlank(row[c])) { row[c] = r.add[c]; log.push([r.s.id, c, r.add[c]]); } }); });
+  d.fillLog = [...(d.fillLog || []), { id: uid(), at: new Date().toISOString(), reg: flReg(), src: P.src.name, cells: log }].slice(-6);
+  DB.save(d); closeModal(); toast(`اكتملت ${log.length} خانة ✓ — يمكنك تعديل أي درجة، أو الضغط على «تراجع عن التكملة»`, 'success'); render();
+}
+const flLast = d => [...(d.fillLog || [])].reverse().find(x => x.reg === flReg());
+function flUndo() {
+  const d0 = DB.load(), L0 = flLast(d0); if (!L0) return;
+  const cells0 = d0.grades.cells || {}, same = L0.cells.filter(([s, c, v]) => (cells0[s] || {})[c] === v).length;
+  confirmDialog(`تُمسح ${same} درجة كُتبت بآخر تكملة (${new Date(L0.at).toLocaleDateString('en-GB')}). الدرجات التي عدّلتها بنفسك بعدها تبقى. متابعة؟`, () => {
+    const d = DB.load(), L = (d.fillLog || []).find(x => x.id === L0.id); if (!L) return; let n = 0;
+    L.cells.forEach(([s, c, v]) => { const row = (d.grades.cells || {})[s]; if (row && row[c] === v) { delete row[c]; n++; } });
+    d.fillLog = d.fillLog.filter(x => x.id !== L.id);
+    DB.save(d); toast(`تم التراجع: مُسحت ${n} درجة`, 'success'); render();
+  }, 'تراجع');
+}
+function flMarks(d) { const m = new Set(); (d.fillLog || []).filter(x => x.reg === flReg()).forEach(x => x.cells.forEach(([s, c, v]) => m.add(s + '|' + c + '|' + v))); return m; }
 
 function exportGradesCSV() {
   const d = DB.load(); const { columns, cells, result } = gradeSheet();
