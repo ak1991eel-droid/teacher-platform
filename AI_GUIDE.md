@@ -65,6 +65,7 @@ Live site: Vercel (`/#teacher` opens the teacher login). GitHub: `ak1991eel-droi
 | `q_images` | Question images (base64). |
 | `archives` | School-year archives (data + results). |
 | `otp` | Email login / password-reset codes (hashed). |
+| `passkeys` | Teacher fingerprint/face login (WebAuthn): public keys only. Valid only while `gen` = `auth_meta.gen` and `cred` matches the env login (any password change invalidates all). Handler `lib/handlers/passkey.js`, no npm dependency. |
 | `auth_meta` | `gen` (bumped by "sign out all devices" / password change → invalidates every session & trusted device) and `pw_hash` (in-app password, scrypt). |
 
 Changing schema: only `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN IF NOT EXISTS`.
@@ -112,6 +113,7 @@ The site has no build step. To run locally you need Node 18+ and a Postgres; the
 
 - Read the relevant part of `index.html` before editing; it's big — search by function name.
 - Keep Arabic UI, RTL, existing styles and icons.
+- **Every release: bump `<meta name="build">` in `index.html`** — installed apps compare it with the site and update themselves.
 - After edits: syntax-check (`node --check` on server files; extract and check the `<script>` of index.html), test the flow in a browser (Playwright) with a local Postgres if possible.
 - Check: teacher login, saving grades, print, student login, exam start/submit, backup — still work.
 - Commit with a clear message, push to `main`, confirm the Vercel deployment is READY, open the live site.

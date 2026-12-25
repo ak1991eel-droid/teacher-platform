@@ -15,10 +15,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
+<meta name="build" content="2026-12-25.3">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* ===== متغيرات الهوية البصرية (الوضع النهاري والليلي) ===== */
 :root{
@@ -205,12 +206,10 @@ label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:6px;font-w
 .nav-item.active .hex{background:var(--grad);color:#fff}
 .nav-item.logout{color:var(--rose)}
 .nav-item.logout:hover{background:rgba(225,29,72,.08)}
-.side-foot{padding:10px;border-top:1px solid var(--border);display:none}
-/* تثبيت / نسخة احتياطية / خروج: أيقونات بجانب البحث السريع، وعلى الشاشات الضيقة تبقى أسفل القائمة الجانبية */
+/* تثبيت / نسخة احتياطية / خروج: أيقونات بجانب البحث السريع، على الحاسبة والهاتف */
 .top-acts{display:flex;align-items:center;gap:6px}
 .top-acts .out{color:var(--rose)}
 @media(min-width:641px) and (max-width:1100px){.topbar-teacher .search-trigger{min-width:0}.topbar-teacher .kbd,.topbar-teacher .st-txt{display:none!important}}
-@media(max-width:900px){.top-acts{display:none}.side-foot{display:block}}
 .main-area{flex:1;margin-right:260px;min-width:0}
 .topbar-teacher{position:sticky;top:0;z-index:25;background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
 .topbar-teacher-inner{display:flex;align-items:center;justify-content:space-between;height:62px;padding:0 20px;gap:12px}
@@ -320,6 +319,13 @@ tbody tr:hover{background:var(--surface2)}
 }
 .timer-box.urgent{background:rgba(225,29,72,.12);border-color:var(--rose);color:var(--rose);animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.65}}
+/* علامة التحميل: داخل الأزرار، ونافذة صغيرة عند فتح الامتحان والدرجات والتسليم */
+@keyframes spin1{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-top-color:transparent;animation:spin1 .8s linear infinite;flex:none}
+.btn.is-busy,.btn.is-busy:disabled{opacity:.9;cursor:progress;gap:10px}
+.wait-ov{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.28);cursor:progress}
+.wait-ov>div{display:flex;align-items:center;gap:12px;background:var(--surface);color:var(--txt);border:1px solid var(--border);border-radius:14px;padding:16px 22px;font-weight:700;box-shadow:0 12px 40px rgba(15,23,42,.25)}
+.wait-ov .spin{color:var(--indigo);width:24px;height:24px}
 .q-nav-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
 .q-nav-btn{
   height:36px;border-radius:8px;font-weight:700;font-size:.84rem;border:1px solid var(--border2);
@@ -436,6 +442,17 @@ tbody tr:hover{background:var(--surface2)}
   .exam-sidebar{position:static}
 }
 @media(max-width:860px){.dash-grid{grid-template-columns:1fr}}
+/* الهاتف: سطر للعنوان وسطر للأيقونات (بحث، تثبيت، نسخة، خروج، الوضع الليلي، حالة الحفظ) */
+@media(max-width:640px){
+  .topbar-teacher-inner{height:auto;flex-wrap:wrap;padding:8px 12px;gap:8px}
+  .topbar-teacher-inner>.row:first-child{width:100%}
+  .topbar-teacher-inner>.row:last-child{width:100%;justify-content:space-between;gap:6px}
+  .topbar-teacher .icon-btn,.topbar-teacher .search-trigger{width:40px;height:40px;padding:0;justify-content:center}
+  .topbar-teacher .icon-btn,.topbar-teacher .search-trigger{flex:none}
+  .topbar-teacher .badge{font-size:.7rem;padding:4px 7px;white-space:nowrap}
+  .topbar-teacher .n-stu{display:none}
+}
+@media(max-width:355px){.topbar-teacher .icon-btn,.topbar-teacher .search-trigger{width:32px;height:36px}}
 @media(max-width:640px){
   .content{padding:16px 12px 54px}
   .page-head h2{font-size:1.22rem}
@@ -946,6 +963,38 @@ function appClose() {
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
+/* ===== التحديث التلقائي للتطبيق المثبّت =====
+   التطبيق قد يبقى مفتوحاً في الخلفية أياماً. عند الرجوع إليه (وكل نصف ساعة) يُقارن رقم النسخة بالموقع:
+   في شاشات الدخول يتحدث وحده، وداخل اللوحة يظهر شريط «تحديث الآن». أثناء امتحان الطالب لا يحدث شيء. */
+const BUILD = (document.querySelector('meta[name="build"]') || {}).content || '';
+let _upTag = '', _upAt = Date.now(), _upNew = false;
+function upApply(force) {
+  if (!_upNew) return;
+  const v = state.view, typed = ['#t-user', '#t-pass', '#st-code'].some(s => ($(s) || {}).value);
+  if (force || (/^(landing|teacherLogin|studentHome)$/.test(v) && !typed && !_pkBusy && !state.stuPreview && !$('#modal-root'))) {
+    if (v === 'teacher' && SRV.on && (isDirty() || _pending)) { toast('ثوانٍ حتى يكتمل الحفظ ثم اضغط تحديث', 'info'); return; }
+    location.reload(); return;
+  }
+  if (v !== 'teacher' || $('#up-bar')) return;
+  const b = document.createElement('div'); b.id = 'up-bar'; b.setAttribute('role', 'status');
+  b.style.cssText = 'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;background:var(--surface);color:var(--txt);border:1px solid var(--border2);border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px rgba(15,23,42,.25);font-weight:700;white-space:nowrap';
+  b.innerHTML = '<span>يوجد تحديث جديد للمنصة</span><button class="btn btn-primary btn-sm" onclick="upApply(true)">تحديث الآن</button>';
+  document.body.appendChild(b);
+}
+async function upCheck() {
+  if (_upNew) return upApply();
+  if (!/^http/.test(location.protocol) || !BUILD || state.view === 'studentExam') return;
+  _upAt = Date.now();
+  try {
+    const h = await fetch('/index.html', { method: 'HEAD', cache: 'no-store' }), tag = h.headers.get('etag') || String(_upAt);
+    if (!h.ok || tag === _upTag) return;
+    const m = (await (await fetch('/index.html?u=' + _upAt, { cache: 'no-store' })).text()).match(/<meta name="build" content="([^"]+)">/);
+    _upTag = tag; if (m && m[1] !== BUILD) { _upNew = true; upApply(); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (_upNew || Date.now() - _upAt > 60000)) upCheck(); });
+setInterval(() => { if (!document.hidden && (_upNew || Date.now() - _upAt > 1800000)) upCheck(); }, 60000);
+
 /* ===== العرض الرئيسي ===== */
 function stopExamTimer() {
   if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
@@ -992,20 +1041,22 @@ function viewLanding() {
 }
 const TEACHER_AUTH = true;
 function viewTeacherLogin() {
+  const srv = SRV.on || !SRV.ready;
   return `<header class="topbar"><div class="container topbar-inner">
     <div class="brand"><span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span><span>منصة مدرّس الحاسوب</span></div>
     <div class="row">${Theme.btn()}<button class="btn btn-ghost btn-sm" onclick="try{history.replaceState(null,'',location.pathname+location.search)}catch(e){};go('landing')">رجوع</button></div>
   </div></header>
   <div class="form-wrap card cut glow">
     <h2 style="margin-bottom:6px">تسجيل دخول المدرّس</h2>
-    <p class="hint mb-16">${SRV.on ? 'أدخل اسم المستخدم وكلمة المرور' : (TEACHER_AUTH ? 'أدخل بيانات الاعتماد للوصول إلى لوحة الإدارة' : 'اضغط للدخول إلى لوحة الإدارة')}</p>
+    <p class="hint mb-16">${srv ? 'أدخل اسم المستخدم وكلمة المرور' : (TEACHER_AUTH ? 'أدخل بيانات الاعتماد للوصول إلى لوحة الإدارة' : 'اضغط للدخول إلى لوحة الإدارة')}</p>
     <div class="form-error" id="err"></div>
-    ${SRV.on ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" name="ctp-${Date.now()}" autocomplete="new-password" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
-    ${!SRV.on && TEACHER_AUTH ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" placeholder="admin" autocomplete="off"></div>
+    ${srv && PK.id() ? `<button class="btn btn-primary btn-block btn-lg" id="pk-go" onclick="pkLogin()">${ico('lock')} الدخول بالبصمة</button><p class="hint text-center" style="margin:14px 0">أو بكلمة المرور</p>` : ''}
+    ${srv ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" name="ctp-${Date.now()}" autocomplete="new-password" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
+    ${!srv && TEACHER_AUTH ? `<div class="field"><label>اسم المستخدم</label><input id="t-user" placeholder="admin" autocomplete="off"></div>
     <div class="field"><label>كلمة المرور</label><input id="t-pass" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')teacherLogin()"></div>` : ''}
-    <button class="btn btn-primary btn-block btn-lg" onclick="teacherLogin()">${SRV.on || TEACHER_AUTH ? 'تسجيل الدخول' : 'دخول'}</button>
-    ${SRV.on ? `<button class="btn btn-ghost btn-block mt-8" onclick="openPwReset(true)">نسيت كلمة المرور؟</button>` : ''}
-    ${!SRV.on && TEACHER_AUTH ? `<p class="hint mt-16 text-center">بيانات الدخول الافتراضية: <b>admin</b> / <b>admin123</b></p>` : ''}
+    <button class="btn ${srv && PK.id() ? 'btn-secondary' : 'btn-primary'} btn-block btn-lg" id="t-go" onclick="teacherLogin()">${srv || TEACHER_AUTH ? 'تسجيل الدخول' : 'دخول'}</button>
+    ${srv ? `<button class="btn btn-ghost btn-block mt-8" onclick="openPwReset(true)">نسيت كلمة المرور؟</button>` : ''}
+    ${!srv && TEACHER_AUTH ? `<p class="hint mt-16 text-center">بيانات الدخول الافتراضية: <b>admin</b> / <b>admin123</b></p>` : ''}
   </div>`;
 }
 /* التحقق بخطوتين: رمز من 6 أرقام يصل إلى Gmail المدرّس عند الدخول من جهاز جديد */
@@ -1017,27 +1068,39 @@ function askOtp(j) {
         <div class="form-error" id="otp-err"></div>
         <div class="field"><input id="otp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="font-size:1.6rem;letter-spacing:.5em;text-align:center;direction:ltr" onkeydown="if(event.key==='Enter')sendOtp()"></div>
         <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input type="checkbox" id="otp-trust" style="width:auto" checked> تذكّر هذا الجهاز 30 يوماً <small class="hint">(لا تؤشّرها على حاسبات المختبر أو حاسبة يستعملها غيرك)</small></label></div>
-      <div class="modal-foot"><button class="btn btn-primary" onclick="sendOtp()">${ico('check')} تأكيد</button></div></div>`);
+      <div class="modal-foot"><button class="btn btn-primary" id="otp-go" onclick="sendOtp()">${ico('check')} تأكيد</button></div></div>`);
     $('#modal-root').onclick = null; setTimeout(() => $('#otp-code')?.focus(), 50);
   });
 }
 async function sendOtp() {
   const e = $('#otp-err'), code = normCode($('#otp-code').value);
+  const go = $('#otp-go'); if (go && go.disabled) return; const step = btnBusy(go, 'جارٍ التحقق...');
   try {
-    const r = await J('/api/login', { token: window._otpTok, code, remember: !!$('#otp-trust').checked }), j = await r.json().catch(() => ({}));
+    const r = await J('/api/login', { token: window._otpTok, code, load: 1, remember: !!$('#otp-trust').checked }), j = await r.json().catch(() => ({}));
     if (!r.ok) { e.textContent = j.error || 'تعذّر التحقق'; e.classList.add('show'); if (j.restart) setTimeout(() => { closeModal(); window._otpDone(false); }, 1500); return; }
-    closeModal(); window._otpDone(true);
+    closeModal(); window._otpDone(j);
   } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
+  finally { step(); }
 }
 async function teacherLogin() {
-  if (SRV.on) {
+  const go = $('#t-go'); if (go && go.disabled) return;
+  if (SRV.on || !SRV.ready) {
     const e = $('#err'), un = $('#t-user').value.trim(), pw = $('#t-pass').value;
+    const err = m => { e.textContent = m; e.classList.add('show'); };
+    e.classList.remove('show');
+    if (!un || !pw) return err('أدخل اسم المستخدم وكلمة المرور');
+    const step = btnBusy(go, SRV.ready ? 'جارٍ التحقق...' : 'جارٍ الاتصال بالخادم...');
     try {
-      const r = await J('/api/login', { username: un, password: pw }), j = await r.json().catch(() => ({}));
-      if (!r.ok) { e.textContent = j.error || 'تعذّر تسجيل الدخول'; e.classList.add('show'); return; }
-      if (j.otp && !(await askOtp(j))) return;
-      await afterTeacherLogin();
-    } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
+      if (!SRV.ready) { await SRV.wait; if (!SRV.on) return; step('جارٍ التحقق...'); }
+      // load: الخادم يرجع البيانات مع الموافقة نفسها، فيُفتح النظام بطلب واحد بدل طلبين
+      const r = await J('/api/login', { username: un, password: pw, load: 1 }); let j = await r.json().catch(() => ({}));
+      if (!r.ok) return err(j.error || 'تعذّر تسجيل الدخول');
+      if (j.otp) { step('بانتظار رمز البريد...', true); j = await askOtp(j); if (!j) return; }
+      step('جارٍ فتح النظام...');
+      await afterTeacherLogin(j);
+      setTimeout(() => pkOffer(pw), 1200);
+    } catch (x) { err('تعذّر الاتصال بالخادم — تأكد من الإنترنت وحاول مرة أخرى'); }
+    finally { step(); }
     return;
   }
   const tl = DB.load().teachers || [];
@@ -1046,8 +1109,8 @@ async function teacherLogin() {
   if (!t) { const e = $('#err'); e.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة'; e.classList.add('show'); return; }
   state.teacher = t; state.view = 'teacher'; state.currentSection = 'dashboard'; render();
 }
-async function afterTeacherLogin() {
-  SRV.teacher = true; await srvLoad(); setTimeout(startLive, 0);
+async function afterTeacherLogin(pre) {
+  SRV.teacher = true; await srvLoad(pre); setTimeout(startLive, 0);
   try { sessionStorage.setItem('ct_tab', '1'); localStorage.setItem('ct_tdev', '1'); history.replaceState(null, '', location.pathname + TEACHER_HASH); } catch (x) {}
   state.teacher = (DB.data.teachers || [])[0] || { name: 'المدرّس', username: 'admin' };
   state.view = 'teacher'; state.currentSection = 'dashboard'; render();
@@ -1102,6 +1165,87 @@ async function pwFinish() {
     if (window._pwFromLogin) await afterTeacherLogin();
   } catch (x) { btn.disabled = false; err('تعذّر الاتصال بالخادم'); }
 }
+/* ===== الدخول بالبصمة أو الوجه (للمدرّس) =====
+   البصمة تبقى داخل الجهاز. ct_pk = رقم المفتاح المفعّل على هذا الجهاز (ليس سراً). */
+const PK = {
+  id: () => { try { return localStorage.getItem('ct_pk') || ''; } catch (e) { return ''; } },
+  set: v => { try { v ? localStorage.setItem('ct_pk', v) : localStorage.removeItem('ct_pk'); } catch (e) {} },
+  enc: b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)),
+  txt: s => new TextEncoder().encode(s),
+  can: async () => { try { return !isLab() && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } },
+  phone: () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)),
+  name: () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'آيفون' : /iPad|Macintosh/.test(u) && navigator.maxTouchPoints > 1 ? 'آيباد' : /Android/.test(u) ? 'هاتف أندرويد' : /Windows/.test(u) ? 'حاسبة ويندوز' : 'جهاز'; }
+};
+let _pkBusy = false;
+/* auto: يُطلب تلقائياً عند فتح التطبيق؛ إلغاؤه لا يُظهر خطأ وتبقى كلمة المرور متاحة */
+async function pkLogin(auto) {
+  const id = PK.id(); if (!id || _pkBusy || state.view !== 'teacherLogin') return;
+  _pkBusy = true;
+  const e = $('#err'), err = m => { if (e) { e.textContent = m; e.classList.add('show'); } }; if (e) e.classList.remove('show');
+  const step = btnBusy($('#pk-go'), 'جارٍ الاتصال بالخادم...');
+  try {
+    if (!SRV.ready) await SRV.wait; if (!SRV.on) return;
+    const o = await (await J('/api/passkey', { action: 'loginOptions' })).json();
+    step('ضع بصمتك...', true);
+    const c = await navigator.credentials.get({ publicKey: { challenge: PK.txt(o.challenge), userVerification: 'required', timeout: 60000, allowCredentials: [{ type: 'public-key', id: PK.dec(id), transports: ['internal'] }] } });
+    if (state.view !== 'teacherLogin') return;
+    step('جارٍ فتح النظام...');
+    const r = await J('/api/passkey', { action: 'login', load: 1, id, challenge: o.challenge, clientData: PK.enc(c.response.clientDataJSON), authData: PK.enc(c.response.authenticatorData), sig: PK.enc(c.response.signature) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (j.gone) { PK.set(''); render(); toast(j.error, 'error'); return; } return err(j.error || 'تعذّر الدخول بالبصمة'); }
+    await afterTeacherLogin(j);
+  } catch (x) {
+    if (x && (x.name === 'NotAllowedError' || x.name === 'AbortError')) { if (!auto) err('لم تكتمل البصمة — حاول مرة أخرى أو ادخل بكلمة المرور'); }
+    else err('تعذّر الدخول بالبصمة — ادخل بكلمة المرور');
+  } finally { _pkBusy = false; step(); }
+}
+async function pkRegister(password) {
+  const r = await J('/api/passkey', { action: 'regOptions', password }), o = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(o.error || 'تعذّر التفعيل');
+  const c = await navigator.credentials.create({ publicKey: { challenge: PK.txt(o.challenge), rp: { name: 'منصة مدرّس الحاسوب' }, user: { id: PK.dec(o.user), name: 'admin', displayName: 'المدرّس' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }, attestation: 'none', timeout: 60000 } });
+  const id = PK.enc(c.rawId), pub = c.response.getPublicKey && c.response.getPublicKey(); if (!pub) throw new Error('هذا المتصفح قديم ولا يدعم البصمة — حدّثه ثم حاول');
+  const r2 = await J('/api/passkey', { action: 'register', challenge: o.challenge, id, pub: PK.enc(pub), clientData: PK.enc(c.response.clientDataJSON), authData: PK.enc(c.response.getAuthenticatorData()), name: PK.name() }), j = await r2.json().catch(() => ({}));
+  if (!r2.ok) throw new Error(j.error || 'تعذّر التفعيل');
+  PK.set(id); try { localStorage.removeItem('ct_pk_no'); } catch (e) {}
+}
+const pkErr = x => x && (x.name === 'NotAllowedError' || x.name === 'AbortError') ? 'لم تكتمل البصمة — حاول مرة أخرى' : x instanceof TypeError ? 'تعذّر الاتصال بالخادم' : (x && x.message) || 'تعذّر التفعيل';
+/* بعد أول دخول بكلمة المرور من الهاتف: يُعرض التفعيل مرة واحدة بضغطة (كلمة المرور لا تُحفظ) */
+async function pkOffer(password) {
+  try { if (PK.id() || localStorage.getItem('ct_pk_no') || !PK.phone() || !(await PK.can())) return; } catch (e) { return; }
+  if (state.view !== 'teacher' || $('#modal-root')) return;
+  openModal(`<div class="modal" style="max-width:420px"><div class="modal-head"><h3>${ico('lock')} الدخول بالبصمة</h3></div><div class="modal-body"><p style="margin:0;line-height:1.9">هل تريد فتح المنصة على هذا الهاتف ببصمتك أو وجهك بدل كلمة المرور؟</p><p class="hint mt-8">فعّلها على هاتفك الشخصي فقط: كل من يفتح قفل الهاتف يستطيع الدخول.</p><div class="form-error mt-8" id="pk-err"></div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="pk-no">ليس الآن</button><button class="btn btn-primary" id="pk-yes">تفعيل البصمة</button></div></div>`);
+  $('#pk-no').onclick = () => { password = ''; try { localStorage.setItem('ct_pk_no', '1'); } catch (e) {} closeModal(); toast('يمكنك تفعيلها لاحقاً من الإعدادات', 'info'); };
+  $('#pk-yes').onclick = async () => {
+    const step = btnBusy($('#pk-yes'), 'ضع بصمتك...');
+    try { await pkRegister(password); password = ''; closeModal(); toast('تم تفعيل البصمة ✓ — الدخول القادم ببصمتك', 'success'); }
+    catch (x) { const e = $('#pk-err'); if (e) { e.textContent = pkErr(x); e.classList.add('show'); } } finally { step(); }
+  };
+}
+/* نافذة الإدارة: تفعيل على هذا الجهاز، وقائمة الأجهزة وحذفها */
+async function openPasskeys() {
+  openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>${ico('lock')} الدخول بالبصمة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body" id="pk-body"><div class="row" style="gap:10px"><span class="spin"></span> جارٍ التحميل...</div></div></div>`);
+  let items = [], can = false;
+  try { const r = await J('/api/passkey', { action: 'list' }); if (!r.ok) throw 0; items = (await r.json()).items || []; can = await PK.can(); } catch (e) { const b = $('#pk-body'); if (b) b.textContent = 'تعذّر الاتصال بالخادم'; return; }
+  const me = PK.id(), on = items.some(x => x.id === me), b = $('#pk-body'); if (!b) return;
+  if (me && !on) PK.set('');
+  const day = x => x ? new Date(x).toLocaleDateString('en-GB') : '—';
+  b.innerHTML = `${on ? '<p style="margin-top:0"><b class="text-emerald">✓ البصمة مفعّلة على هذا الجهاز</b></p>' : can ? `<p style="margin-top:0">اكتب كلمة المرور مرة واحدة لتفعيل البصمة أو الوجه على هذا الجهاز.</p><p class="hint">فعّلها على جهازك الشخصي فقط: كل من يفتح قفل الجهاز يستطيع الدخول.</p>
+      <div class="field"><label>كلمة المرور</label><input id="pk-pass" type="password" autocomplete="off"></div><button class="btn btn-primary btn-block" id="pk-add">${ico('lock')} تفعيل على هذا الجهاز</button>` : '<p style="margin-top:0">هذا الجهاز لا يدعم البصمة، أو لم تُضبط فيه بصمة أو قفل شاشة. افتح المنصة من هاتفك وفعّلها منه.</p>'}
+    <div class="form-error mt-8" id="pk-err"></div>
+    ${items.length ? `<h4 style="margin:16px 0 6px">الأجهزة المفعّلة</h4>${items.map((x, i) => `<div class="row between" style="padding:9px 2px;border-bottom:1px solid var(--border)"><div><b>${esc(x.name || 'جهاز')}</b>${x.id === me ? ' <span class="badge badge-emerald">هذا الجهاز</span>' : ''}<br><small class="hint">فُعّل ${day(x.created_at)} · آخر دخول ${day(x.last_used)}</small></div><button class="btn btn-sm btn-ghost text-rose" data-pk="${i}">إلغاء</button></div>`).join('')}` : ''}`;
+  const err = m => { const e = $('#pk-err'); if (e) { e.textContent = m; e.classList.add('show'); } };
+  if ($('#pk-add')) $('#pk-add').onclick = async () => {
+    const pw = $('#pk-pass').value; if (!pw) return err('اكتب كلمة المرور');
+    const step = btnBusy($('#pk-add'), 'ضع بصمتك...');
+    try { await pkRegister(pw); toast('تم تفعيل البصمة ✓', 'success'); openPasskeys(); } catch (x) { err(pkErr(x)); } finally { step(); }
+  };
+  b.querySelectorAll('[data-pk]').forEach(n => n.onclick = async () => {
+    const x = items[+n.dataset.pk];
+    try { const r = await J('/api/passkey', { action: 'remove', id: x.id }); if (!r.ok) throw 0; if (x.id === me) PK.set(''); toast('أُلغي الدخول بالبصمة من هذا الجهاز', 'success'); openPasskeys(); } catch (e) { err('تعذّر الاتصال بالخادم'); }
+  });
+}
 /* نافذة الخروج: خروج عادي، أو خروج ونسيان الحاسبة (حاسبة مشتركة/للطلاب)، أو إخراج كل الأجهزة الأخرى */
 function openLogout() {
   if (!SRV.on) { teacherLogout(); return; }
@@ -1115,7 +1259,7 @@ function openLogout() {
 async function revokeAllDevices() {
   confirmDialog('سيتم إخراجك من كل الحاسبات والمتصفحات الأخرى، وتُنسى كل الحاسبات المتذكَّرة. أي حاسبة غير هذه ستحتاج كلمة المرور ورمز التحقق من بريدك. متابعة؟', async () => {
     try {
-      const r = await J('/api/security', { action: 'revokeAll' }), j = await r.json().catch(() => ({}));
+      const r = await J('/api/security', { action: 'revokeAll', pk: PK.id() }), j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.error || 'تعذّر التنفيذ', 'error'); return; }
       closeModal(); toast('تم إخراج كل الأجهزة الأخرى ✓ — هذه الحاسبة فقط داخلة' + (j.mail ? '، ووصلك إيميل تأكيد' : ''), 'success');
     } catch (e) { toast('تعذّر الاتصال بالخادم', 'error'); }
@@ -1132,7 +1276,7 @@ function teacherLogout(force, forget) {
   // داخل البرنامج المثبّت: الخروج يرجع لشاشة دخول المدرّس، وفي المتصفح يرجع للصفحة الرئيسية
   const inApp = appInstalled() && !isLab();
   try { sessionStorage.removeItem('ct_tab'); sessionStorage.removeItem('ct_sec'); history.replaceState(null, '', location.pathname + (inApp ? TEACHER_HASH : '')); } catch (e) {}
-  if (SRV.on) { J('/api/logout', { forget: !!forget }).catch(() => {}); SRV.teacher = false; if (forget) { try { localStorage.removeItem('ct_tdev'); } catch (e) {} } try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
+  if (SRV.on) { { const pk = forget && PK.id(); if (pk) PK.set(''); (pk ? J('/api/passkey', { action: 'remove', id: pk }).catch(() => {}) : Promise.resolve()).then(() => J('/api/logout', { forget: !!forget })).catch(() => {}); } SRV.teacher = false; if (forget) { try { localStorage.removeItem('ct_tdev'); } catch (e) {} } try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
   state.teacher = null; state.view = inApp ? 'teacherLogin' : 'landing'; render(); }
 
 /* ===== إطار لوحة تحكم المدرّس ===== */
@@ -1165,11 +1309,6 @@ function viewTeacherApp() {
         <div class="side-nav-label">النظام</div>
         ${navBtn('settings', 'settings', 'الإعدادات')}
       </nav>
-      <div class="side-foot">
-        ${appInstalled() ? '' : `<button class="nav-item" onclick="installApp()"><span class="hex">${ico('monitor')}</span> تثبيت على الحاسبة</button>`}
-        <button class="nav-item" onclick="fullBackup()"><span class="hex">${ico('download')}</span> نسخة احتياطية</button>
-        <button class="nav-item logout" onclick="openLogout()"><span class="hex">${ico('logout')}</span> تسجيل الخروج</button>
-      </div>
     </aside>
     <div class="scrim" id="scrim" onclick="closeSidebar()"></div>
     <main class="main-area">
@@ -1191,7 +1330,7 @@ function viewTeacherApp() {
           </div>
           ${Theme.btn()}
           ${syncBadge()}
-          <span class="badge badge-cyan">${d.students.length} طالب</span>
+          <span class="badge badge-cyan n-stu">${d.students.length} طالب</span>
         </div>
       </div></header>
       <div class="content">${teacherSection()}</div>
@@ -1237,7 +1376,29 @@ function withCanon(fn, ctx) {
 })();
 /* ===== الوضع المحمي (Vercel + Neon): المدرّس بكلمة مرور من الخادم، والطالب بكوده فقط ===== */
 const APP_LOGO = 'data:image/png;base64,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';
-const SRV = { on: false, teacher: false };
+// ready: عُرف جواب الخادم. قبله تظهر شاشة الدخول العادية ويمكن الكتابة فيها، والضغط على «دخول» ينتظر الاتصال
+const SRV = { on: false, teacher: false, ready: false, wait: Promise.resolve() };
+/* زر مشغول: يدور ويمنع الضغط مرتين. تعيد دالة تغيّر النص، وبلا نص ترجع الزر كما كان */
+function btnBusy(b, msg) {
+  if (!b) return () => {};
+  const old = b.innerHTML, set = m => { b.innerHTML = '<span class="spin" aria-hidden="true"></span><span role="status">' + esc(m) + '</span>'; };
+  b.disabled = true; b.classList.add('is-busy'); set(msg);
+  const slow = setTimeout(() => { if (b.isConnected && b.disabled) set('الخادم يستيقظ، ثوانٍ قليلة...'); }, 5000);
+  return (m, noHint) => { if (noHint) clearTimeout(slow); if (m) return set(m); clearTimeout(slow); b.disabled = false; b.classList.remove('is-busy'); b.innerHTML = old; };
+}
+/* نافذة انتظار صغيرة: تظهر فقط إذا تأخر الجواب أكثر من ربع ثانية */
+async function withWait(msg, fn) {
+  const o = document.createElement('div'); o.className = 'wait-ov'; o.style.opacity = 0;
+  o.innerHTML = '<div role="status"><span class="spin"></span><span>' + esc(msg) + '</span></div>';
+  document.body.appendChild(o); const h = setTimeout(() => { o.style.opacity = 1; }, 250);
+  try { return await fn(); } finally { clearTimeout(h); o.remove(); }
+}
+/* قاعدة البيانات تنام بعد دقائق من الخمول: عند لمس خانة الدخول نوقظها أثناء الكتابة */
+let _warmAt = Date.now();
+document.addEventListener('focusin', e => {
+  if (!e.target || !/^(t-user|t-pass|st-code)$/.test(e.target.id) || !SRV.on || Date.now() - _warmAt < 200000) return;
+  _warmAt = Date.now(); fetch('/api/student/pulse', { cache: 'no-store' }).catch(() => {});
+});
 const J = (u, body, method = 'POST') => fetch(u, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
 let _pushT = null, _pending = false, _inflight = false, _again = false;
 DB.known = new Set();
@@ -1344,12 +1505,13 @@ function openReloginModal() {
       <div class="field"><label>اسم المستخدم</label><input id="rl-user" autocomplete="off"></div>
       <div class="field"><label>كلمة المرور</label><input id="rl-pass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')doRelogin()"></div>
     </div>
-    <div class="modal-foot"><button class="btn btn-primary" onclick="doRelogin()">${ico('check')} دخول ورفع التعديلات</button></div></div>`);
+    <div class="modal-foot"><button class="btn btn-primary" id="rl-go" onclick="doRelogin()">${ico('check')} دخول ورفع التعديلات</button></div></div>`);
   $('#modal-root').onclick = null;
   setTimeout(() => $('#rl-user')?.focus(), 40);
 }
 async function doRelogin() {
   const e = $('#rl-err');
+  const go = $('#rl-go'); if (go && go.disabled) return; const step = btnBusy(go, 'جارٍ التحقق...');
   try {
     const r = await J('/api/login', { username: $('#rl-user').value.trim(), password: $('#rl-pass').value }), j = await r.json().catch(() => ({}));
     if (!r.ok) { e.textContent = j.error || 'تعذّر الدخول'; e.classList.add('show'); return; }
@@ -1357,8 +1519,9 @@ async function doRelogin() {
     SRV.teacher = true; try { sessionStorage.setItem('ct_tab', '1'); } catch (x) {}
     closeModal(); DB.saveLocal(); toast('تم الدخول — جارٍ رفع التعديلات', 'success');
   } catch (x) { e.textContent = 'تعذّر الاتصال بالخادم'; e.classList.add('show'); }
+  finally { step(); }
 }
-async function srvLoad() {
+async function srvLoad(pre) {
   // تعديلات على هذا الجهاز لم تصل للخادم (انقطاع أو انتهاء جلسة): تُرفع أولاً ولا تُستبدل
   if (isDirty()) {
     let local = null; try { local = JSON.parse(localStorage.getItem(DB.KEY)); } catch (e) {}
@@ -1368,8 +1531,8 @@ async function srvLoad() {
       return;
     }
   }
-  const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw new Error('load');
-  const j = await r.json();
+  let j = pre && Number.isInteger(pre.ver) && 'data' in pre ? pre : null;
+  if (!j) { const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw new Error('load'); j = await r.json(); }
   setVer(j.ver || 0);
   if (j.data && Array.isArray(j.data.teachers)) {
     DB._mute = true;
@@ -1453,9 +1616,12 @@ async function srvPollResults() {
     }
   } catch (e) {}
 }
-async function initServer() {
+function initServer() { return SRV.wait = initServer0().finally(() => { SRV.ready = true; if (!SRV.on && (state.view === 'teacherLogin' || state.view === 'landing')) render(); }); }
+async function initServer0() {
   try {
-    const j = await (await fetch('/api/session', { cache: 'no-store' })).json();
+    // انقطاع الشبكة: تُعاد المحاولة كل 3 ثوانٍ ولا تتحول الصفحة إلى الوضع المحلي
+    let r0; for (let n = 0; !r0; n++) { try { r0 = await fetch('/api/session', { cache: 'no-store' }); } catch (e) { if (!/^http/.test(location.protocol)) throw e; if (!n) toast('لا يوجد اتصال بالخادم — نحاول الاتصال...', 'error'); await new Promise(r => setTimeout(r, 3000)); } }
+    const j = await r0.json();
     SRV.on = !!j.configured; SRV.teacher = !!j.teacher;
     if (!SRV.on) return;
     if (SRV.teacher) {
@@ -1470,7 +1636,7 @@ async function initServer() {
         state.view = 'teacher'; restoreSection();
       }
     }
-    setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); render(); if (liveWanted()) startLive();
+    setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); if (state.view !== 'teacherLogin' && state.view !== 'landing') render(); /* شاشة الدخول لا تُرسم من جديد: لا يُمسح ما كُتب */ if (liveWanted()) startLive();
   } catch (e) {}
 }
 function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
@@ -4198,6 +4364,7 @@ function secSettings() {
     <div class="field"><label>اسم المدرّس</label><input id="set-tname" value="${esc(t.name)}"></div>
     <button class="btn btn-primary" onclick="saveSettings()">${ico('check')} حفظ التغييرات</button>
   </div>
+  ${SRV.on && !isLab() ? `<div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('lock')} الدخول بالبصمة</h3><p class="hint mb-16">افتح المنصة من هاتفك ببصمتك أو وجهك بدل كلمة المرور. البصمة لا تغادر الهاتف.</p><button class="btn btn-secondary" onclick="openPasskeys()">${ico('lock')} تفعيل أو إدارة البصمة</button></div>` : ''}
   ${SRV.on ? `<div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('lock')} كلمة المرور</h3><p class="hint">اسم المستخدم وكلمة المرور محفوظان في إعدادات Vercel (المتغيران TEACHER_USERNAME وTEACHER_PASSWORD). غيّرها من هناك ثم أعد النشر، وستُغلق كل الجلسات المفتوحة تلقائياً.</p></div>` : `<div class="card cut-sm mb-16"><h3 style="margin-bottom:14px">${ico('lock')} تغيير كلمة المرور</h3>
     <div class="field"><label>كلمة المرور الحالية</label><input id="set-old" type="password"></div>
     <div class="field"><label>كلمة المرور الجديدة</label><input id="set-new" type="password"></div>
@@ -4427,8 +4594,11 @@ async function studentEnter(pre) {
   const err = m => { if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
   const code = normCode(pre || ($('#st-code') || {}).value || '');
   if (!code) { err('يرجى إدخال كود الطالب'); return; }
-  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحقق...'; }
+  if (btn && btn.disabled) return;
+  if (e) e.classList.remove('show');
+  const step = btnBusy(btn, SRV.ready ? 'جارٍ التحقق...' : 'جارٍ الاتصال بالخادم...');
   try {
+    if (!SRV.ready && !pre) { await SRV.wait; step('جارٍ التحقق...'); }
     if (SRV.on) {
       const r = await J('/api/student/login', { code }); const j = await r.json().catch(() => ({}));
       if (!r.ok) { err(j.error || 'تعذّر الدخول'); return; }
@@ -4447,7 +4617,7 @@ async function studentEnter(pre) {
     stuLockNav();
     render();
   } catch (x) { err('تعذّر الاتصال بالخادم'); }
-  finally { const b = $('#st-go'); if (b) { b.disabled = false; b.textContent = 'دخول'; } }
+  finally { step(); }
 }
 async function studentRefresh() {
   const u = state.stu; if (!u) return;
@@ -4512,7 +4682,7 @@ async function stuReview(examId) {
   const u = state.stu; if (!u) return;
   let j;
   if (SRV.on && !state.stuPreview) {
-    const r = await J('/api/student/review', { code: u.code, examId }); j = await r.json().catch(() => ({}));
+    const r = await withWait('جارٍ تحميل الإجابات...', () => J('/api/student/review', { code: u.code, examId })); j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.error || 'تعذّر عرض الإجابات', 'error'); return; }
   } else {
     const d = DB.load(), ex = d.exams.find(e => e.id === examId), r0 = (d.results || []).find(x => x.examId === examId && x.studentId === u.student.id);
@@ -4528,7 +4698,7 @@ async function stuReview(examId) {
 }
 async function stuOpenGrades() {
   const u = state.stu; if (!u) return;
-  if (SRV.on && !state.stuPreview) return srvShowGrades(u.code, m => toast(m, 'error'));
+  if (SRV.on && !state.stuPreview) return withWait('جارٍ تحميل الدرجات...', () => srvShowGrades(u.code, m => toast(m, 'error')));
   await studentRefresh();
   if (state.stu.exams.length && state.stu.lockDuringExam) { toast('تم تفعيل اختبار لك الآن — ادخل الاختبار أولاً', 'info'); return; }
   if (!state.stu.gradesOn) { toast('معاينة الدرجات مخفية حالياً من قبل المدرس', 'info'); return; }
@@ -4611,7 +4781,7 @@ async function srvSubmit(auto = false, retry = false) {
   } catch (e) { again(); }
 }
 function startExam(examId) {
-  if (SRV.on && !state.isPreview) return srvStartExam(examId);
+  if (SRV.on && !state.isPreview) return withWait('جارٍ فتح الاختبار...', () => srvStartExam(examId));
   const d = DB.load();
   const err = m => { const e = $('#err'); if (e) { e.textContent = m; e.classList.add('show'); } else toast(m, 'error'); };
   const sc = ($('#st-code') ? $('#st-code').value : (state.pendingCode || '')).trim().toUpperCase();
@@ -4879,7 +5049,7 @@ function confirmSubmitExam() {
 }
 function submitExam(auto = false) {
   stopExamTimer();
-  if (SRV.on && !state.isPreview) return srvSubmit(auto);
+  if (SRV.on && !state.isPreview) return withWait('جارٍ تسليم إجاباتك...', () => srvSubmit(auto));
   const { exam, questions } = state.activeExam;
   const ans = state.answers;
   let score = 0;
@@ -4989,6 +5159,7 @@ function safeInitApp() {
     else if (c) state.view = 'booting';
     render();
     initServer().then(async () => {
+      if (state.view === 'teacherLogin' && PK.id()) return pkLogin(true); // فتح التطبيق: تُطلب البصمة مباشرة
       if (state.view !== 'booting') return;
       if (isT) { state.view = 'teacherLogin'; render(); return; }
       // إعادة تحميل صفحة الطالب: يبقى داخل بكوده في نفس التبويب
