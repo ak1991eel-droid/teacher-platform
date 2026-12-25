@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-25.8">
+<meta name="build" content="2026-12-25.9">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -320,6 +320,15 @@ tbody tr:hover{background:var(--surface2)}
 .timer-box.urgent{background:rgba(225,29,72,.12);border-color:var(--rose);color:var(--rose);animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.65}}
 /* درجة كُتبت بأداة «تكملة حسب النظري»: لون خفيف على الشاشة فقط، لا يظهر في الطباعة */
+/* المجموع والمعدل والنتيجة: ناجح أسود، راسب (أقل من النصف) أحمر — على الشاشة وفي الطباعة */
+.grade-sheet td .tot-ok{color:var(--txt);font-weight:800}
+.grade-sheet td .tot-no,.tot-no{color:#dc2626;font-weight:800}
+.pd-table td .tot-ok{color:#000;font-weight:700}.pd-table td .tot-no{color:#c00;font-weight:700}
+.rep h4{margin:18px 0 8px}.rep table{width:100%;border-collapse:collapse}.rep .lv1 td:first-child{padding-right:26px}.rep .lv2 td:first-child{padding-right:42px}.rep .par td{font-weight:800;background:var(--surface2)}
+.rep-tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}.rep-tiles>div{border:1px solid var(--border);border-radius:12px;padding:10px 6px;text-align:center}.rep-tiles b{display:block;font-size:1.5rem;line-height:1.3}.rep-tiles small{color:var(--muted)}
+.rep details{border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin-top:10px}.rep summary{cursor:pointer;font-weight:700}.rep .miss{color:#b45309;font-weight:700}
+@media(max-width:640px){.rep-tiles{grid-template-columns:repeat(3,1fr)}#rep-body th,#rep-body td{padding:8px 5px;font-size:.84rem}#rep-body .table-wrap table{min-width:0}#rep-body .lv1 td:first-child{padding-right:16px}}
+.print-doc.rep{color:#111}.print-doc.rep .rep-tiles>div{border-color:#94a3b8}.print-doc.rep .rep-tiles small{color:#333}.print-doc.rep table{font-size:13px;margin-bottom:6px}.print-doc.rep th{background:#1e3a8a;color:#fff;padding:4px 6px;border:1px solid #1e3a8a}.print-doc.rep td{padding:3px 8px;border:1px solid #94a3b8;text-align:center;color:#111}.print-doc.rep td.nm{text-align:right}.print-doc.rep .par td{background:#eef2ff}.print-doc.rep td.tot-no{color:#c00}.print-doc.rep tr{break-inside:avoid}.print-doc.rep h4{break-after:avoid}
 .cell-input.cell-auto{background:rgba(124,58,237,.1);border-style:dashed}
 .fl-new{background:rgba(5,150,105,.12)}
 #fl-foot .btn-primary{white-space:normal;line-height:1.5;min-width:0}
@@ -487,7 +496,7 @@ tbody tr:hover{background:var(--surface2)}
 .pd-table thead tr th:first-child{border-right-color:#1e3a8a}.pd-table thead tr th:last-child{border-left-color:#1e3a8a}
 .pd-table th small{font-size:14px!important;line-height:1}
 .pd-table th br{display:none}
-.pd-table th small{margin-right:4px}
+.pd-table th small{margin-right:6px;unicode-bidi:isolate;display:inline-block}
 .pd-table td:nth-child(2){font-size:16px;font-weight:700;text-align:right;white-space:nowrap}
 .pd-table th,.pd-table td{white-space:nowrap}
 .pd-table td{padding:1px 4px;line-height:1.2;border:1.5px solid #94a3b8;text-align:center;color:#111}
@@ -3683,6 +3692,8 @@ function saveOral(id) {
 function delOral(id) { confirmDialog('حذف هذه الدرجة؟', () => { const d = DB.load(); d.oralGrades = d.oralGrades.filter(o => o.id !== id); DB.save(d); toast('تم الحذف', 'success'); render(); }, 'حذف'); }
 
 /* ===== سجل الدرجات القابل للتخصيص (متعدد المستويات) ===== */
+/* لون المجموع: أقل من نصف الدرجة العظمى = راسب */
+const totHtml = (v, max, txt) => `<span class="${+max > 0 && +v < +max / 2 ? 'tot-no' : 'tot-ok'}">${esc(txt === undefined ? v : txt)}</span>`;
 function secGrades() {
   const d = DB.load(); const { columns, cells, result } = gradeSheet();
   const studs = gradesStudents();
@@ -3722,7 +3733,7 @@ function secGrades() {
       <span class="badge badge-gray">الطلاب: ${studs.length}</span>
       <span class="badge ${avg >= 50 ? 'badge-emerald' : 'badge-rose'}">المتوسط: ${avg}${rt === 'sum' ? '' : '%'}</span>
       <span class="badge ${pass === res.length && res.length ? 'badge-emerald' : 'badge-gray'}">الناجحون: ${pass}/${res.length}</span>
-    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-secondary" onclick="openFill()">${ico('calc')} تكملة حسب النظري</button>${flLast(d) ? `<button class="btn btn-ghost" onclick="flUndo()">${ico('clock')} تراجع عن التكملة</button>` : ''}<button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
+    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-secondary" onclick="openFill()">${ico('calc')} تكملة حسب النظري</button><button class="btn btn-secondary" onclick="openRep()">${ico('barChart')} تقرير شامل</button>${flLast(d) ? `<button class="btn btn-ghost" onclick="flUndo()">${ico('clock')} تراجع عن التكملة</button>` : ''}<button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
   <div class="table-wrap"><table class="grade-sheet"><thead>
     ${headerRows.map((rCells, rIdx) => `<tr>
       ${rIdx === 0 ? `<th class="th-idx" rowspan="${depth}">#<br><button class="hd-gear" title="إعدادات الأعمدة والنتيجة والأعمدة المخفية" onclick="state.hdr=false;openColumnsManager()">⚙</button></th><th class="th-name" rowspan="${depth}">الطالب</th>` : ''}
@@ -3741,15 +3752,15 @@ function secGrades() {
     return `<tr><td>${i + 1}</td><td class="td-name"><b>${esc(s.name)}</b><small>${cls ? esc(cls.name) + (cls.section ? ' - ' + esc(cls.section) : '') : ''}</small></td>${dataCols.map(dc => {
       if (dc.type === 'subtotal') {
         const sub = evalColScore(dc.col, erow);
-        return `<td class="td-subtotal"${sub.has ? '' : ' title="يظهر بعد تعبئة كل الخانات"'}>${sub.has ? sub.val : '—'}</td>`;
+        return `<td class="td-subtotal"${sub.has ? '' : ' title="يظهر بعد تعبئة كل الخانات"'}>${sub.has ? totHtml(sub.val, getColMax(dc.col)) : '—'}</td>`;
       }
       const c = dc.col;
       const v = row[c.id]; const has = v !== undefined && v !== null && v !== '';
       if (c.hidden) return `<td class="text-muted" title="الدرجة مخفية">•••</td>`;
-      if (c.calc) return `<td class="td-calc${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? esc(v) : '—'}</td>`;
+      if (c.calc) return `<td class="td-calc" data-sid="${s.id}" data-cid="${c.id}" title="${c.calc.type === 'avg' ? 'معدل' : 'مجموع'} محسوب تلقائياً">${has ? totHtml(v, c.max) : '—'}</td>`;
       const bh = bd && bc === c.id && has && !isNaN(+v) ? `<small class="bh-ded" dir="ltr" title="خصم السلوك">−${bd} = ${erow[c.id]}</small>` : '';
       return `<td><input type="text" inputmode="numeric" autocomplete="off" maxlength="4" title="اكتب الدرجة (عدد صحيح من 0 إلى ${c.max})" onkeydown="gradeKey(event,this)" oninput="gradeInput(this)" onfocus="this._dot=false" class="cell-input${result.hl && has && +v < (+c.max || 0) / 2 ? ' cell-fail' : ''}${has && flM.has(s.id + '|' + c.id + '|' + v) ? ' cell-auto' : ''}" data-sid="${s.id}" data-cid="${c.id}" value="${has ? esc(v) : ''}" onchange="saveCell(this)" placeholder="—">${bh}</td>`;
-    }).join('')}${result.show ? `<td class="td-res"${r.has ? '' : ' title="يظهر بعد تعبئة كل خانات الطالب"'}><b class="${r.has ? (r.avg >= 50 ? 'text-emerald' : 'text-rose') : ''}">${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
+    }).join('')}${result.show ? `<td class="td-res"${r.has ? '' : ' title="يظهر بعد تعبئة كل خانات الطالب"'}><b>${r.has ? totHtml(r.avg, 100, rt === 'sum' ? r.sum : r.avg + '%') : '—'}</b>${r.ded ? `<small class="bh-ded" title="خصم السلوك">سلوك <span dir="ltr">−${r.ded}</span></small>` : ''}</td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>`}`;
 }
 
@@ -3781,7 +3792,7 @@ function flGroup(d, srcId) {
   const all = flCols(d), ids = new Set(own.map(c => c.id)), cols = all.filter(c => ids.has(c.id) && c.max > 0);
   // اسم قصير: آخر جزء فقط، ويُضاف ما قبله إذا تكرر
   const last = c => c.name.split(' › ').pop(); cols.forEach(c => { c.short = cols.filter(x => last(x) === last(c)).length > 1 ? c.name.split(' › ').slice(-2).join(' › ') : last(c); });
-  return { src, cols, name: k >= 0 ? path[k].name : '', full: path.slice(0, k + 1).map(c => c.name).join(' › ') };
+  return { src, cols, node: k >= 0 ? path[k] : null, name: k >= 0 ? path[k].name : '', full: path.slice(0, k + 1).map(c => c.name).join(' › ') };
 }
 /* الأشهر/الفصول التي فيها عمود نظري */
 function flGroups(d) {
@@ -3888,6 +3899,54 @@ function flUndo() {
   }, 'تراجع');
 }
 function flMarks(d) { const m = new Set(); (d.fillLog || []).filter(x => x.reg === flReg()).forEach(x => x.cells.forEach(([s, c, v]) => m.add(s + '|' + c + '|' + v))); return m; }
+
+/* ===== التقرير الشامل: ناجح / راسب / لم يمتحن =====
+   لشهر واحد أو للسجل كله، ولمرحلة أو شعبة أو الكل. قراءة فقط.
+   لم يمتحن = خانة فارغة واحدة أو أكثر (الصفر درجة وليس غياباً). ناجح = نصف الدرجة العظمى فأكثر. */
+function repData(d, R) {
+  const g = flGroups(d).find(x => x.node && x.src.id === R.src), roots = g ? g.node.children : (d.grades || {}).columns || [], cells = (d.grades || {}).cells || {};
+  const leaves = c => colHasChildren(c) ? c.children.flatMap(leaves) : c.calc || !(+c.max > 0) ? [] : [c], items = [];
+  const walk = (ns, lv) => ns.forEach(c => { const l = leaves(c); if (!l.length) return; items.push({ name: c.name, lv, par: colHasChildren(c), leaves: l }); if (colHasChildren(c)) walk(c.children, lv + 1); }); walk(roots, 0);
+  const all = roots.flatMap(leaves), studs = (R.stage ? flStudents(d, R) : sortStud(d.students.filter(s => d.classes.some(c => c.id === s.classId))));
+  const cls = id => { const c = d.classes.find(x => x.id === id); return c ? c.name + (c.section ? ' - ' + c.section : '') : ''; };
+  const judge = (ls, row) => { const miss = ls.filter(c => flBlank(row[c.id]) || isNaN(+row[c.id])); const max = ls.reduce((a, c) => a + +c.max, 0), sum = Math.round(ls.reduce((a, c) => a + (miss.includes(c) ? 0 : clamp(+row[c.id], 0, +c.max)), 0) * 100) / 100; return { miss, max, sum, st: miss.length ? 2 : sum >= max / 2 ? 0 : 1 }; };
+  const rows = studs.map(s => {
+    const row = effRow(s.id, cells[s.id]) || {}, j = judge(all, row);
+    if (!g) { const r = studentResult(s.id); if (!j.miss.length && r.has) { j.st = r.avg >= 50 ? 0 : 1; j.sum = r.sum; } }
+    return { s, row, cls: cls(s.classId), cid: s.classId, ...j };
+  });
+  const cnt = l => { const p = l.filter(r => r.st === 0).length, f = l.filter(r => r.st === 1).length; return { n: l.length, p, f, m: l.length - p - f, rate: p + f ? Math.round(p / (p + f) * 100) : null }; };
+  items.forEach(it => { const js = rows.map(r => judge(it.leaves, r.row)); it.max = it.leaves.reduce((a, c) => a + +c.max, 0); it.p = js.filter(x => x.st === 0).length; it.f = js.filter(x => x.st === 1).length; it.m = js.length - it.p - it.f; it.names = rows.filter((r, i) => js[i].st === 2).map(r => r.s.name); });
+  const by = sortCls(d.classes.filter(c => rows.some(r => r.cid === c.id))).map(c => ({ name: cls(c.id), ...cnt(rows.filter(r => r.cid === c.id)) }));
+  return { g, items, rows, by, tot: cnt(rows), none: rows.filter(r => all.length && r.miss.length === all.length).length, max: all.reduce((a, c) => a + +c.max, 0), scope: (R.stage || 'كل المراحل') + (R.sec ? ' - ' + R.sec : '') + ' · ' + (g ? g.label : 'كل السجل') };
+}
+function repBody(D, full) {
+  const pc = v => v === null ? '—' : v + '%', no = v => `<td class="${v ? 'tot-no' : ''}">${v}</td>`, ms = v => `<td class="${v ? 'miss' : ''}">${v}</td>`;
+  const F = D.rows.filter(r => r.st === 1).sort((a, b) => a.sum - b.sum), M = D.rows.filter(r => r.st === 2), wrap = h => full ? h : `<div class="table-wrap">${h}</div>`;
+  const fail = `<table><thead><tr><th>ت</th><th>الطالب</th><th>الصف</th><th>المجموع (${D.max})</th></tr></thead><tbody>${F.map((r, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(r.s.name)}</td><td>${esc(r.cls)}</td><td class="tot-no">${r.sum}</td></tr>`).join('')}</tbody></table>`;
+  const miss = `<table><thead><tr><th>ت</th><th>الطالب</th><th>الصف</th><th>لم يمتحن</th></tr></thead><tbody>${M.map((r, i) => { const all = D.items.filter(x => !x.par).length === r.miss.length; const nm = r.miss.map(c => { const g = D.g ? '' : (flSrcs(DB.load()).find(x => x.id === c.id) || {}).name; return g ? g.split(' › ').slice(-2).join(' › ') : c.name; }); return `<tr><td>${i + 1}</td><td class="nm">${esc(r.s.name)}</td><td>${esc(r.cls)}</td><td class="miss">${all ? 'كل الأعمدة' : esc(nm.join('، '))}</td></tr>`; }).join('')}</tbody></table>`;
+  const box = (t, n, h) => !n ? '' : full ? `<h4>${t} (${n})</h4>${h}` : `<details><summary>${t} (${n})</summary><div class="table-wrap mt-8" style="max-height:320px;overflow:auto">${h}</div></details>`;
+  return `<div class="rep-tiles"><div><small>الطلاب</small><b>${D.tot.n}</b></div><div><small>ناجح</small><b>${D.tot.p}</b></div><div><small>راسب</small><b class="tot-no">${D.tot.f}</b></div><div><small>لم يمتحن</small><b class="miss">${D.tot.m}</b></div><div><small>نسبة النجاح</small><b>${pc(D.tot.rate)}</b></div></div>
+    <p class="hint mt-8">«لم يمتحن» = تنقصه درجة واحدة أو أكثر${D.none ? `، منهم ${D.none} بلا أي درجة` : ''}. نسبة النجاح من الذين اكتملت درجاتهم.</p>
+    <h4>حسب الأعمدة</h4>${wrap(`<table><thead><tr><th>العمود</th><th>ناجح</th><th>راسب</th><th>لم يمتحن</th></tr></thead><tbody>${D.items.map(x => `<tr class="lv${Math.min(x.lv, 2)}${x.par ? ' par' : ''}" ${x.names.length && !full ? `title="لم يمتحن: ${esc(x.names.slice(0, 40).join('، '))}"` : ''}><td class="nm">${esc(x.name)} <small>(${x.max})</small></td><td>${x.p}</td>${no(x.f)}${ms(x.m)}</tr>`).join('')}</tbody></table>`)}
+    ${D.by.length > 1 ? `<h4>حسب الشعب</h4>${wrap(`<table><thead><tr><th>الصف</th><th>الطلاب</th><th>ناجح</th><th>راسب</th><th>لم يمتحن</th><th>نسبة النجاح</th></tr></thead><tbody>${D.by.map(x => `<tr><td class="nm">${esc(x.name)}</td><td>${x.n}</td><td>${x.p}</td>${no(x.f)}${ms(x.m)}<td>${pc(x.rate)}</td></tr>`).join('')}</tbody></table>`)}` : ''}
+    ${box('أسماء الراسبين', F.length, fail)}${box('أسماء الذين لم يمتحنوا', M.length, miss)}`;
+}
+function openRep() {
+  const d = DB.load(), cells = (d.grades || {}).cells || {}, gs = flGroups(d).filter(g => g.node);
+  if (!getAllLeafCols((d.grades || {}).columns || []).some(c => !c.calc)) { toast('لا توجد أعمدة درجات في هذا السجل', 'info'); return; }
+  const used = gs.filter(g => Object.values(cells).some(r => g.src.ids.some(i => !flBlank(r[i])))), g = used[used.length - 1] || gs[0]; // آخر شهر فيه درجات
+  state.rep = { src: g ? g.src.id : '', stage: state.gradesStage || '', sec: state.gradesStage ? state.gradesSection || '' : '' };
+  openModal('<div class="modal lg"><div class="modal-head"><h3>' + ico('barChart') + ' التقرير الشامل</h3><button class="modal-close" onclick="closeModal()">' + ico('x') + '</button></div><div class="modal-body rep" id="rep-body"></div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إغلاق</button><button class="btn btn-primary" onclick="closeModal();printTemplate(\'gradeRep\',\'\')">' + ico('printer') + ' طباعة التقرير</button></div></div>');
+  repDraw();
+}
+function repSet(k, v) { state.rep[k] = v; if (k === 'stage') state.rep.sec = ''; repDraw(); }
+function repDraw() {
+  const R = state.rep, d = DB.load(), b = $('#rep-body'); if (!b) return;
+  const gs = flGroups(d).filter(g => g.node), opt = (v, cur, l) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  b.innerHTML = `<div class="fl-top"><div class="field"><label>المرحلة</label><select id="rep-stage" onchange="repSet('stage',this.value)">${opt('', R.stage, 'كل المراحل')}${distinctStages().map(s => opt(s, R.stage, s)).join('')}</select></div><div class="field"><label>الشعبة</label><select id="rep-sec" ${R.stage ? '' : 'disabled'} onchange="repSet('sec',this.value)">${opt('', R.sec, 'كل الشعب')}${(R.stage ? flSecs(d, R.stage) : []).map(s => opt(s, R.sec, s)).join('')}</select></div></div>
+    ${gs.length ? `<div class="chip-row mt-16">${gs.map(g => `<button class="chip ${g.src.id === R.src ? 'chip-on' : ''}" onclick="repSet('src','${g.src.id}')">${esc(g.label)}</button>`).join('')}<button class="chip ${R.src ? '' : 'chip-on'}" onclick="repSet('src','')">كل السجل</button></div>` : ''}${repBody(repData(d, R), false)}`;
+}
 
 function exportGradesCSV() {
   const d = DB.load(); const { columns, cells, result } = gradeSheet();
@@ -4257,7 +4316,7 @@ function saveCell(inp) {
   else if (/^\d+$/.test(raw)) { const col = getAllLeafCols(d.grades.columns).find(c => c.id === cid), mx = col ? +col.max : 100; if (+raw > mx) toast('الدرجة أكبر من الدرجة العظمى (' + mx + ') — سُجّلت ' + mx, 'error'); row[cid] = clamp(+raw, 0, mx); inp.value = row[cid]; }
   else if (raw !== String(row[cid] ?? '')) { inp.value = row[cid] ?? ''; toast('الدرجة عدد صحيح فقط', 'error'); return; }
   DB.save(d);
-  $$(`.td-calc[data-sid="${sid}"]`).forEach(td => { const v = (d.grades.cells[sid] || {})[td.dataset.cid]; td.textContent = v === undefined ? '—' : v; });
+  $$(`.td-calc[data-sid="${sid}"]`).forEach(td => { const v = (d.grades.cells[sid] || {})[td.dataset.cid]; const c = findColNode(d.grades.columns, td.dataset.cid); td.innerHTML = v === undefined ? '—' : totHtml(v, c && c.node.max); });
 }
 function saveCells() {
   const d = DB.load();
@@ -4482,6 +4541,7 @@ function secReports() {
 
   return `<div class="page-head">
     <div class="ttl-row"><div class="page-head-ico">${ico('trending', 'lg')}</div><div><h2>التقارير والنسب الإحصائية</h2><div class="desc">تحليل شامل لنتائج الدرجات ونسب النجاح والحضور</div></div></div>
+    <button class="btn btn-primary" onclick="setSection('grades');openRep()">${ico('barChart')} التقرير الشامل: ناجح / راسب / لم يمتحن</button>
   </div>
   <div class="stat-grid">
     <div class="stat-tile cut-sm"><span class="ico">${ico('barChart')}</span><div class="lab">المتوسط العام</div><div class="num">${overallAvg}<span style="font-size:1rem">%</span></div></div>
@@ -4581,12 +4641,13 @@ try { state.printOrient = localStorage.getItem('ct_orient') || 'auto'; } catch (
 function printTemplate(tab, cls) { state.printTab = tab; state.printClass = cls || ''; state.view = 'print'; render(); window.scrollTo(0, 0); setTimeout(fitPrint, 30); }
 /* احتواء تلقائي: يختار اتجاه الورقة (طولي/عرضي) ويصغّر الجدول ليتسع في صفحة A4 واحدة */
 /* بيانات ترويسة وتذييل ورقة سجل الدرجات — عدّلها من هنا */
-const PRINT_INFO = { admin: 'إدارة مدرسة', school: 'إعدادية الزهد للبنين', title: 'سجل الدرجات', year: '2026-2027', teacher: 'عقيل جاسم زينل', principal: 'فيصل سعيد' };
+const PRINT_INFO = { admin: 'إدارة مدرسة', school: 'إعدادية الزاهد للبنين', title: 'سجل الدرجات', year: '2026-2027', teacher: 'عقيل جاسم زينل', principal: 'فيصل سعيد' };
 function fitPrint() {
   /* احتواء تلقائي بلا تصغير: حجم الخط ثابت (14px للنص و16px للأسماء) — يُضغط الحشو ويُختار اتجاه الورقة ثم تُمدّد الصفوف لملء الصفحة */
   const st = document.getElementById('print-fit'), tb = document.querySelector('.print-doc .pd-table');
   const o = state.printTab === 'cards' ? 'portrait' : (state.printOrient || 'auto');
   if (!st) return;
+  if (state.printTab === 'gradeRep') { st.textContent = `@page{size:A4 ${o === 'landscape' ? 'landscape' : 'portrait'};margin:11mm}@media screen{.print-doc{max-width:${o === 'landscape' ? 1100 : 840}px}}@media print{.print-doc{max-width:none!important;padding:0!important}}`; return; }
   if (!tb) { st.textContent = o === 'landscape' ? '@page{size:A4 landscape;margin:0}@media screen{.print-doc{max-width:1100px}}' : ''; return; }
   const hf = [...document.querySelectorAll('.print-doc .pd-hd,.print-doc .pd-ft')].reduce((a, e) => a + e.offsetHeight, 0) + (document.querySelector('.print-doc .pd-hd') ? 24 : 0);
   const old = tb.style.width; tb.style.width = 'max-content';
@@ -4609,7 +4670,7 @@ window.addEventListener('resize', () => { if (typeof xlDraw === 'function') xlDr
 function backToTeacher() { state.view = 'teacher'; render(); }
 function viewPrint() {
   const d = DB.load(); const t = state.teacher || d.teachers[0];
-  const titles = { studentAffairs: 'سجل شؤون الطلاب', oral: 'السجل الشفهي', affairs: 'السجل الخاص', grades: (state.regKey || 'grades') !== 'grades' ? regName() : 'ورقة الدرجات', results: 'نتائج الاختبارات', attendance: 'الحضور والغياب', cards: 'بطاقات دخول الطلاب' };
+  const titles = { studentAffairs: 'سجل شؤون الطلاب', oral: 'السجل الشفهي', affairs: 'السجل الخاص', grades: (state.regKey || 'grades') !== 'grades' ? regName() : 'ورقة الدرجات', results: 'نتائج الاختبارات', attendance: 'الحضور والغياب', cards: 'بطاقات دخول الطلاب', gradeRep: 'التقرير الشامل' };
   return `<div class="print-wrap"><style id="print-fit"></style>
     <div class="print-toolbar"><button class="btn btn-ghost btn-sm" onclick="backToTeacher()">رجوع للوحة</button><div class="print-tt">${titles[state.printTab] || ''}</div><div class="row" style="gap:8px;flex-wrap:wrap">${state.printTab === 'cards' ? '' : `<div class="row" style="gap:0;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden">${[['auto', 'تلقائي'], ['portrait', '▯ عمودي'], ['landscape', '▭ أفقي']].map(([k, t]) => `<button class="btn btn-sm ${(state.printOrient || 'auto') === k ? 'btn-primary' : 'btn-ghost'}" style="border-radius:0" onclick="setPrintOrient('${k}')">${t}</button>`).join('')}</div>`}<button class="btn btn-primary btn-sm" onclick="window.print()">${ico('printer')} طباعة A4</button></div></div>
     ${printDocFor(state.printTab, state.printClass, t, d)}
@@ -4625,6 +4686,10 @@ function printDocFor(tab, cls, t, d) {
   const ofClass = sid => { const s = d.students.find(x => x.id === sid); return !cls || !s || s.classId === cls; };
   let body = '';
 
+  if (tab === 'gradeRep') {
+    const D = repData(d, state.rep || {});
+    return `<div class="print-doc rep"><div class="pd-hd"><div class="r"><div>${esc(PRINT_INFO.admin)}</div><div>${esc(PRINT_INFO.school)}</div></div><div class="c"><div>التقرير الشامل${(state.regKey || 'grades') !== 'grades' ? ' — ' + esc(regName()) : ''}</div><div>السنة الدراسية ${esc(PRINT_INFO.year)}</div></div><div class="l"><div>${esc(D.scope)}</div><div>${new Date().toLocaleDateString('en-GB')}</div></div></div>${repBody(D, true)}<div class="pd-ft"><div>المدرّس: ${esc(PRINT_INFO.teacher)}</div><div>المدير: ${esc(PRINT_INFO.principal)}</div></div></div>`;
+  }
   if (tab === 'cards') {
     const list = sortStud(d.students.filter(s => !cls || s.classId === cls));
     // كل صفحة A4 ثابتة تحمل 10 بطاقات (عمودان × 5 صفوف) — لا تنكسر بطاقة بين صفحتين
@@ -4675,12 +4740,13 @@ function printDocFor(tab, cls, t, d) {
       return `<tr><td>${i + 1}</td><td style="text-align:right">${esc(s.name)}</td>${dataCols.map(dc => {
         if (dc.type === 'subtotal') {
           const sub = evalColScore(dc.col, row);
-          return `<td style="background:#eef2ff;font-weight:700">${sub.has ? sub.val : ''}</td>`;
+          return `<td style="background:#eef2ff;font-weight:700">${sub.has ? totHtml(sub.val, getColMax(dc.col)) : ''}</td>`;
         }
         const v = row[dc.col.id];
         if (dc.col.hidden) return '<td>•••</td>';
+        if (dc.col.calc && v !== undefined && v !== null && v !== '') return `<td>${totHtml(v, dc.col.max)}</td>`;
         return `<td>${v !== undefined && v !== null && v !== '' ? esc(v) : ''}</td>`;
-      }).join('')}${result.show ? `<td><b>${r.has ? (rt === 'sum' ? r.sum : r.avg + '%') : ''}</b></td>` : ''}</tr>`;
+      }).join('')}${result.show ? `<td><b>${r.has ? totHtml(r.avg, 100, rt === 'sum' ? r.sum : r.avg + '%') : ''}</b></td>` : ''}</tr>`;
     }).join('')}</tbody></table>`);
   } else {
     const list = (d.affairs || []).filter(a => ofClass(a.studentId));
