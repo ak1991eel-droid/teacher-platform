@@ -3161,6 +3161,7 @@ function saveExam(id) {
     const e = d.exams.find(x => x.id === id);
     // تغيّر مكان الترحيل: نتائج هذا الاختبار تُرحَّل من جديد إلى المكان الجديد (الدرجات القديمة لا تُمسح)
     if (o.postCol && (e.postCol !== o.postCol || (e.postReg || 'grades') !== o.postReg)) (d.results || []).forEach(r => { if (r.examId === id && d.autoApplied) delete d.autoApplied[r.id]; });
+    if (e.active && ((e.questionIds || []).join() !== ids.join() || (+e.qCount || 0) !== qCount)) setTimeout(() => toast('الاختبار مفعّل: من بدأ يكمل بأسئلته الأصلية، والتعديل يظهر لمن يبدأ الآن', 'info'), 600);
     Object.assign(e, o);
   }
   else d.exams.push(Object.assign({ id: uid() }, o));
@@ -3170,7 +3171,7 @@ function toggleExamActive(id) {
   const d = DB.load(), e = d.exams.find(x => x.id === id); if (!e) return;
   e.active = !e.active; DB.save(d); toast(e.active ? 'تم تفعيل الاختبار — يظهر للطلاب خلال ثانيتين' : 'تم إيقاف الاختبار', 'success'); render();
 }
-function delExam(id) { confirmDialog('حذف هذا الاختبار؟', () => { const d = DB.load(); d.exams = d.exams.filter(e => e.id !== id); DB.save(d); toast('تم الحذف', 'success'); render(); }, 'حذف'); }
+function delExam(id) { confirmDialog((DB.load().exams.find(e => e.id === id) || {}).active ? 'هذا الاختبار مفعّل الآن! إذا حذفته فلن يستطيع الطلاب الذين يمتحنون تسليم إجاباتهم. هل تحذفه؟' : 'حذف هذا الاختبار؟', () => { const d = DB.load(); d.exams = d.exams.filter(e => e.id !== id); DB.save(d); toast('تم الحذف', 'success'); render(); }, 'حذف'); }
 function previewExam(id) {
   state.perm = null;
   const d = DB.load(); const ex = d.exams.find(x => x.id === id);
@@ -4468,7 +4469,7 @@ setInterval(async () => {
 }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.view === 'studentHome') studentRefresh(); });
 function studentExitAll() {
-  if (state.stuPreview) { state.stuPreview = false; state.stu = null; state.card = null; state.view = 'teacher'; setSection('portal'); return; } try { sessionStorage.removeItem('stu_code'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
+  if (state.stuPreview) { state.stuPreview = false; state.stu = null; state.card = null; state.view = 'teacher'; setSection('portal'); return; } try { sessionStorage.removeItem('stu_code'); sessionStorage.removeItem('stu_exam'); } catch (e) {} stopExamTimer(); state.stu = null; state.card = null; state.pendingCode = ''; state.student = null; state.view = 'landing'; render(); }
 function viewStudentHome() {
   const u = state.stu; if (!u) return viewLanding();
   const hasExam = u.exams.length > 0, examLock = hasExam && u.lockDuringExam, gradesLocked = examLock || !u.gradesOn;
@@ -4542,6 +4543,8 @@ async function srvStartExam(examId) {
     if (!r2.ok) { err(j2.error || 'تعذّر بدء الاختبار'); return; }
     state.activeExam = { exam: j2.exam, questions: j2.questions }; state.isPreview = false; state.student = j.student;
     state.answers = new Array(j2.questions.length).fill(null); state.flagged = new Array(j2.questions.length).fill(false);
+    state.tok = j2.tok || ''; state.att = j2.att || ''; state.ansN = 0; state.subLock = false; exRestore(j2.saved);
+    try { sessionStorage.setItem('stu_exam', ex.id); } catch (x) {}
     state.leaves = j2.leaves || 0; state.lastLeave = 0; state.autoLeave = false; state.examDone = false; state.leftPending = false;
     state.curQ = 0; startExamTimer(Math.max(1, j2.remaining || (j2.exam.duration || 15) * 60)); state.view = 'studentExam'; render(); setTimeout(hbSend, 500);
   } catch (e) { err('تعذّر الاتصال بالخادم'); }
@@ -4552,13 +4555,50 @@ async function srvShowGrades(code, err) {
   if (!r.ok) { err(j.error || 'تعذّر عرض الدرجات'); return; }
   state.card = j.card; state.view = 'studentGrades'; render();
 }
-async function srvSubmit() {
-  const { exam, questions } = state.activeExam; state.examDone = true;
+/* ===== حفظ الإجابات أولاً بأول: على الخادم (مع النبض) وعلى الحاسبة نفسها، وتعود بعد تحديث الصفحة أو انقطاع الكهرباء أو تبديل الحاسبة ===== */
+const exKey = () => 'ct_ex_' + state.student.id + '_' + state.activeExam.exam.id;
+function exSave() {
+  if (!SRV.on || state.isPreview || !state.activeExam || !state.student) return;
+  state.ansN = (state.ansN || 0) + 1;
+  try { localStorage.setItem(exKey(), JSON.stringify({ att: state.att, n: state.ansN, a: state.answers, t: Date.now() })); } catch (e) {}
+}
+function exClear() {
+  try { localStorage.removeItem(exKey()); } catch (e) {}
+  try { sessionStorage.removeItem('stu_exam'); } catch (e) {}
+}
+function exRestore(srv) {
+  let loc = null;
   try {
-    const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, answers: state.answers, leaves: state.leaves || 0, autoLeave: !!state.autoLeave }); const j = await r.json();
+    Object.keys(localStorage).filter(k => k.startsWith('ct_ex_')).forEach(k => { let o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (!o || Date.now() - o.t > 2 * 864e5) localStorage.removeItem(k); });
+    loc = JSON.parse(localStorage.getItem(exKey()) || 'null');
+  } catch (e) {}
+  if (loc && loc.att !== state.att) loc = null; // محاولة أقدم (أعاد المدرّس الاختبار للطالب)
+  const ok = o => o && Array.isArray(o.a) && o.a.length === state.answers.length ? o : null;
+  const L = ok(loc), S = ok(srv), best = L && (!S || L.n >= S.n) ? L : S;
+  if (!best) return;
+  state.ansN = best.n || 0;
+  state.answers = best.a.map((v, i) => Number.isInteger(v) && v >= 0 && v < state.activeExam.questions[i].choices.length ? v : null);
+  const c = state.answers.filter(a => a !== null).length;
+  if (c) setTimeout(() => toast(`رجعت إجاباتك المحفوظة (${c}) — أكمل من حيث توقفت`, 'success'), 300);
+}
+async function srvSubmit(auto = false, retry = false) {
+  const act = state.activeExam, { exam, questions } = act; state.examDone = true;
+  // تعذّر التسليم مؤقتاً: الإجابات لا تضيع. إن بقي وقت يكمل الطالب، وإلا يُعاد التسليم تلقائياً كل 5 ثوانٍ
+  const again = () => {
+    if (state.activeExam !== act || state.view !== 'studentExam') return;
+    if (!auto && state.timerSeconds > 10) { state.examDone = false; startExamTimer(state.timerSeconds); toast('تعذّر التسليم الآن — إجاباتك محفوظة، حاول مرة أخرى', 'error'); return; }
+    state.subLock = true;
+    if (!retry) toast('تعذّر الاتصال — إجاباتك محفوظة وسيُعاد التسليم تلقائياً. لا تغلق الصفحة', 'error');
+    setTimeout(() => { if (state.activeExam === act && state.view === 'studentExam') srvSubmit(true, true); }, 5000);
+  };
+  try {
+    const r = await J('/api/student/submit', { code: state.pendingCode, examId: exam.id, tok: state.tok, answers: state.answers, leaves: state.leaves || 0, autoLeave: !!state.autoLeave }); const j = await r.json().catch(() => ({}));
+    if (r.status === 429 || r.status >= 500) return again();
+    if (r.status === 409 && retry) { exClear(); toast('وصل تسليمك وتم حفظ إجاباتك ✓', 'success'); studentExitAll(); return; }
     if (!r.ok) { toast(j.error || 'تعذّر تسليم الاختبار', 'error'); studentExitAll(); return; }
+    exClear();
     state.lastResult = { res: j.res, review: j.review, answersMode: j.answersMode, exam, questions: j.review ? questions.map((q, i) => ({ ...q, correct: (j.review[i] || {}).correct })) : questions }; state.view = 'studentResult'; render();
-  } catch (e) { state.examDone = false; toast('تعذّر الاتصال بالخادم — حاول التسليم مرة أخرى', 'error'); startExamTimer(60); }
+  } catch (e) { again(); }
 }
 function startExam(examId) {
   if (SRV.on && !state.isPreview) return srvStartExam(examId);
@@ -4766,15 +4806,16 @@ function viewStudentExam() {
     </aside>
   </div>`;
 }
-function selectAns(i, ci) { state.answers[i] = ci; state.curQ = i; render(); hbSoon(); }
+function selectAns(i, ci) { if (state.subLock && !state.isPreview) return; const ch = state.answers[i] !== ci; state.answers[i] = ci; state.curQ = i; if (ch) exSave(); render(); hbSoon(); }
 /* نبض الطالب أثناء الاختبار: يخبر المدرّس أين وصل، ويستلم أي وقت إضافي */
 let _hbT = null, _hbBusy = false;
 function hbSoon() { clearTimeout(_hbT); _hbT = setTimeout(hbSend, 1500); }
 async function hbSend() {
+  if (_hbBusy && state.view === 'studentExam') return hbSoon(); // حفظ سابق لم ينتهِ: يُعاد بعده حتى لا تفوت إجابة
   if (state.view !== 'studentExam' || state.isPreview || !SRV.on || !state.activeExam || _hbBusy) return;
   _hbBusy = true;
   try {
-    const r = await J('/api/student/progress', { code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves || 0, lastLeave: state.lastLeave || 0 });
+    const r = await J('/api/student/progress', { tok: state.tok, s: { n: state.ansN || 0, a: state.answers }, code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves || 0, lastLeave: state.lastLeave || 0 });
     if (!r.ok) return;
     const j = await r.json();
     if (Number.isInteger(j.remaining) && Math.abs(j.remaining - state.timerSeconds) > 2 && state.timerInterval) {
@@ -4791,7 +4832,7 @@ function examLeft() {
   if (state.view !== 'studentExam' || state.isPreview || !state.activeExam || state.examDone) return;
   const now = Date.now(); if (now - _lvAt < 1500) return; _lvAt = now;   // حدث واحد لكل خروج (blur + hidden)
   state.leaves = (state.leaves || 0) + 1; state.lastLeave = Math.floor(now / 1000); state.leftPending = true;
-  try { fetch('/api/student/progress', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves, lastLeave: state.lastLeave }) }); } catch (e) {}
+  try { fetch('/api/student/progress', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tok: state.tok, s: { n: state.ansN || 0, a: state.answers }, code: state.pendingCode, examId: state.activeExam.exam.id, at: (state.curQ || 0) + 1, answered: state.answers.filter(a => a !== null).length, total: state.answers.length, leaves: state.leaves, lastLeave: state.lastLeave }) }); } catch (e) {}
 }
 function examBack() {
   if (state.view !== 'studentExam' || !state.leftPending || !state.activeExam) return;
@@ -4810,6 +4851,16 @@ window.addEventListener('scroll', () => {
   if (state.view !== 'studentExam') return; clearTimeout(_scrT);
   _scrT = setTimeout(() => { const cards = $$('.exam-q[id^="q-card-"]'); let best = 0; cards.forEach((c, i) => { if (c.getBoundingClientRect().top < window.innerHeight * 0.45) best = i; }); state.curQ = best; }, 250);
 }, { passive: true });
+/* حاسبة مشتركة: خروج تلقائي عند ترك صفحة الدرجات أو النتيجة 3 دقائق، أو الصفحة الرئيسية 10 دقائق (أثناء الامتحان لا يعمل) */
+let _actAt = Date.now(), _idleWarn = false;
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(n => window.addEventListener(n, () => { _actAt = Date.now(); _idleWarn = false; }, { passive: true, capture: true }));
+setInterval(() => {
+  const lim = SRV.on && !state.stuPreview && !state.isPreview ? { studentGrades: 180, studentResult: 180, studentHome: 600 }[state.view] : 0;
+  if (!lim) { _actAt = Date.now(); _idleWarn = false; return; }
+  const idle = (Date.now() - _actAt) / 1000;
+  if (idle >= lim) { closeModal(); studentExitAll(); toast('تم الخروج تلقائياً لحماية درجاتك', 'info'); }
+  else if (idle >= lim - 20 && !_idleWarn) { _idleWarn = true; toast('سيتم الخروج تلقائياً بعد 20 ثانية — حرّك الماوس للبقاء', 'info'); }
+}, 2000);
 function toggleFlag(i) { state.flagged[i] = !state.flagged[i]; render(); }
 function confirmSubmitExam() {
   const unanswered = state.answers.filter(a => a === null).length;
@@ -4818,7 +4869,7 @@ function confirmSubmitExam() {
 }
 function submitExam(auto = false) {
   stopExamTimer();
-  if (SRV.on && !state.isPreview) return srvSubmit();
+  if (SRV.on && !state.isPreview) return srvSubmit(auto);
   const { exam, questions } = state.activeExam;
   const ans = state.answers;
   let score = 0;
@@ -4931,7 +4982,10 @@ function safeInitApp() {
       if (state.view !== 'booting') return;
       if (isT) { state.view = 'teacherLogin'; render(); return; }
       // إعادة تحميل صفحة الطالب: يبقى داخل بكوده في نفس التبويب
+      let exId = ''; try { exId = sessionStorage.getItem('stu_exam') || ''; } catch (e) {}
       try { await studentEnter(c); } catch (e) {}
+      // كان داخل الامتحان: يعود إليه مباشرة بإجاباته
+      if (exId && state.stu && state.stu.exams.some(x => x.id === exId)) { try { await srvStartExam(exId); } catch (e) {} }
       if (state.view === 'booting') { state.view = 'landing'; render(); }
     });
   } catch (err) {

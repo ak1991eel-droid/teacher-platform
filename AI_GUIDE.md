@@ -60,7 +60,7 @@ Live site: Vercel (`/#teacher` opens the teacher login). GitHub: `ak1991eel-droi
 | `app_history` | Automatic snapshots (every ~10 min of work and before any destructive action). |
 | `results` | Exam results per student/exam. |
 | `results_trash` | Deleted results (never truly erased). |
-| `attempts` | Running exam attempts (perm order, progress, seen_at, extra_sec, leaves). |
+| `attempts` | Running exam attempts (perm order, `snap` = the student's own questions as started, `answers` = {n,a} autosaved answers, progress, seen_at, extra_sec, leaves). Grading uses `snap` (`gradeSnap`), so editing an exam mid-run is safe. Never recompute or rewrite existing `results` without the owner's explicit OK: grades are real. |
 | `rl` | Rate-limit counters. |
 | `q_images` | Question images (base64). |
 | `archives` | School-year archives (data + results). |
