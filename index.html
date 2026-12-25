@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-25.13">
+<meta name="build" content="2026-12-26.1">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -444,6 +444,7 @@ tbody tr:hover{background:var(--surface2)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
 .q-img{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:6px 0 12px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:zoom-in}
+#dr-go:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
 .bh-ded{display:block;font-size:.68rem;font-weight:800;color:#e11d48;line-height:1.1;margin-top:1px}
 .grade-sheet td.td-calc{background:rgba(13,148,136,.08);font-weight:800;color:#0f766e;text-align:center}
 .col-head{display:flex;align-items:center;justify-content:center;gap:1px;flex-direction:row;flex-wrap:nowrap}
@@ -865,7 +866,7 @@ function filterCommandPalette(q) {
     { k: 'questions', t: 'بنك الأسئلة', i: 'help' },
     { k: 'classes', t: 'الصفوف والشعب', i: 'school' },
     { k: 'students', t: 'إدارة الطلاب', i: 'users' },
-    { k: 'grades', t: 'سجل الدرجات', i: 'calc' },
+    ...regList(d).map(r => ({ k: r.key === 'grades' ? 'grades' : 'reg_' + r.key.slice(2), t: r.name, i: 'calc' })),
     { k: 'gradeRep', t: 'تقرير شامل: ناجح / راسب / لم يمتحن', i: 'fileText' },
     { k: 'attendance', t: 'الحضور والغياب', i: 'checkSquare' },
     { k: 'behavior', t: 'سلوك الطالب', i: 'flag' },
@@ -1328,7 +1329,7 @@ function viewTeacherApp() {
         <span class="logo logo-img"><img src="${APP_LOGO}" alt=""></span>
         <div><div class="ttl">منصة الحاسوب</div><div class="sub">${esc(t.name)}</div></div>
       </div>
-      <nav class="side-nav" style="--n:${13 + (d.extraRegs || []).filter(r => !r.deleted).length};--l:4">
+      <nav class="side-nav" style="--n:${(mainHid(d) ? 12 : 13) + (d.extraRegs || []).filter(r => !r.deleted).length};--l:4">
         <div class="side-nav-label">الرئيسية</div>
         ${navBtn('dashboard', 'home', 'لوحة التحكم')}
         <div class="side-nav-label">المحتوى والطلاب</div>
@@ -1336,7 +1337,7 @@ function viewTeacherApp() {
         ${navBtn('classes', 'school', 'الصفوف والشعب')}
         ${navBtn('students', 'users', 'الطلاب')}
         <div class="side-nav-label">التقييم الأكاديمي</div>
-        ${navBtn('grades', 'calc', 'سجل الدرجات')}
+        ${mainHid(d) ? '' : navBtn('grades', 'calc', 'سجل الدرجات')}
         ${(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => navBtn('reg_' + r.id, 'calc', esc(r.name))).join('')}
         ${navBtn('gradeRep', 'fileText', 'تقرير شامل')}
         ${navBtn('attendance', 'checkSquare', 'الحضور والغياب')}
@@ -1388,14 +1389,19 @@ function regSlotGet(d, k) { return k === 'school' ? d.schoolReg : (extraReg(d, k
 function regSlotPut(d, k, v) { if (k === 'school') d.schoolReg = v; else { const r = extraReg(d, k); if (r) r.reg = v; } }
 /* سجلات الدرجات: الأساسي ('grades') والسجلات المضافة ('x:<id>') — يُرجع كائن السجل الحي أياً كان السجل المعروض الآن */
 function regGrades(d, k) { k = k || 'grades'; return k === 'grades' ? (d._main || d.grades) : ((extraReg(d, k) || {}).reg || null); }
-function regList(d) { return [{ key: 'grades', name: 'سجل الدرجات' }].concat((d.extraRegs || []).filter(x => !x.deleted && x.reg).map(x => ({ key: 'x:' + x.id, name: x.name || 'سجل' }))); }
+/* تبويب السجل الأساسي مخفي ما دام هناك سجل آخر (درجاته محفوظة في d.grades)؛ يُظهره المدرّس من الإعدادات (d.showMain) */
+const mainHid = d => !d.showMain && (d.extraRegs || []).some(r => !r.deleted && r.reg);
+const secFix = s => { const d = DB.load(); return s === 'grades' && mainHid(d) ? 'reg_' + d.extraRegs.find(r => !r.deleted && r.reg).id : s; };
+const defReg = () => mainHid(DB.load()) && (state.regKey || 'grades') === 'grades' ? repReg() : state.regKey || 'grades';
+/* keep = 'grades' يُبقي السجل الأساسي في القائمة (اختبار أو خصم مرتبط به من قبل) */
+function regList(d, keep) { return (mainHid(d) && keep !== 'grades' ? [] : [{ key: 'grades', name: 'سجل الدرجات' }]).concat((d.extraRegs || []).filter(x => !x.deleted && x.reg).map(x => ({ key: 'x:' + x.id, name: x.name || 'سجل' }))); }
 function regName(k) { k = k || state.regKey || 'grades'; return k === 'school' ? 'سجل المدرسة' : k.startsWith('x:') ? ((extraReg(DB.data, k) || {}).name || 'سجل') : 'سجل الدرجات'; }
-const secToReg = s => /^reg_/.test(s || '') ? 'x:' + s.slice(4) : s === 'gradeRep' ? repReg() : 'grades';
+const secToReg = s => /^reg_/.test(s || '') ? 'x:' + s.slice(4) : s === 'gradeRep' || (s === 'dashboard' && mainHid(DB.load())) ? repReg() : 'grades';
 /* سجل التقرير: ما اختاره المدرّس، أو السجل المفتوح إن كانت فيه درجات، أو أول سجل فيه درجات */
 function repReg() {
-  const d = DB.load(), ks = ['grades', ...(d.extraRegs || []).filter(r => !r.deleted).map(r => 'x:' + r.id)], has = k => { const g = regGrades(d, k); return !!g && Object.values(g.cells || {}).some(r => r && Object.keys(r).length); };
+  const d = DB.load(), ks = [...(mainHid(d) ? [] : ['grades']), ...(d.extraRegs || []).filter(r => !r.deleted).map(r => 'x:' + r.id)], has = k => { const g = regGrades(d, k); return !!g && Object.values(g.cells || {}).some(r => r && Object.keys(r).length); };
   if (ks.includes(state.repKey)) return state.repKey;
-  const cur = state.regKey || 'grades'; return ks.includes(cur) && has(cur) ? cur : ks.find(has) || 'grades';
+  const cur = state.regKey || 'grades'; return ks.includes(cur) && has(cur) ? cur : ks.find(has) || ks[0];
 }
 function setRegister(k) {
   const d = DB.load(), cur = state.regKey || 'grades';
@@ -1684,7 +1690,7 @@ async function initServer0() {
     setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); if (state.view !== 'teacherLogin' && state.view !== 'landing') render(); /* شاشة الدخول لا تُرسم من جديد: لا يُمسح ما كُتب */ if (liveWanted()) startLive();
   } catch (e) {}
 }
-function setSection(s) { setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
+function setSection(s) { s = secFix(s); setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
@@ -2071,7 +2077,7 @@ function secDashboard() {
       <div class="dh-sub">${d.schoolName ? esc(d.schoolName) + ' · ' : ''}${d.students.length} طالب في ${d.classes.length} صف · ${d.exams.length} اختبار إلكتروني · ${d.questions.length} سؤال</div>
       <div class="dh-acts">
         <button class="btn btn-primary" onclick="setSection('exams');openExamModal()">${ico('plus')} اختبار جديد</button>
-        <button class="btn btn-secondary" onclick="setSection('grades')">${ico('calc')} سجل الدرجات</button>
+        <button class="btn btn-secondary" onclick="setSection('${mainHid(d) && state.regKey !== 'grades' ? 'reg_' + state.regKey.slice(2) : 'grades'}')">${ico('calc')} ${esc(regName())}</button>
         <button class="btn btn-secondary" onclick="setSection('attendance')">${ico('checkSquare')} الحضور اليومي</button>
         <button class="btn btn-secondary" onclick="setSection('portal')">${ico('award')} بوابة الطالب</button>
       </div>
@@ -2081,7 +2087,7 @@ function secDashboard() {
   <div class="stat-grid">
     <div class="stat-tile cut-sm"><span class="ico">${ico('users')}</span><div class="lab">إجمالي الطلاب</div><div class="num">${d.students.length}</div><div class="sub">موزّعون على ${d.classes.length} صف</div></div>
     <div class="stat-tile cut-sm"><span class="ico">${ico('help')}</span><div class="lab">بنك الأسئلة</div><div class="num">${d.questions.length}</div><div class="sub">${d.exams.length} اختبار منشأ</div></div>
-    <div class="stat-tile cut-sm"><span class="ico">${ico('barChart')}</span><div class="lab">المتوسط العام</div><div class="num">${avg}<span style="font-size:1rem">%</span></div><div class="sub">من ${marks.length} سجل درجات</div></div>
+    <div class="stat-tile cut-sm"><span class="ico">${ico('barChart')}</span><div class="lab">المتوسط العام</div><div class="num">${avg}<span style="font-size:1rem">%</span></div><div class="sub">${mainHid(d) ? esc(regName()) + ' · ' : ''}من ${marks.length} سجل درجات</div></div>
     <div class="stat-tile cut-sm"><span class="ico">${ico('award')}</span><div class="lab">نسبة النجاح</div><div class="num">${passRate}<span style="font-size:1rem">%</span></div><div class="sub">${pass} طالب ناجح</div></div>
   </div>
   <div class="chart-grid">
@@ -3180,13 +3186,22 @@ function doRenameReg() {
   if (!name) { toast('اكتب الاسم', 'error'); return; }
   r.name = name; DB.save(d); closeModal(); toast('تم تغيير الاسم', 'success'); render();
 }
+/* تأكيدان لحذف السجل: نافذة تعرض عدد درجاته، ولا يعمل زر الحذف إلا بعد كتابة اسم السجل */
+const regNorm = s => digitsLatin(String(s || '')).replace(/[أإآ]/g, 'ا').replace(/\s+/g, ' ').trim();
 function deleteReg() {
   const r = extraReg(DB.load(), state.regKey); if (!r) return;
-  confirmDialog('حذف «' + r.name + '» من القائمة؟ (تبقى درجاته محفوظة في النسخ التلقائية)', () => {
-    const d = DB.load(), k = state.regKey; setRegister('grades');
-    const x = extraReg(d, k); if (x) { x.deleted = true; x.deletedAt = new Date().toISOString(); }
-    DB.save(d); toast('تم حذف السجل', 'success'); setSection('grades');
-  }, 'حذف');
+  const rows = Object.values((r.reg || {}).cells || {}).map(x => Object.values(x || {}).filter(v => !flBlank(v)).length).filter(Boolean), n = rows.reduce((a, b) => a + b, 0);
+  openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>${ico('trash')} حذف «${esc(r.name)}»</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="modal-body"><p style="color:#e11d48;font-weight:800;margin-bottom:10px">${n ? `في هذا السجل ${n} درجة لـ ${rows.length} طالب. سيختفي السجل ودرجاته من المنصة ومن صفحة الطالب.` : 'هذا السجل فارغ من الدرجات.'}</p>
+      <div class="field"><label>للتأكيد اكتب اسم السجل: <b>${esc(r.name)}</b></label><input id="dr-name" autocomplete="off" oninput="$('#dr-go').disabled = regNorm(this.value) !== regNorm(extraReg(DB.load(), state.regKey).name)" onkeydown="if(event.key==='Enter')doDeleteReg()"></div></div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="closeModal()">إلغاء</button><button class="btn btn-danger" id="dr-go" disabled onclick="doDeleteReg()">${ico('trash')} حذف السجل</button></div></div>`);
+  setTimeout(() => $('#dr-name')?.focus(), 50);
+}
+function doDeleteReg() {
+  const d = DB.load(), k = state.regKey, x = extraReg(d, k), i = $('#dr-name');
+  if (!x || !i || regNorm(i.value) !== regNorm(x.name)) return;
+  setRegister('grades'); x.deleted = true; x.deletedAt = new Date().toISOString();
+  DB.save(d); closeModal(); toast('تم حذف السجل', 'success'); setSection('grades');
 }
 function portalStuState(d, st) {
   const P = Object.assign({}, PORTAL_DEF, d.portal || {});
@@ -3206,7 +3221,7 @@ function secBehavior() {
   const stg = state.bhStage || '', sec = state.bhSec || '';
   const classes = sortCls(d.classes).filter(c => (!stg || c.name === stg) && (!sec || (c.section || '') === sec));
   const studs = sortStud(d.students.filter(s => classes.some(c => c.id === s.classId)));
-  const regs = regList(d).map(x => Object.assign(x, { g: regGrades(d, x.key) || {} })).map(x => Object.assign(x, { cols: leafPaths(x.g.columns || []) })).filter(x => x.cols.length);
+  const regs = regList(d, B.col && B.reg).map(x => Object.assign(x, { g: regGrades(d, x.key) || {} })).map(x => Object.assign(x, { cols: leafPaths(x.g.columns || []) })).filter(x => x.cols.length);
   const R = regs.find(x => x.key === B.reg), col = R && R.cols.find(c => c.id === B.col), ok = !!R && (B.col === '_result' || !!col);
   const colName = !ok ? '' : (B.col === '_result' ? 'النتيجة النهائية' : col.name) + ' (' + R.name + ')';
   const score = s => { const v = ((R.g.cells || {})[s.id] || {})[col.id], n = bhDed(d, s.id); return flBlank(v) || isNaN(+v) ? `<span class="text-muted">${n ? 'لم تُدخل درجته بعد' : '—'}</span>` : n ? `${esc(v)} ← <b class="text-rose">${Math.max(0, +v - n)}</b>` : `<b>${esc(v)}</b>`; };
@@ -3352,7 +3367,7 @@ function openExamModal(id) {
       <div class="field" style="margin-bottom:10px"><label>الخروج من صفحة الاختبار (تبويب أو تطبيق آخر)</label><select id="e-leave">${[[0, 'تنبيه فقط — يظهر للمدرّس في المراقبة'], [1, 'تسليم تلقائي من أول خروج'], [2, 'تسليم تلقائي بعد مرتين'], [3, 'تسليم تلقائي بعد 3 مرات'], [5, 'تسليم تلقائي بعد 5 مرات']].map(([v, t]) => `<option value="${v}" ${(+e.maxLeave || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="qmeta">
         <div class="field" style="flex:1;min-width:200px"><label>عرض الإجابات الصحيحة للطالب</label><select id="e-ans">${[['after', 'بعد إيقاف الاختبار (مستحسن)'], ['now', 'فوراً بعد التسليم'], ['never', 'لا تُعرض أبداً']].map(([v, t]) => `<option value="${v}" ${(e.showAns || 'after') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1;min-width:160px"><label>ترحيل الدرجة تلقائياً إلى</label><select id="e-preg" onchange="eqPostCols()">${regList(d).map(r => `<option value="${r.key}" ${(e.postReg || (id ? 'grades' : (regList(d).some(x => x.key === state.regKey) ? state.regKey : 'grades'))) === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1;min-width:160px"><label>ترحيل الدرجة تلقائياً إلى</label><select id="e-preg" onchange="eqPostCols()">${regList(d, id && e.postCol ? e.postReg || 'grades' : '').map(r => `<option value="${r.key}" ${(e.postReg || (id ? 'grades' : defReg())) === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
         <div class="field" style="flex:1;min-width:180px"><label>العمود</label><select id="e-post" data-cur="${esc(e.postCol || '')}"></select></div>
       </div>
       <p class="hint">الترحيل: تُحوَّل درجة الطالب إلى الدرجة العظمى للعمود وتُقرَّب، فور التسليم. لا يُكتب فوق درجة كتبتها بيدك.</p>
@@ -3365,7 +3380,7 @@ function openExamModal(id) {
 /* أين تُرحَّل درجة الاختبار؟ يظهر تحت اسم الاختبار حتى لا يحصل ترحيل لمكان غير مقصود */
 function postTargetBadge(d, e) {
   if (!e.postCol) return '';
-  const g = regGrades(d, e.postReg), L = leafPaths((g || {}).columns || []), c = L.find(l => l.id === e.postCol), rn = (regList(d).find(r => r.key === (e.postReg || 'grades')) || {}).name || 'سجل محذوف';
+  const g = regGrades(d, e.postReg), L = leafPaths((g || {}).columns || []), c = L.find(l => l.id === e.postCol), rn = (regList(d, 'grades').find(r => r.key === (e.postReg || 'grades')) || {}).name || 'سجل محذوف';
   return `<br><small class="${c ? 'text-muted' : 'text-rose'}">↪ يُرحَّل إلى: ${esc(rn)} › ${c ? esc(c.name) : 'عمود غير موجود'}</small>`;
 }
 function eqPostCols() {
@@ -3605,13 +3620,13 @@ function openPostModal() {
   const exams = d.exams.filter(e => ids.includes(e.id));
   if (!exams.length) { toast('لا توجد نتائج لترحيلها', 'error'); return; }
   const fl = [state.resStage, state.resSec].filter(Boolean).join(' - ');
-  const ex0 = exams[0] || {}, rk0 = ex0.postReg || state.regKey || 'grades', leaves = leafPaths((regGrades(d, rk0) || {}).columns || []);
+  const ex0 = exams[0] || {}, rk0 = ex0.postReg || (ex0.postCol ? 'grades' : defReg()), leaves = leafPaths((regGrades(d, rk0) || {}).columns || []);
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('calc')} ترحيل درجات اختبار إلى سجل الدرجات</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
   <div class="modal-body">
     <p class="hint mb-16">الطلاب المشمولون: ${fl ? esc(fl) : 'جميع المراحل والشعب'} (تتبع تصفية تبويب النتائج)</p>
     <div class="row wrap" style="gap:12px">
       <div class="field" style="flex:1;min-width:200px"><label>الاختبار</label><select id="pt-ex" onchange="postPreview()">${exams.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('')}</select></div>
-      <div class="field" style="flex:1;min-width:160px"><label>السجل</label><select id="pt-reg" onchange="postRegChange()">${regList(d).map(r => `<option value="${r.key}" ${rk0 === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1;min-width:160px"><label>السجل</label><select id="pt-reg" onchange="postRegChange()">${regList(d, rk0).map(r => `<option value="${r.key}" ${rk0 === r.key ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
       <div class="field" style="flex:1;min-width:200px"><label>العمود المستهدف في السجل</label><select id="pt-col" onchange="postPreview()">${leaves.map(l => `<option value="${l.id}">${esc(l.name)} (${l.max})</option>`).join('')}<option value="NEW">＋ إنشاء عمود جديد</option></select></div>
     </div>
     <div class="row wrap" id="pt-new" style="gap:12px;display:none">
@@ -3663,7 +3678,7 @@ function postApply() {
   G.cells = G.cells || {};
   rows.forEach(r => { (G.cells[r.x.studentId] = G.cells[r.x.studentId] || {})[cid] = r.v; });
   DB.save(d); closeModal();
-  toast(`تم ترحيل ${rows.length} درجة إلى «${regList(d).find(x => x.key === rk).name}»`, 'success'); render();
+  toast(`تم ترحيل ${rows.length} درجة إلى «${regList(d, 'grades').find(x => x.key === rk).name}»`, 'success'); render();
 }
 function exportResultsCSV() {
   const d = DB.load();
@@ -4002,7 +4017,7 @@ function repInit() {
 }
 function secRep() {
   const d = DB.load(); repInit(); setTimeout(repDraw, 0);
-  const regs = [['grades', 'سجل الدرجات'], ...(d.extraRegs || []).filter(r => !r.deleted).map(r => ['x:' + r.id, r.name || 'سجل'])];
+  const regs = [...(mainHid(d) ? [] : [['grades', 'سجل الدرجات']]), ...(d.extraRegs || []).filter(r => !r.deleted).map(r => ['x:' + r.id, r.name || 'سجل'])];
   return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>تقرير شامل</h2><div class="desc">ناجح / راسب / لم يمتحن — ورقة لكل شعبة</div></div></div>
     <button class="btn btn-primary" onclick="repPrint()">${ico('printer')} طباعة</button></div>
   <div class="rep-split"><div class="card cut-sm rep">${regs.length > 1 ? `<div class="chip-row mb-16">${regs.map(([k, n]) => `<button class="chip ${k === (state.regKey || 'grades') ? 'chip-on' : ''}" onclick="repKeySet('${k}')">${esc(n)}</button>`).join('')}</div>` : ''}<div id="rep-body"></div></div>
@@ -4605,6 +4620,7 @@ function exportAttCSV() {
 }
 
 /* ===== الإعدادات ===== */
+function setShowMain(v) { const d = DB.load(); if (v) d.showMain = true; else delete d.showMain; DB.save(d); toast(v ? 'ظهر تبويب سجل الدرجات' : 'أُخفي تبويب سجل الدرجات', 'success'); render(); }
 function secSettings() {
   const d = DB.load(); const t = state.teacher;
   return `<div class="page-head">
@@ -4621,6 +4637,9 @@ function secSettings() {
     <div class="field"><label>كلمة المرور الجديدة</label><input id="set-new" type="password"></div>
     <button class="btn btn-secondary" onclick="changePass()">تحديث كلمة المرور</button>
   </div>`}
+  ${(d.extraRegs || []).some(r => !r.deleted && r.reg) ? `<div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('calc')} سجل الدرجات الأساسي</h3>
+    <label class="row" style="gap:8px;cursor:pointer;color:var(--txt)"><input id="show-main" type="checkbox" style="width:auto" ${d.showMain ? 'checked' : ''} onchange="setShowMain(this.checked)"> إظهار تبويب «سجل الدرجات» في القائمة</label>
+    <p class="hint mt-8">التبويب مخفي فقط، ودرجاته محفوظة كما هي.</p></div>` : ''}
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:8px">${ico('award')} صفحة درجات الطالب</h3>
     <p class="hint mb-16">عندما يُدخل الطالب كوده ولا يوجد اختبار مفعّل لصفه، تُفتح له صفحة درجاته. اختر ما يظهر فيها:</p>
     ${[['grades', 'سجل الدرجات (الشهرية والفصلية)'], ...(DB.load().extraRegs || []).filter(r => !r.deleted).map(r => ['reg_' + r.id, r.name]), ['exams', 'نتائج الاختبارات الإلكترونية']].map(([k, t]) => `<label class="row" style="gap:8px;cursor:pointer;color:var(--txt);margin-bottom:8px"><input type="checkbox" style="width:auto" ${portalOpt(k) ? 'checked' : ''} onchange="setPortal('${k}',this.checked)"> ${t}</label>`).join('')}
@@ -5364,7 +5383,7 @@ function viewStudentResult() {
 const TEACHER_HASH = '#teacher';
 function restoreSection() {
   let s = 'dashboard'; try { s = sessionStorage.getItem('ct_sec') || 'dashboard'; } catch (e) {}
-  if (s === 'school') s = 'grades'; if (s === 'reports') s = 'gradeRep';
+  if (s === 'school') s = 'grades'; if (s === 'reports') s = 'gradeRep'; s = secFix(s);
   if (/^reg_/.test(s) && !(DB.load().extraRegs || []).some(r => !r.deleted && 'reg_' + r.id === s)) s = 'dashboard';
   state.currentSection = 'dashboard'; setRegister(secToReg(s)); state.currentSection = s;
 }
