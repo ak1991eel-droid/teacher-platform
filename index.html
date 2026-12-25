@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-26.2">
+<meta name="build" content="2026-12-26.3">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3994,7 +3994,7 @@ function repPaper(D, f) {
   const cols = D.items.filter(x => !x.par), wide = cols.length > 9, all = D.rows.filter(r => repHit(D, r, f));
   const key = r => cols.map(c => r.miss.includes(c.leaves[0]) ? '0' : '1').join('');
   const M = all.filter(r => r.st === 2).map((r, i) => [key(r), i, r]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]).map(x => x[2]);
-  const cell = (r, c) => { const l = c.leaves[0]; return r.miss.includes(l) ? '<td class="rp-x">ناقص</td>' : `<td class="${+r.row[l.id] < +l.max / 2 ? 'tot-no' : ''}">${esc(r.row[l.id])}</td>`; };
+  const cell = (r, c) => { const l = c.leaves[0]; return r.miss.includes(l) ? '<td class="rp-x">....</td>' : `<td class="${+r.row[l.id] < +l.max / 2 ? 'tot-no' : ''}">${esc(r.row[l.id])}</td>`; };
   const line = (r, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(r.s.name)}</td>${wide ? `<td class="nm">${esc(r.miss.length === cols.length ? 'كل الأعمدة' : r.miss.map(c => repColName(D, c)).join('، ') || '—')}</td>` : cols.map(c => cell(r, c)).join('')}<td class="${r.st === 1 ? 'tot-no' : ''}"><b>${r.st === 2 ? '—' : r.sum}</b></td></tr>`;
   const n = (wide ? 1 : cols.length) + 3, grp = (h, l) => l.length ? `<tr class="rp-h"><td colspan="${n}">${h} (${l.length})</td></tr>${l.map(line).join('')}` : '';
   return `<div class="rep-tiles"><div><small>الطلاب</small><b>${D.tot.n}</b></div><div><small>ناجح</small><b>${D.tot.p}</b></div><div><small>راسب</small><b class="tot-no">${D.tot.f}</b></div><div><small>لم يمتحن</small><b>${D.tot.m}</b></div><div><small>نسبة النجاح</small><b>${D.tot.rate === null ? '—' : D.tot.rate + '%'}</b></div></div>
