@@ -76,7 +76,7 @@ Changing schema: only `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … ADD COLUMN
 
 Important keys (don't rename): students, sections, grades register, `extraRegs` (cloned registers), `schoolReg` (old hidden register — keep), `qBank`, `qGroups`, `qTrash`, exams, `portal` (`visible`, `examsOn`, `lockDuringExam`), behavior config/log, calc-column definitions (`inputBak`/`inputMax` hold original grades of converted columns).
 
-Report: `openRep`/`repData`/`repBody` (pass / fail / not examined per month, column and class; print tab `gradeRep`). Totals are coloured by `totHtml` (black pass, red < half).
+Report tab `gradeRep` (`secRep`, side preview `repFit`): `repData`/`repBody` (pass / fail / not examined per month, column and class; print tab `gradeRep`). Totals are coloured by `totHtml` (black pass, red < half).
 
 `fillLog` = last runs of «تكملة حسب النظري» (`openFill`/`flPlan`/`flApply`/`flUndo`): fills only blank cells from a source column's ratio; used for undo and on-screen marking.
 
