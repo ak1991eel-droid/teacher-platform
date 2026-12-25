@@ -122,3 +122,5 @@ The site has no build step. To run locally you need Node 18+ and a Postgres; the
 - Check: teacher login, saving grades, print, student login, exam start/submit, backup — still work.
 - Commit with a clear message, push to `main`, confirm the Vercel deployment is READY, open the live site.
 - Explain the result to the owner in short Iraqi Arabic.
+
+- **سلوك الطالب**: الخصم يعمل في السجل المختار `behavior.reg` (الأساسي `grades` أو `x:<id>`) والعمود `behavior.col`. الدرجة المكتوبة لا تتغير؛ الخصم عند العرض والتقرير والطباعة وبطاقة الطالب (`lib/core.js` والنسخة المحلية في index.html).
