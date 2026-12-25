@@ -205,7 +205,12 @@ label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:6px;font-w
 .nav-item.active .hex{background:var(--grad);color:#fff}
 .nav-item.logout{color:var(--rose)}
 .nav-item.logout:hover{background:rgba(225,29,72,.08)}
-.side-foot{padding:10px;border-top:1px solid var(--border)}
+.side-foot{padding:10px;border-top:1px solid var(--border);display:none}
+/* تثبيت / نسخة احتياطية / خروج: أيقونات بجانب البحث السريع، وعلى الشاشات الضيقة تبقى أسفل القائمة الجانبية */
+.top-acts{display:flex;align-items:center;gap:6px}
+.top-acts .out{color:var(--rose)}
+@media(min-width:641px) and (max-width:1100px){.topbar-teacher .search-trigger{min-width:0}.topbar-teacher .kbd,.topbar-teacher .st-txt{display:none!important}}
+@media(max-width:900px){.top-acts{display:none}.side-foot{display:block}}
 .main-area{flex:1;margin-right:260px;min-width:0}
 .topbar-teacher{position:sticky;top:0;z-index:25;background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
 .topbar-teacher-inner{display:flex;align-items:center;justify-content:space-between;height:62px;padding:0 20px;gap:12px}
@@ -1179,6 +1184,11 @@ function viewTeacherApp() {
             <span class="st-txt">بحث سريع...</span>
             <span class="kbd">Ctrl+K</span>
           </button>
+          <div class="top-acts">
+            ${appInstalled() ? '' : `<button class="icon-btn" onclick="installApp()" title="تثبيت على الحاسبة" aria-label="تثبيت على الحاسبة">${ico('monitor')}</button>`}
+            <button class="icon-btn" onclick="fullBackup()" title="نسخة احتياطية" aria-label="نسخة احتياطية">${ico('download')}</button>
+            <button class="icon-btn del out" onclick="openLogout()" title="تسجيل الخروج" aria-label="تسجيل الخروج">${ico('logout')}</button>
+          </div>
           ${Theme.btn()}
           ${syncBadge()}
           <span class="badge badge-cyan">${d.students.length} طالب</span>
