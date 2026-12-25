@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-26.1">
+<meta name="build" content="2026-12-26.2">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -216,9 +216,9 @@ label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:6px;font-w
 .side-nav .nav-item>span:last-child{line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* تبويب التقرير الشامل: الاختيار والأرقام، وبجانبها معاينة الورقة */
 .rep-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
-.rep-prev{position:sticky;top:74px;max-height:calc(100vh - 90px);overflow:auto;background:#64748b;border-radius:14px;padding:12px}
+.rep-prev{position:sticky;top:74px;height:calc(100vh - 142px);overflow:auto;background:#64748b;border-radius:14px;padding:12px}
 .rep-prev .print-doc.rep{margin:0 auto 12px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);border-radius:0;overflow:hidden}
-@media(max-width:1000px){.rep-split{grid-template-columns:minmax(0,1fr)}.rep-prev{position:static;max-height:none}}
+@media(max-width:1000px){.rep-split{grid-template-columns:minmax(0,1fr)}.rep-prev{position:static;height:auto}}
 /* تثبيت / نسخة احتياطية / خروج: أيقونات بجانب البحث السريع، على الحاسبة والهاتف */
 .top-acts{display:flex;align-items:center;gap:6px}
 .top-acts .out{color:var(--rose)}
@@ -444,6 +444,22 @@ tbody tr:hover{background:var(--surface2)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
 .q-img{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:6px 0 12px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:zoom-in}
+.gbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:7px 9px;margin:-12px 0 10px;box-shadow:var(--shadow);position:relative;z-index:20}
+.gb-in{display:contents}
+.gbar .btn{height:36px;padding:0 13px;font-size:.84rem;white-space:nowrap}
+.gbar .gb-sel{width:auto;height:36px;padding:0 12px;font-size:.86rem;font-weight:700;border-radius:10px;min-width:132px}
+.gb-seg{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:2px;overflow-x:auto;max-width:100%}
+.gb-seg button{border:0;background:none;color:var(--txt);height:30px;min-width:32px;padding:0 11px;border-radius:8px;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.gb-seg button:hover{color:var(--indigo)}.gb-seg button.on{background:var(--indigo);color:#fff}
+.gb-info{color:var(--muted);font-size:.83rem;white-space:nowrap;padding:0 4px}.gb-info b{color:var(--txt)}.gb-info b.tot-no{color:#dc2626}
+.gb-acts{display:flex;align-items:center;gap:7px;margin-inline-start:auto;flex-wrap:wrap}
+.gb-more{position:relative}.gb-more summary{list-style:none;cursor:pointer}.gb-more summary::-webkit-details-marker{display:none}
+.gb-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:200px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;box-shadow:0 16px 40px rgba(15,23,42,.22);padding:6px;z-index:40}
+.gb-menu button{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;color:var(--txt);padding:9px 11px;border-radius:8px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;text-align:right}
+.gb-menu button:hover{background:var(--surface2);color:var(--indigo)}.gb-menu .dng{color:#dc2626}.gb-menu hr{border:0;border-top:1px solid var(--border);margin:5px 4px}
+.gs-wrap.one td.td-name small{display:none}
+@media(min-width:1001px){.gs-wrap{max-height:calc(100vh - 142px);overflow:auto;scroll-padding-top:140px}.gs-wrap .grade-sheet thead{position:sticky;top:-1px;z-index:5}.gs-wrap .grade-sheet thead th{position:relative}.gs-wrap .grade-sheet thead th::before{content:'';position:absolute;inset:-2px;background:#fff;z-index:-1}[data-theme="dark"] .gs-wrap .grade-sheet thead th::before{background:#64748b}.content:has(>.gbar){padding-bottom:12px;max-width:none}}
+@media(max-width:640px){.gbar{margin-top:-6px}.gbar .gb-sel{flex:1 1 40%;min-width:0}.gb-seg{flex:1 1 auto}.gb-info{display:none}.gb-acts{width:100%;display:grid;grid-template-columns:1fr 1fr}.gb-acts>:only-child{grid-column:1/-1}.gb-acts .btn{width:100%;justify-content:center;padding:0 8px}}
 #dr-go:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
 .bh-ded{display:block;font-size:.68rem;font-weight:800;color:#e11d48;line-height:1.1;margin-top:1px}
 .grade-sheet td.td-calc{background:rgba(13,148,136,.08);font-weight:800;color:#0f766e;text-align:center}
@@ -1390,6 +1406,7 @@ function regSlotPut(d, k, v) { if (k === 'school') d.schoolReg = v; else { const
 /* سجلات الدرجات: الأساسي ('grades') والسجلات المضافة ('x:<id>') — يُرجع كائن السجل الحي أياً كان السجل المعروض الآن */
 function regGrades(d, k) { k = k || 'grades'; return k === 'grades' ? (d._main || d.grades) : ((extraReg(d, k) || {}).reg || null); }
 /* تبويب السجل الأساسي مخفي ما دام هناك سجل آخر (درجاته محفوظة في d.grades)؛ يُظهره المدرّس من الإعدادات (d.showMain) */
+document.addEventListener('click', e => { document.querySelectorAll('.gb-more[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); });
 const mainHid = d => !d.showMain && (d.extraRegs || []).some(r => !r.deleted && r.reg);
 const secFix = s => { const d = DB.load(); return s === 'grades' && mainHid(d) ? 'reg_' + d.extraRegs.find(r => !r.deleted && r.reg).id : s; };
 const defReg = () => mainHid(DB.load()) && (state.regKey || 'grades') === 'grades' ? repReg() : state.regKey || 'grades';
@@ -1690,7 +1707,7 @@ async function initServer0() {
     setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); if (state.view !== 'teacherLogin' && state.view !== 'landing') render(); /* شاشة الدخول لا تُرسم من جديد: لا يُمسح ما كُتب */ if (liveWanted()) startLive();
   } catch (e) {}
 }
-function setSection(s) { s = secFix(s); setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
+function setSection(s) { s = secFix(s); if (s !== state.currentSection) state.gsY = 0; setRegister(secToReg(s)); state.currentSection = s; try { sessionStorage.setItem('ct_sec', s); } catch (e) {} if (liveWanted() && !LIVE.on) startLive(); closeSidebar(); render(); }
 function sectionTitle() {
   const m = {
     dashboard: 'لوحة التحكم', questions: 'بنك الأسئلة', classes: 'الصفوف والشعب', students: 'إدارة الطلاب',
@@ -3749,32 +3766,25 @@ function secGrades() {
   const dataCols = getRenderDataCols(columns);
   const flM = flMarks(d);
 
-  return `<div class="page-head">
-    <div class="ttl-row"><div class="page-head-ico">${ico('calc', 'lg')}</div><div><h2>${esc(regName())}</h2><div class="desc">ورقة درجات هرمية قابلة للتخصيص — قسّم الأعمدة إلى فروع وحدّد طريقة احتساب النتيجة</div></div></div>
-    <div class="row wrap" style="gap:8px">
-      <button class="btn btn-primary" onclick="openCloneReg()">${ico('plus')} إضافة سجل</button>
-      ${(state.regKey || '').startsWith('x:') ? `<button class="btn btn-secondary" onclick="openRenameReg()">${ico('edit')} تسمية السجل</button><button class="btn btn-secondary" onclick="deleteReg()">${ico('trash')} حذف السجل</button>` : ''}
-      <button class="btn btn-secondary" onclick="exportGradesCSV()">${ico('download')} تصدير Excel</button>
-      <button class="btn btn-secondary" onclick="printTemplate('grades','')">${ico('printer')} طباعة A4</button>
+  const xr = (state.regKey || '').startsWith('x:'), opt = (v, cur, l) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  const mi = (fn, ic, l, c) => `<button class="${c || ''}" onclick="${fn}">${ico(ic)} ${l}</button>`, oneCls = !!(state.gradesStage && state.gradesSection);
+  queueMicrotask(() => { const w = $('#gs-wrap'); if (w) w.scrollTop = state.gsY || 0; }); // يبقى موضع التمرير بعد الحفظ
+  // شريط واحد: التصفية، الأعداد، ثم الأزرار. الأوامر القليلة الاستعمال في «المزيد» حتى تأخذ الورقة بقية الشاشة
+  return `<div class="gbar">
+    <select class="gb-sel" aria-label="المرحلة الدراسية" onchange="setGradesStage(this.value)">${opt('', state.gradesStage, 'جميع المراحل')}${stages.map(s => opt(s, state.gradesStage, s)).join('')}</select>
+    <div class="gb-seg" role="group" aria-label="الشعبة"><button class="${state.gradesSection === '' ? 'on' : ''}" onclick="setGradesSection('')">كل الشعب</button>${sections.map(s => `<button class="${state.gradesSection === s ? 'on' : ''}" onclick="setGradesSection('${esc(s)}')">${esc(s)}</button>`).join('')}</div>
+    <span class="gb-info"><b>${studs.length}</b> طالب${res.length ? ` · ناجح <b>${pass}/${res.length}</b> · المتوسط <b class="${avg >= 50 || rt === 'sum' ? '' : 'tot-no'}">${avg}${rt === 'sum' ? '' : '%'}</b>` : ''}</span>
+    <div class="gb-acts">
+      ${studs.length ? `<button class="btn btn-secondary" onclick="openFill()">${ico('calc')} تكملة حسب النظري</button>` : ''}
+      <button class="btn btn-secondary" onclick="printTemplate('grades','')">${ico('printer')} طباعة</button>
+      <details class="gb-more"><summary class="btn btn-secondary">المزيد ▾</summary><div class="gb-menu" onclick="this.parentNode.open=false">
+        ${studs.length ? mi('state.hdr=true;openColumnModal()', 'plus', 'إضافة عمود') : ''}${studs.length && flLast(d) ? mi('flUndo()', 'clock', 'تراجع عن التكملة') : ''}${mi('exportGradesCSV()', 'download', 'تصدير Excel')}<hr>
+        ${mi('openCloneReg()', 'plus', 'إضافة سجل')}${xr ? mi('openRenameReg()', 'edit', 'تسمية السجل') + mi('deleteReg()', 'trash', 'حذف السجل', 'dng') : ''}</div></details>
+      ${studs.length ? `<button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button>` : ''}
     </div>
   </div>
-  <div class="card cut-sm mb-16">
-    <div class="field" style="margin:0 0 10px"><label>المرحلة الدراسية</label><div class="chip-row">
-      <button class="chip ${state.gradesStage === '' ? 'chip-on' : ''}" onclick="setGradesStage('')">جميع المراحل</button>
-      ${stages.map(s => `<button class="chip ${state.gradesStage === s ? 'chip-on' : ''}" onclick="setGradesStage('${esc(s)}')">${esc(s)}</button>`).join('')}
-    </div></div>
-    <div class="field" style="margin:0"><label>الشعبة</label><div class="chip-row">
-      <button class="chip ${state.gradesSection === '' ? 'chip-on' : ''}" onclick="setGradesSection('')">جميع الشعب</button>
-      ${sections.map(s => `<button class="chip ${state.gradesSection === s ? 'chip-on' : ''}" onclick="setGradesSection('${esc(s)}')">${esc(s)}</button>`).join('')}
-    </div></div>
-  </div>
   ${studs.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('calc', 'xl')}</div><h3>لا يوجد طلاب مطابقون</h3><p class="text-muted">اختر مرحلة أو شعبة تحتوي على طلاب</p></div>`
-  : `<div class="card cut-sm mb-16"><div class="row between wrap" style="gap:10px"><div class="row wrap" style="gap:8px">
-      <span class="badge badge-gray">الطلاب: ${studs.length}</span>
-      <span class="badge ${avg >= 50 ? 'badge-emerald' : 'badge-rose'}">المتوسط: ${avg}${rt === 'sum' ? '' : '%'}</span>
-      <span class="badge ${pass === res.length && res.length ? 'badge-emerald' : 'badge-gray'}">الناجحون: ${pass}/${res.length}</span>
-    </div><div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.hdr=true;openColumnModal()">${ico('plus')} إضافة عمود</button><button class="btn btn-secondary" onclick="openFill()">${ico('calc')} تكملة حسب النظري</button>${flLast(d) ? `<button class="btn btn-ghost" onclick="flUndo()">${ico('clock')} تراجع عن التكملة</button>` : ''}<button class="btn btn-primary" onclick="saveCells()">${ico('check')} حفظ الدرجات</button></div></div></div>
-  <div class="table-wrap"><table class="grade-sheet"><thead>
+  : `<div class="table-wrap gs-wrap${oneCls ? ' one' : ''}" id="gs-wrap" onscroll="state.gsY=this.scrollTop"><table class="grade-sheet"><thead>
     ${headerRows.map((rCells, rIdx) => `<tr>
       ${rIdx === 0 ? `<th class="th-idx" rowspan="${depth}">#<br><button class="hd-gear" title="إعدادات الأعمدة والنتيجة والأعمدة المخفية" onclick="state.hdr=false;openColumnsManager()">⚙</button></th><th class="th-name" rowspan="${depth}">الطالب</th>` : ''}
       ${rCells.map(cell => {
@@ -3975,7 +3985,7 @@ function repFltName(D, f) { const it = D.items.find(x => 'c:' + x.id === f); ret
 function repChips(D, f) {
   const n = k => D.rows.filter(r => repHit(D, r, k)).length, chip = (k, l, c) => `<button class="chip ${(f || 'all') === k ? 'chip-on' : ''}" onclick="repSet('flt','${k}')">${esc(l)} <b class="${(f || 'all') === k ? '' : c || ''}">${n(k)}</b></button>`;
   const cols = D.items.filter(x => D.g || !x.par).slice(0, 12);
-  return `<div class="field mt-16" style="margin-bottom:0"><label>تصفية الأسماء</label><div class="chip-row">${chip('all', 'الكل')}${chip('miss', 'فيهم نقص', 'miss')}${chip('fail', 'راسب', 'tot-no')}${chip('pass', 'ناجح')}</div></div>
+  return `<div class="field" style="margin-bottom:0"><label>تصفية الأسماء</label><div class="chip-row">${chip('all', 'الكل')}${chip('miss', 'فيهم نقص', 'miss')}${chip('fail', 'راسب', 'tot-no')}${chip('pass', 'ناجح')}</div></div>
     <div class="field mt-8" style="margin-bottom:0"><label>ينقصهم</label><div class="chip-row">${cols.map(x => chip('c:' + x.id, D.g ? x.name : repColName(D, x), 'miss')).join('')}</div></div>`;
 }
 const repColName = (D, c) => { if (D.g) return c.name; const s = flSrcs(DB.load()).find(x => x.id === c.id); return s ? s.name.split(' › ').slice(-2).join(' › ') : c.name; };
@@ -4018,9 +4028,9 @@ function repInit() {
 function secRep() {
   const d = DB.load(); repInit(); setTimeout(repDraw, 0);
   const regs = [...(mainHid(d) ? [] : [['grades', 'سجل الدرجات']]), ...(d.extraRegs || []).filter(r => !r.deleted).map(r => ['x:' + r.id, r.name || 'سجل'])];
-  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>تقرير شامل</h2><div class="desc">ناجح / راسب / لم يمتحن — ورقة لكل شعبة</div></div></div>
-    <button class="btn btn-primary" onclick="repPrint()">${ico('printer')} طباعة</button></div>
-  <div class="rep-split"><div class="card cut-sm rep">${regs.length > 1 ? `<div class="chip-row mb-16">${regs.map(([k, n]) => `<button class="chip ${k === (state.regKey || 'grades') ? 'chip-on' : ''}" onclick="repKeySet('${k}')">${esc(n)}</button>`).join('')}</div>` : ''}<div id="rep-body"></div></div>
+  return `<div class="gbar">${regs.length > 1 ? `<select class="gb-sel" aria-label="السجل" onchange="repKeySet(this.value)">${regs.map(([k, n]) => `<option value="${k}" ${k === (state.regKey || 'grades') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<div id="rep-bar" class="gb-in"></div>
+    <div class="gb-acts"><button class="btn btn-primary" onclick="repPrint()">${ico('printer')} طباعة</button></div></div>
+  <div class="rep-split"><div class="card cut-sm rep"><div id="rep-body"></div></div>
     <div class="rep-prev" id="rep-prev" aria-label="معاينة الورقة"></div></div>`;
 }
 function repKeySet(k) { state.repKey = k; setSection('gradeRep'); }
@@ -4031,8 +4041,8 @@ function repDraw() {
   const gs = flGroups(d).filter(g => g.node), opt = (v, cur, l) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
   if (/^c:/.test(R.flt || '') && !repData(d, R).items.some(x => 'c:' + x.id === R.flt)) R.flt = 'miss'; // تغيّر الشهر: عمود التصفية القديم غير موجود فيه
   const D = repData(d, R);
-  b.innerHTML = `<div class="fl-top"><div class="field"><label>المرحلة</label><select id="rep-stage" onchange="repSet('stage',this.value)">${opt('', R.stage, 'كل المراحل')}${distinctStages().map(s => opt(s, R.stage, s)).join('')}</select></div><div class="field"><label>الشعبة</label><select id="rep-sec" ${R.stage ? '' : 'disabled'} onchange="repSet('sec',this.value)">${opt('', R.sec, 'كل الشعب')}${(R.stage ? flSecs(d, R.stage) : []).map(s => opt(s, R.sec, s)).join('')}</select></div></div>
-    ${gs.length ? `<div class="chip-row mt-16">${gs.map(g => `<button class="chip ${g.src.id === R.src ? 'chip-on' : ''}" onclick="repSet('src','${g.src.id}')">${esc(g.label)}</button>`).join('')}<button class="chip ${R.src ? '' : 'chip-on'}" onclick="repSet('src','')">كل السجل</button></div>` : ''}${repChips(D, R.flt)}${repBody(D)}`;
+  $('#rep-bar').innerHTML = `<select class="gb-sel" id="rep-stage" aria-label="المرحلة" onchange="repSet('stage',this.value)">${opt('', R.stage, 'كل المراحل')}${distinctStages().map(s => opt(s, R.stage, s)).join('')}</select><select class="gb-sel" id="rep-sec" aria-label="الشعبة" ${R.stage ? '' : 'disabled'} onchange="repSet('sec',this.value)">${opt('', R.sec, 'كل الشعب')}${(R.stage ? flSecs(d, R.stage) : []).map(s => opt(s, R.sec, 'شعبة ' + s)).join('')}</select>${gs.length ? `<div class="gb-seg" role="group" aria-label="الشهر">${gs.map(g => `<button class="${g.src.id === R.src ? 'on' : ''}" onclick="repSet('src','${g.src.id}')">${esc(g.label)}</button>`).join('')}<button class="${R.src ? '' : 'on'}" onclick="repSet('src','')">كل السجل</button></div>` : ''}`;
+  b.innerHTML = `${repChips(D, R.flt)}${repBody(D)}`;
   pv.innerHTML = '<style id="rep-fit"></style>' + repPages(d, R); pv.scrollTop = 0; repFit();
 }
 /* معاينة: نفس ورقة الطباعة بالضبط، مصغّرة لعرض اللوحة */
@@ -4067,8 +4077,8 @@ function exportGradesCSV() {
   exportCSV('grades-sheet.csv', headers, rows);
 }
 
-function setGradesStage(v) { state.gradesStage = v; state.gradesSection = ''; render(); }
-function setGradesSection(v) { state.gradesSection = v; render(); }
+function setGradesStage(v) { state.gsY = 0; state.gradesStage = v; state.gradesSection = ''; render(); }
+function setGradesSection(v) { state.gsY = 0; state.gradesSection = v; render(); }
 
 /* ===== نافذة إدارة وتعديل الأعمدة الشجرية وإعدادات النتيجة ===== */
 function openColumnsManager() {
