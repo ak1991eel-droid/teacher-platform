@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-25.7">
+<meta name="build" content="2026-12-25.8">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -322,6 +322,8 @@ tbody tr:hover{background:var(--surface2)}
 /* درجة كُتبت بأداة «تكملة حسب النظري»: لون خفيف على الشاشة فقط، لا يظهر في الطباعة */
 .cell-input.cell-auto{background:rgba(124,58,237,.1);border-style:dashed}
 .fl-new{background:rgba(5,150,105,.12)}
+#fl-foot .btn-primary{white-space:normal;line-height:1.5;min-width:0}
+.fl-top{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fl-top .field{margin:0}
 /* علامة التحميل: داخل الأزرار، ونافذة صغيرة عند فتح الامتحان والدرجات والتسليم */
 @keyframes spin1{to{transform:rotate(360deg)}}
 .spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-top-color:transparent;animation:spin1 .8s linear infinite;flex:none}
@@ -3765,8 +3767,26 @@ function flCols(d) {
 /* مصادر النظري الممكنة: أي عمود، أو عمود رئيسي مقسّم إلى فروع (مجموع فروعه بعد اكتمالها) */
 function flSrcs(d) {
   const kids = c => colHasChildren(c) ? c.children.flatMap(kids) : [c], out = [];
-  const walk = (ns, pre) => (ns || []).forEach(c => { const n = pre ? pre + ' › ' + c.name : c.name; if (colHasChildren(c)) { const k = kids(c).filter(x => !x.calc); out.push({ id: c.id, name: n + ' (مجموع)', max: getColMax(c), ids: k.map(x => x.id) }); walk(c.children, n); } else if (!c.calc) out.push({ id: c.id, name: n, max: +c.max || 0, ids: [c.id] }); });
+  const walk = (ns, pre) => (ns || []).forEach(c => { const n = pre ? pre + ' › ' + c.name : c.name; if (colHasChildren(c)) { const k = kids(c).filter(x => !x.calc); out.push({ id: c.id, own: c.name, name: n + ' (مجموع)', max: getColMax(c), ids: k.map(x => x.id) }); walk(c.children, n); } else if (!c.calc) out.push({ id: c.id, own: c.name, name: n, max: +c.max || 0, ids: [c.id] }); });
   walk((d.grades || {}).columns, ''); return out.filter(x => x.max > 0);
+}
+/* مجموعة العمود: أعمدة نفس الشهر/الفصل فقط. نظري ش1 يُكمل يومي ونشاط ودفتر ش1، ولا يمس ش2 أبداً */
+function flGroup(d, srcId) {
+  const roots = (d.grades || {}).columns || [], src = flSrcs(d).find(s => s.id === srcId); if (!src) return null;
+  let path = null; const find = (ns, up) => ns.forEach(c => { if (c.id === srcId) path = up; else if (colHasChildren(c)) find(c.children, [...up, c]); }); find(roots, []);
+  const leaves = c => colHasChildren(c) ? c.children.flatMap(leaves) : [c], th = c => /نظري/.test(c.name || '') || (colHasChildren(c) && c.children.some(th));
+  let k = path.length - 1, own = [];
+  for (; k >= 0; k--) { own = leaves(path[k]).filter(c => !src.ids.includes(c.id) && !c.calc); if (own.length) break; }
+  if (k < 0) own = roots.filter(c => c.id !== srcId && !path.includes(c) && !th(c)).flatMap(leaves).filter(c => !c.calc && !src.ids.includes(c.id));
+  const all = flCols(d), ids = new Set(own.map(c => c.id)), cols = all.filter(c => ids.has(c.id) && c.max > 0);
+  // اسم قصير: آخر جزء فقط، ويُضاف ما قبله إذا تكرر
+  const last = c => c.name.split(' › ').pop(); cols.forEach(c => { c.short = cols.filter(x => last(x) === last(c)).length > 1 ? c.name.split(' › ').slice(-2).join(' › ') : last(c); });
+  return { src, cols, name: k >= 0 ? path[k].name : '', full: path.slice(0, k + 1).map(c => c.name).join(' › ') };
+}
+/* الأشهر/الفصول التي فيها عمود نظري */
+function flGroups(d) {
+  const s = flSrcs(d).filter(x => /نظري/.test(x.own)), g = s.filter(x => !s.some(y => y !== x && y.ids.length > x.ids.length && x.ids.every(i => y.ids.includes(i)))).map(x => flGroup(d, x.id)).filter(x => x && x.cols.length);
+  g.forEach(x => { x.label = g.filter(y => y.name === x.name).length > 1 ? x.full : x.name || x.src.own; }); return g;
 }
 /* توزيع بأعداد صحيحة يبقى مجموعها مطابقاً لنسبة الطالب: 30/60 على 15×4 = 8+8+7+7 */
 function flSplit(r, maxs, up) {
@@ -3783,15 +3803,15 @@ function flStudents(d, F) {
   const ok = new Set(d.classes.filter(c => c.name === F.stage && (!F.sec || c.section === F.sec)).map(c => c.id));
   return sortStud(d.students.filter(s => ok.has(s.classId)));
 }
-const flScope = F => F.stage + (F.sec ? ' - شعبة ' + F.sec : ' - كل الشعب');
-/* لا تُختار تلقائياً: الأعمدة المخفية، وأعمدة الاختبارات الإلكترونية (درجتها تأتي من الاختبار نفسه)، والأعمدة المكتملة */
+const flScope = (F, d) => { const g = flGroups(d).find(x => x.src.id === F.src); return F.stage + (F.sec ? ' ' + F.sec : '') + (g && g.name ? ' · ' + g.label : ''); };
+/* يُختار تلقائياً كل عمود من نفس الشهر فيه خانة فارغة، ما عدا المخفي. (عمود الاختبار الإلكتروني: نتيجة الاختبار إن جاءت لاحقاً تكتب فوق المكمّلة) */
 function flAuto(d, F) {
-  const cells = (d.grades || {}).cells || {}, st = flStudents(d, F); F.on = {};
-  flCols(d).forEach(c => { F.on[c.id] = !c.calc && !c.hidden && !c.linked && st.some(s => flBlank((cells[s.id] || {})[c.id])); });
+  const cells = (d.grades || {}).cells || {}, st = flStudents(d, F), G = flGroup(d, F.src); F.on = {};
+  if (G) G.cols.forEach(c => { F.on[c.id] = !c.hidden && st.some(s => flBlank((cells[s.id] || {})[c.id])); });
 }
 /* نتيجة الحساب فقط، بلا كتابة */
 function flPlan(d, F) {
-  const src = flSrcs(d).find(c => c.id === F.src), tg = flCols(d).filter(c => F.on[c.id] && src && !src.ids.includes(c.id) && !c.calc && c.max > 0), cells = (d.grades || {}).cells || {};
+  const G = flGroup(d, F.src), src = G && G.src, tg = G ? G.cols.filter(c => F.on[c.id]) : [], cells = (d.grades || {}).cells || {};
   const out = { src, tg, rows: [], skip: [], n: 0 };
   if (!src || !(src.max > 0)) return out;
   flStudents(d, F).forEach(s => {
@@ -3804,45 +3824,57 @@ function flPlan(d, F) {
   return out;
 }
 function openFill() {
-  const d = DB.load(), cols = flCols(d);
-  if (cols.filter(c => !c.calc).length < 2) { toast('يحتاج السجل عمودين على الأقل: النظري وعمود آخر', 'info'); return; }
-  const ok = flSrcs(d), src = ok.find(c => /نظري/.test(c.name)) || ok.find(c => c.max === 60) || [...ok].sort((a, b) => b.max - a.max)[0];
-  if (!src) return;
-  // تبدأ بما هو مختار في الصفحة. إن كانت الصفحة على «جميع المراحل» يجب التحديد أولاً (إلا إذا كانت مرحلة واحدة فقط)
-  const sts = distinctStages(), F = state.fill = { src: src.id, on: {}, up: false, stage: state.gradesStage || (sts.length === 1 ? sts[0] : ''), sec: '' };
+  const d = DB.load(), gs = flGroups(d), ok = flSrcs(d);
+  const src = gs.length ? null : ok.find(c => c.max === 60) || [...ok].sort((a, b) => b.max - a.max)[0];
+  if (!gs.length && (!src || !(flGroup(d, src.id) || { cols: [] }).cols.length)) { toast('يحتاج السجل عمود نظري وعموداً آخر معه على الأقل', 'info'); return; }
+  // تبدأ بما هو مختار في الصفحة. إن كانت على «جميع المراحل» يجب التحديد أولاً (إلا إذا كانت مرحلة واحدة فقط)
+  let up = false; try { up = localStorage.getItem('ct_fl_up') === '1'; } catch (e) {}
+  const sts = distinctStages(), F = state.fill = { src: src ? src.id : gs[0].src.id, on: {}, up, adv: false, stage: state.gradesStage || (sts.length === 1 ? sts[0] : ''), sec: '' };
   if (F.stage && flSecs(d, F.stage).includes(state.gradesSection)) F.sec = state.gradesSection;
-  flAuto(d, F);
-  openModal('<div class="modal lg"><div class="modal-head"><h3>' + ico('calc') + ' تكملة الأعمدة الفارغة حسب النظري</h3><button class="modal-close" onclick="closeModal()">' + ico('x') + '</button></div><div class="modal-body" id="fl-body"></div><div class="modal-foot" id="fl-foot"></div></div>');
+  flPick(d, F);
+  openModal('<div class="modal lg"><div class="modal-head"><h3>' + ico('calc') + ' تكملة حسب النظري</h3><button class="modal-close" onclick="closeModal()">' + ico('x') + '</button></div><div class="modal-body" id="fl-body"></div><div class="modal-foot" id="fl-foot"></div></div>');
   flDraw();
 }
-function flSet(k, v, id) { const F = state.fill; if (k === 'on') F.on[id] = v; else F[k] = v; if (k === 'stage') F.sec = ''; if (k === 'stage' || k === 'sec') flAuto(DB.load(), F); flDraw(); }
+/* أول شهر يحتاج تكملة فعلاً للصف المختار */
+function flPick(d, F) {
+  const gs = flGroups(d), keep = F.src;
+  for (const g of gs) { F.src = g.src.id; flAuto(d, F); if (flPlan(d, F).n) return; }
+  F.src = keep; flAuto(d, F);
+}
+function flSet(k, v, id) {
+  const F = state.fill, d = DB.load();
+  if (k === 'on') F.on[id] = v; else F[k] = v;
+  if (k === 'up') try { localStorage.setItem('ct_fl_up', v ? '1' : '0'); } catch (e) {}
+  if (k === 'stage') { F.sec = ''; flPick(d, F); } else if (k === 'sec' || k === 'src') flAuto(d, F);
+  flDraw();
+}
 function flDraw() {
-  const F = state.fill, d = DB.load(), P = flPlan(d, F), cols = flCols(d), b = $('#fl-body'); if (!b) return;
-  const top = b.scrollTop, half = P.src ? Math.round(P.src.max / 2) : 0, egv = P.src ? flSplit(half / P.src.max, P.tg.map(c => c.max), F.up) : [], eg = P.tg.slice(0, 4).map((c, i) => `${egv[i]} من ${c.max}`).join('، ');
-  const secs = F.stage ? flSecs(d, F.stage) : [];
-  const scope = `<div class="row wrap mb-16" style="gap:12px;align-items:flex-end;padding:12px;border-radius:12px;border:1px solid ${F.stage ? 'var(--border)' : 'var(--amber)'}"><div class="field" style="flex:1;min-width:170px;margin:0"><label>المرحلة</label><select id="fl-stage" onchange="flSet('stage',this.value)"><option value="">— حدّد المرحلة —</option>${distinctStages().map(s => `<option value="${esc(s)}" ${s === F.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
-      <div class="field" style="flex:1;min-width:150px;margin:0"><label>الشعبة</label><select id="fl-sec" ${F.stage ? '' : 'disabled'} onchange="flSet('sec',this.value)"><option value="">كل شعب المرحلة</option>${secs.map(s => `<option value="${esc(s)}" ${s === F.sec ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div></div>`;
+  const F = state.fill, d = DB.load(), b = $('#fl-body'), foot = $('#fl-foot'); if (!b) return;
+  const top = b.scrollTop, secs = F.stage ? flSecs(d, F.stage) : [], sel = (id, k, opts, dis) => `<select id="${id}" ${dis ? 'disabled' : ''} onchange="flSet('${k}',this.value)">${opts}</select>`;
+  const scope = `<div class="fl-top"><div class="field"><label>المرحلة</label>${sel('fl-stage', 'stage', '<option value="">— حدّد —</option>' + distinctStages().map(s => `<option value="${esc(s)}" ${s === F.stage ? 'selected' : ''}>${esc(s)}</option>`).join(''))}</div><div class="field"><label>الشعبة</label>${sel('fl-sec', 'sec', '<option value="">كل الشعب</option>' + secs.map(s => `<option value="${esc(s)}" ${s === F.sec ? 'selected' : ''}>${esc(s)}</option>`).join(''), !F.stage)}</div></div>`;
   if (!F.stage) {
-    b.innerHTML = scope + '<p class="hint">حدّد المرحلة أولاً. التكملة تعمل على المرحلة والشعبة التي تختارها فقط، ولا تمس بقية الطلاب.</p>';
-    $('#fl-foot').innerHTML = '<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" disabled>حدّد المرحلة أولاً</button>'; return;
+    b.innerHTML = scope + '<p class="hint mt-16">حدّد المرحلة أولاً.</p>';
+    foot.innerHTML = '<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" disabled>حدّد المرحلة أولاً</button>'; return;
   }
-  b.innerHTML = scope + `<div class="row wrap" style="gap:12px;align-items:flex-end"><div class="field" style="flex:1;min-width:200px;margin:0"><label>عمود النظري (الأساس)</label><select id="fl-src" onchange="flSet('src',this.value)">${flSrcs(d).map(c => `<option value="${c.id}" ${c.id === F.src ? 'selected' : ''}>${esc(c.name)} (${c.max})</option>`).join('')}</select></div>
-      <div class="field" style="min-width:180px;margin:0"><label>التقريب</label><select onchange="flSet('up',this.value==='1')"><option value="0">دقيق (المجموع يطابق نسبته)</option><option value="1" ${F.up ? 'selected' : ''}>لصالح الطالب (للأعلى)</option></select></div></div>
-    ${eg ? `<p class="hint mt-8">مثال: من أخذ ${half} من ${P.src.max} يأخذ: ${eg}</p>` : ''}
-    <div class="field mt-16" style="margin-bottom:6px"><label>الأعمدة التي تُكمَل (الخانات الفارغة فقط)</label></div>
-    <div class="row wrap" style="gap:8px">${cols.filter(c => !c.calc && c.max > 0 && !(P.src && P.src.ids.includes(c.id))).map(c => `<label class="row" style="gap:7px;cursor:pointer;color:var(--txt);border:1px solid var(--border);border-radius:10px;padding:7px 11px"><input type="checkbox" style="width:auto" ${F.on[c.id] ? 'checked' : ''} onchange="flSet('on',this.checked,'${c.id}')"> ${esc(c.name)} <small class="hint">(${c.max})${c.hidden ? ' · مخفي' : ''}${c.linked ? ' · درجته من اختبار إلكتروني' : ''}</small></label>`).join('')}</div>
-    <div class="row wrap mt-16" style="gap:8px"><span class="badge badge-cyan">${esc(flScope(F))}</span><span class="badge badge-emerald">خانات ستُملأ: ${P.n}</span><span class="badge badge-gray">طلاب: ${P.rows.filter(r => Object.keys(r.add).length).length}</span>${P.skip.length ? `<span class="badge badge-amber" title="${esc(P.skip.map(s => s.name).join('، '))}">بلا درجة نظري (يُتركون): ${P.skip.length}</span>` : ''}</div>
-    ${P.n ? `<div class="table-wrap mt-8" style="max-height:300px;overflow:auto"><table><thead><tr><th>الطالب</th><th>${esc(P.src.name)} (${P.src.max})</th>${P.tg.map(c => `<th>${esc(c.name)} (${c.max})</th>`).join('')}</tr></thead><tbody>${P.rows.filter(r => Object.keys(r.add).length).map(r => `<tr><td>${esc(r.s.name)}</td><td>${r.v}</td>${P.tg.map(c => r.add[c.id] !== undefined ? `<td class="fl-new"><b>${r.add[c.id]}</b></td>` : `<td class="text-muted">${esc(r.row[c.id])}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hint mt-8">الملوّن درجات جديدة، والرمادي درجاتك الموجودة ولن تتغير.</p>` : `<p class="hint mt-8">${P.tg.length ? 'لا توجد خانات فارغة لطلاب لديهم درجة نظري.' : 'اختر عموداً واحداً على الأقل.'}</p>`}`;
+  const P = flPlan(d, F), G = flGroup(d, F.src), gs = flGroups(d), rows = P.rows.filter(r => Object.keys(r.add).length);
+  const half = Math.round(P.src.max / 2), egv = flSplit(half / P.src.max, P.tg.map(c => c.max), F.up);
+  b.innerHTML = scope
+    + (gs.length > 1 ? `<div class="field mt-16" style="margin-bottom:0"><label>الشهر</label><div class="chip-row">${gs.map(g => `<button class="chip ${g.src.id === F.src ? 'chip-on' : ''}" onclick="flSet('src','${g.src.id}')">${esc(g.label)}</button>`).join('')}</div></div>` : '')
+    + `<div class="field mt-16" style="margin-bottom:0"><label>يُكمَل من ${esc(G.src.own)} (${G.src.max})</label><div class="chip-row">${G.cols.map(c => `<button class="chip ${F.on[c.id] ? 'chip-on' : ''}" aria-pressed="${!!F.on[c.id]}" onclick="flSet('on',${!F.on[c.id]},'${c.id}')">${F.on[c.id] ? '✓ ' : ''}${esc(c.short)} ${c.max}</button>`).join('')}</div></div>
+    ${P.tg.length ? `<p class="hint mt-8">مثال: ${half} من ${P.src.max} ← ${P.tg.map((c, i) => esc(c.short) + ' ' + egv[i]).join('، ')}</p>` : ''}
+    ${rows.length ? `<div class="table-wrap mt-8" style="max-height:280px;overflow:auto"><table><thead><tr><th>الطالب</th><th>${esc(G.src.own)}</th>${P.tg.map(c => `<th>${esc(c.short)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.s.name)}</td><td>${r.v}</td>${P.tg.map(c => r.add[c.id] !== undefined ? `<td class="fl-new"><b>${r.add[c.id]}</b></td>` : `<td class="text-muted">${esc(r.row[c.id])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="hint mt-16">${P.tg.length ? 'لا توجد خانات فارغة لطلاب لديهم درجة نظري.' : 'كل الأعمدة مكتملة، أو لم تختر عموداً.'}</p>`}
+    <p class="hint mt-8">الأخضر جديد، ودرجاتك الموجودة لا تتغير.${P.skip.length ? ` <span title="${esc(P.skip.map(s => s.name).join('، '))}">${P.skip.length} بلا نظري يُتركون.</span>` : ''}</p>
+    <label class="row mt-8" style="gap:8px;cursor:pointer;color:var(--txt)"><input type="checkbox" id="fl-up" style="width:auto" ${F.up ? 'checked' : ''} onchange="flSet('up',this.checked)"> تقريب لصالح الطالب (للأعلى)</label>`;
   b.scrollTop = top;
-  $('#fl-foot').innerHTML = `<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" ${P.n ? '' : 'disabled'} onclick="flApply()">${ico('check')} تكملة ${P.n} خانة — ${esc(flScope(F))}</button>`;
+  foot.innerHTML = `<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" ${P.n ? '' : 'disabled'} onclick="flApply()">${ico('check')} تكملة ${rows.length} طالب — ${esc(flScope(F, d))}</button>`;
 }
 function flApply() {
   const d = DB.load(), P = flPlan(d, state.fill); if (!P.n) return;
   if (!d.grades.cells) d.grades.cells = {};
   const log = [];
   P.rows.forEach(r => { const row = d.grades.cells[r.s.id] || (d.grades.cells[r.s.id] = {}); Object.keys(r.add).forEach(c => { if (flBlank(row[c])) { row[c] = r.add[c]; log.push([r.s.id, c, r.add[c]]); } }); });
-  d.fillLog = [...(d.fillLog || []), { id: uid(), at: new Date().toISOString(), reg: flReg(), src: P.src.name, scope: flScope(state.fill), cells: log }].slice(-6);
-  DB.save(d); closeModal(); toast(`اكتملت ${log.length} خانة ✓ (${flScope(state.fill)}) — يمكنك تعديل أي درجة، أو الضغط على «تراجع عن التكملة»`, 'success'); render();
+  d.fillLog = [...(d.fillLog || []), { id: uid(), at: new Date().toISOString(), reg: flReg(), src: P.src.name, scope: flScope(state.fill, d), cells: log }].slice(-6);
+  DB.save(d); closeModal(); toast(`اكتملت ${log.length} خانة ✓ (${flScope(state.fill, d)}) — يمكنك تعديل أي درجة، أو الضغط على «تراجع عن التكملة»`, 'success'); render();
 }
 const flLast = d => [...(d.fillLog || [])].reverse().find(x => x.reg === flReg());
 function flUndo() {
