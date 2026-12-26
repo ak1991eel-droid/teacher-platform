@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-27.3">
+<meta name="build" content="2026-12-27.4">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -577,7 +577,7 @@ tbody tr:hover{background:var(--surface2)}
 .paper.pv{margin:0 auto}.paper table.ph{width:100%;border-collapse:collapse;border-bottom:2px solid #000;font-size:.95em;line-height:1.5}.paper .ph td{padding:0 2px 6px;vertical-align:top;border:0;color:#000;background:none}.paper .ph .c{text-align:center}.paper .ph .l{text-align:left}
 .paper .pn{text-align:center;background:#d9d9d9;border-bottom:2px solid #000;font-weight:700;margin-bottom:8px;padding:2px}
 .paper .pq{border-bottom:1px dashed #000;padding:4px 0 7px}.paper .hd{font-weight:700;margin-top:3px;break-after:avoid}.paper .hd::after{content:"";display:block;clear:both}.paper .mk{float:left;white-space:nowrap;padding-right:10px}.paper .it{padding-right:22px;break-inside:avoid}.paper .df{white-space:nowrap}.paper .an{padding-right:40px;font-weight:400}.paper .ok{color:#047857;text-decoration:underline}.paper .noan{color:#c00}
-.paper .pim{display:block;max-height:90px;max-width:220px;margin:2px 0}.paper .pf{text-align:center;width:180px;margin:12px auto 0 0;font-weight:700}
+.paper .pm{font-weight:700;padding:7px 0;white-space:nowrap;overflow:hidden}.paper .wl{margin:0 22px 4px 4px}.paper .wl i{display:block;height:var(--wh,31px);border-bottom:1px dotted #333}.paper .sl{display:flex;align-items:flex-end;gap:6px;margin:0 22px 0 4px;height:calc(var(--wh,31px) + 3px);line-height:1.2;font-weight:700;break-after:avoid;white-space:nowrap}.paper .sl::after{content:"";flex:1;border-bottom:1px dotted #333}.paper .pf.one{width:auto;margin:6px 0 0;text-align:left;padding-left:6px}.paper .pim{display:block;max-height:90px;max-width:220px;margin:2px 0}.paper .pf{text-align:center;width:180px;margin:12px auto 0 0;font-weight:700}
 .pp-sw{border:1px solid #cbd5e1;background:#fff;color:#3730a3;border-radius:6px;min-width:26px;height:26px;line-height:1;margin-inline-start:6px;cursor:pointer;font-size:15px;font-weight:700}.pp-sw:hover{background:#eef2ff}
 .pp-q{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px}.pp-p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}.pp-p>select{width:auto;flex:1 1 170px;height:38px;padding:0 10px}.pp-n{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem;white-space:nowrap}.pp-n input{width:62px;height:38px;padding:0 8px;text-align:center}.pp-n select{width:auto;height:36px;padding:0 10px}
 .pp-seg{display:inline-flex;flex-wrap:wrap}.pp-seg button{height:40px;padding:0 18px;font-size:.95rem}.pp-go{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:6px}.btn-lg{height:50px;padding:0 28px;font-size:1.05rem}.pp-go .btn:disabled{opacity:.45;cursor:not-allowed}.pp-d>summary{cursor:pointer;font-weight:700}.pp-d .pp-n,.pp-go{line-height:1.6}
@@ -4970,7 +4970,7 @@ function biAdd() {
 /* القوالب الافتراضية: كل الامتحانات من 60 درجة. نصف السنة والنهائي مطابقان لنماذج المدرّس: 5 أسئلة يُجاب عن 4، لكل سؤال 15 */
 const PP_MAX = 60, pp = (type, n, k, marks) => ({ type, n, k, marks });
 const PP_TPL = {
-  m1: { time: 'ساعة واحدة', ans: 4, qs: [[pp('def', 3, 2, 6), pp('list', 1, 1, 9)], [pp('mc', 6, 5, 15)], [pp('tf', 6, 5, 15)], [pp('ess', 2, 1, 15)]] },
+  m1: { time: 'ساعة واحدة', ans: 4, qs: [[pp('def', 3, 2, 6), pp('list', 1, 1, 9)], [pp('mc', 5, 5, 15)], [pp('tf', 5, 5, 15)], [pp('ess', 2, 1, 15)]] },
   mid: { time: 'ساعتان', ans: 4, qs: [[pp('def', 4, 2, 6), pp('exp', 1, 1, 9)], [pp('mc', 6, 5, 15)], [pp('list', 1, 1, 6), pp('ess', 1, 1, 9)], [pp('tf', 6, 5, 15)], [pp('list', 1, 1, 6), pp('ess', 2, 1, 9)]] }
 };
 PP_TPL.fin = PP_TPL.mid;
@@ -4995,14 +4995,14 @@ function ppPool(d, groups, P) {
 const ppFits = (type, ty) => type === ty || (type === 'ess' && WESS.includes(ty));
 /* موازنة تلقائية: يبقى التوزيع كما هو ما أمكن، وما ينقص يُعوَّض من المتوفر، والمجموع يبقى 60. لا يُطلب من المدرّس حساب شيء.
    يرجع { qs, ans, notes, total }؛ total = عدد الأسئلة المتوفرة */
-function ppFit(d, P) {
-  const pool = ppPool(d, P.groups, P), left = {}, notes = [], qs = ppClone(P.qs), T = ['mc', 'tf', 'def', ...WESS]; T.forEach(t => { left[t] = pool.filter(q => q.ty === t).length; });
+function ppFit(d, P, div = 1) {
+  const pool = ppPool(d, P.groups, P), left = {}, notes = [], qs = ppClone(P.qs), T = ['mc', 'tf', 'def', ...WESS]; T.forEach(t => { left[t] = Math.floor(pool.filter(q => q.ty === t).length / div); }); const quota = div > 1 ? Object.assign({}, left) : null;
   let E = WESS.reduce((a, t) => a + left[t], 0); const all = qs.flat(), later = [], isE = t => WESS.includes(t);
   const have = t => t === 'ess' ? E : isE(t) ? Math.min(left[t], E) : left[t], use = (t, n) => { if (t !== 'ess') left[t] -= n; if (t === 'ess' || isE(t)) E -= n; };
   const wait = {}; all.forEach(x => { wait[x.type] = (wait[x.type] || 0) + x.n; });
   const take = x => { const n = Math.min(x.n, have(x.type)); if (n < x.n) notes.push(`${PT[x.type]}: ${n} بدل ${x.n}`); x.n = n; x.k = Math.min(x.k, n); use(x.type, n); x.ok = 1; };
   // 1) الأنواع المحددة أولاً: يكفي العدد المطلوب من الطالب
-  all.filter(x => x.type !== 'ess').forEach(x => { wait[x.type] -= x.n; if (have(x.type) >= x.k) take(x); else later.push(x); });
+  all.filter(x => x.type !== 'ess').forEach(x => { wait[x.type] -= x.n; if (have(x.type) >= x.k || (div > 1 && (x.type === 'mc' || x.type === 'tf') && have(x.type) >= 3)) take(x); else later.push(x); });
   // 2) المقالي المنوّع، ثم البدائل لما لم يتوفر
   all.filter(x => x.type === 'ess').forEach(x => { if (E >= x.k) take(x); else later.push(x); });
   later.forEach(x => {
@@ -5019,8 +5019,17 @@ function ppFit(d, P) {
     notes.push(`${Q.length} أسئلة بدل ${qs.length}`); while (PP_MAX % ans) ans--;
     const each = PP_MAX / ans; Q.forEach(q => { const m = ppMarks(q); let sum = 0; q.forEach((x, i) => { x.marks = i === q.length - 1 ? each - sum : Math.max(1, Math.round(x.marks / m * each)); sum += x.marks; }); });
   }
-  return { qs: Q, ans, notes: [...new Set(notes)], total: pool.length };
+  return { qs: Q, ans, notes: [...new Set(notes)], total: pool.length, quota };
 }
+/* الخطة: لكل نموذج حصة مستقلة من كل نوع فلا يتكرر أي سؤال؛ وإن كان البنك أصغر من ذلك فأقل تكرار ممكن */
+function ppPlan(d, P) {
+  if (P.forms > 1) { const S = ppFit(d, P, P.forms); if (S.qs.length === P.qs.length && S.qs.flat().length === P.qs.flat().length && S.qs.flat().every(x => (x.type !== 'mc' && x.type !== 'tf') || x.k >= 3)) return Object.assign(S, { uniq: true }); }
+  return Object.assign(ppFit(d, P), { uniq: P.forms === 1 });
+}
+/* تشابه الصياغة: نسبة الكلمات المشتركة بعد حذف كلمات السؤال العامة */
+const PP_STOP = new Set('ما من في على الى عن او ثم هو هي مع كل اي هل كيف عدد عددي اذكر اهم انواع وضح اشرح عرف بين قارن حيث برنامج microsoft ms فقط ثلاثا ثلاث اثنين يستخدم نستخدم الامر التي الذي هذا هذه يمكن طريق باختصار'.split(' '));
+const ppWords = t => new Set(qiNorm(t).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}+]+/gu, ' ').split(' ').map(w => w.replace(/^(وال|بال|لل|ال)(?=.{3})/, '')).filter(w => w && !PP_STOP.has(w)));
+function ppSim(a, b) { if (!a.size || !b.size) return 0; let n = 0; a.forEach(w => { if (b.has(w)) n++; }); return n / Math.max(1, Math.min(a.size, b.size) < 2 ? Math.max(a.size, b.size) : a.size + b.size - n); }
 const ppShuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* نسخة السؤال داخل الورقة؛ خيارات الاختيار تُخلط */
 function ppSnap(q) {
@@ -5029,37 +5038,49 @@ function ppSnap(q) {
   return o;
 }
 const ppItems = p => p.forms.flatMap(f => f.qs.flatMap(q => q.parts.flatMap(x => x.items)));
-/* الأولوية: ما لم يظهر في نماذج هذا الامتحان، ثم الأقل ظهوراً في الامتحانات السابقة، ثم التوزيع على المواضيع */
-function ppRank(d, extra) {
-  const use = {}; (d.papers || []).forEach(p => ppItems(p).forEach(i => { use[i.id] = (use[i.id] || 0) + 1; }));
-  extra.forEach(i => { use[i.id] = (use[i.id] || 0) + 1000; }); return use;
+/* منتقي الأسئلة. الأولوية: لم يظهر في نماذج هذا الامتحان، ثم لا يشبه سؤالاً في الورقة، ثم لا يشبه سؤالاً في نموذج آخر، ثم الأقل ظهوراً في الامتحانات السابقة، ثم التوزيع على المواضيع */
+function ppPicker(d, pool, quota) {
+  const W = new Map(pool.map(q => [q.id, ppWords(q.t + (q.ty === 'mc' ? ' ' + q.ch[q.c] : ''))])), hist = {}, used = new Set(), other = {}; let inF, near, perG, perT;
+  (d.papers || []).forEach(p => new Set(ppItems(p).map(i => i.id)).forEach(id => { hist[id] = (hist[id] || 0) + 1; }));
+  const mark = (id, w, F) => pool.forEach(q => { if (q.id === id) return; const s = ppSim(w, W.get(q.id)); if (F && s >= 0.5) near[q.id] = Math.max(near[q.id] || 0, s); if (s >= 0.75) other[q.id] = 1; });
+  const score = q => (used.has(q.id) ? 1e6 : 0) + (near[q.id] || 0) * 1e4 + (other[q.id] && !near[q.id] ? 1e3 : 0) + (hist[q.id] || 0) * 20 + (perG[q.g] || 0);
+  return {
+    form() { inF = new Set(); near = {}; perG = {}; perT = {}; },
+    seed(it, F) { const w = ppWords(it.t); if (F) inF.add(it.id); else used.add(it.id); mark(it.id, w, F); },
+    take(type, filt) {
+      const c = ppShuf(pool.filter(q => ppFits(type, q.ty) && !inF.has(q.id) && (!quota || (perT[q.ty] || 0) < quota[q.ty]) && (!filt || filt(q)))).map(q => [score(q), q]).sort((a, b) => a[0] - b[0])[0]; if (!c) return null;
+      const q = c[1]; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); return q;
+    },
+    // بديل صح/خطأ بجواب مختلف: لم يُستعمل ولا يشبه غيره
+    alt(c0) { return pool.find(q => q.ty === 'tf' && q.c !== c0 && !inF.has(q.id) && !used.has(q.id) && !near[q.id]); },
+    end(items) { items.forEach(i => used.add(i.id)); }
+  };
 }
 function ppGen(d, P) {
-  const pool = ppPool(d, P.groups, P), done = [], names = P.fn === 'r' ? ['الدور الأول', 'الدور الثاني', 'الدور الثالث', 'احتياط'] : ['نموذج أ', 'نموذج ب', 'نموذج ج', 'نموذج د'];
+  const pool = ppPool(d, P.groups, P), names = P.fn === 'r' ? ['الدور الأول', 'الدور الثاني', 'الدور الثالث', 'احتياط'] : ['نموذج أ', 'نموذج ب', 'نموذج ج', 'نموذج د'], pick = ppPicker(d, pool, P.quota);
   const forms = Array.from({ length: P.forms }, (_, fi) => {
-    const use = ppRank(d, done), inF = new Set(), perG = {}, qs = P.qs.map(q => ({ parts: q.map(x => Object.assign({}, x, { items: [] })) }));
-    const take = (x, filt) => {
-      const c = ppShuf(pool.filter(q => ppFits(x.type, q.ty) && !inF.has(q.id) && (!filt || filt(q)))).sort((a, b) => (use[a.id] || 0) - (use[b.id] || 0) || (perG[a.g] || 0) - (perG[b.g] || 0))[0];
-      if (c) { inF.add(c.id); perG[c.g] = (perG[c.g] || 0) + 1; } return c;
-    };
+    pick.form(); const qs = P.qs.map(q => ({ parts: q.map(x => Object.assign({}, x, { items: [] })) })), all = [];
     // المقالي المنوّع أخيراً حتى لا يأخذ أسئلة الأنواع المحددة
     qs.flatMap(q => q.parts).sort((a, b) => (a.type === 'ess') - (b.type === 'ess')).forEach(x => {
-      let got = []; for (let i = 0; i < x.n; i++) { const c = take(x); if (c) got.push(c); }
+      const got = []; for (let i = 0; i < x.n; i++) { const c = pick.take(x.type); if (c) got.push(c); }
       // صح/خطأ: لا تكون الأجوبة كلها واحدة إن وُجد بديل
-      if (x.type === 'tf' && got.length > 2 && new Set(got.map(q => q.c)).size === 1) { const alt = take(x, q => q.c !== got[0].c); if (alt) got[got.length - 1] = alt; }
-      x.items = ppShuf(got).map(ppSnap);
+      if (x.type === 'tf' && got.length > 2 && new Set(got.map(q => q.c)).size === 1) { const a = pick.alt(got[0].c); if (a) got[got.length - 1] = a; }
+      x.items = ppShuf(got).map(ppSnap); all.push(...x.items);
     });
-    qs.forEach(q => q.parts.forEach(x => done.push(...x.items)));
+    pick.end(all);
     return { name: P.forms > 1 || P.fn === 'r' ? names[fi] : '', qs };
   });
-  return { id: uid(), kind: P.kind, term: P.term, stage: P.stage, title: ppTitle(P), year: P.year, time: P.time, ans: P.ans, groups: P.groups, p1: P.p1 || 0, p2: P.p2 || 0, forms, createdAt: Date.now() };
+  return { id: uid(), kind: P.kind, term: P.term, stage: P.stage, title: ppTitle(P), year: P.year, time: P.time, ans: P.ans, groups: P.groups, p1: P.p1 || 0, p2: P.p2 || 0, sheet: P.sheet === undefined ? P.kind === 'm1' || P.kind === 'm2' : P.sheet, forms, ask: P.ask || { qs: ppClone(P.qs), ans: P.ans }, createdAt: Date.now() };
 }
+/* كم سؤالاً تكرر بين نماذج الامتحان */
+const ppRep = p => { const n = {}; p.forms.forEach(f => new Set(ppItems({ forms: [f] }).map(i => i.id)).forEach(id => { n[id] = (n[id] || 0) + 1; })); return Object.values(n).filter(x => x > 1).length; };
 const ppMarks = q => (q.parts || q).reduce((a, x) => a + (+x.marks || 0), 0);
 function ppTotal(qs, ans) { const m = qs.map(ppMarks), eq = m.every(x => x === m[0]); return ans >= qs.length ? m.reduce((a, b) => a + b, 0) : eq ? m[0] * ans : null; }
 
 /* ورقة الأسئلة أو الأجوبة. نفس المحتوى للمعاينة والطباعة و Word */
 function ppDoc(d, p, fi, ans, ed) {
   const f = p.forms[fi], m = f.qs.map(ppMarks), eq = m.every(x => x === m[0]), all = p.ans >= f.qs.length, school = d.schoolName || PRINT_INFO.school;
+  const sh = !!p.sheet && !ans, WL = { def: 2, list: 3, exp: 4, cmp: 4, why: 3 }, wl = n => sh ? `<div class="wl" data-n="${n}">${'<i></i>'.repeat(n)}</div>` : '';
   const T = s => esc(s).replace(/\n/g, '<br>'), mk = n => ` <span class="mk">(${mkTxt(n)})</span>`;
   const sw = (q, x, i) => ed ? `<button class="pp-sw" title="تبديل هذا السؤال" aria-label="تبديل هذا السؤال" onclick="ppSwap(${q},${x},${i})">⟳</button>` : '';
   const A = it => ans ? `<div class="an">${it.a ? T(it.a) : '<span class="noan">لا يوجد جواب محفوظ في البنك</span>'}</div>` : '';
@@ -5070,17 +5091,18 @@ function ppDoc(d, p, fi, ans, ed) {
     return `<div class="it">${no}- ${T(it.t)}${b}</div>${A(it)}`;
   };
   const part = (x, qi, xi, lead) => {
-    const some = x.k < x.n, L = x.items, mkS = mk(x.marks), only = some ? ` <u>${arN(x.k)} فقط</u>` : '', body = L.map((it, i) => item(it, i + 1, sw(qi, xi, i))).join('');
-    if (x.type === 'mc') return `<div class="hd">${lead}اختر الإجابة الصحيحة من بين الأقواس${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
+    const some = x.k < x.n, L = x.items, W = L.length ? Math.max(...L.map(i => WL[i.ty] || 3)) : 3, slots = !sh ? '' : some ? Array.from({ length: x.k }, () => `<div class="sl">جواب السؤال رقم (&nbsp;&nbsp;&nbsp;&nbsp;):</div>${wl(W - 1)}`).join('') : '', mkS = mk(x.marks), only = some ? ` <u>${arN(x.k)} فقط</u>` : '', body = L.map((it, i) => item(it, i + 1, sw(qi, xi, i))).join('');
+    if (x.type === 'mc') return `<div class="hd">${lead}${sh ? 'ضع دائرة حول الإجابة الصحيحة' : 'اختر الإجابة الصحيحة من بين الأقواس'}${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
     if (x.type === 'tf') return `<div class="hd">${lead}ضع كلمة (صح) أو (خطأ) أمام العبارات الآتية${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
-    if (x.type === 'def') return `<div class="hd">${lead}عرّف${some ? `${only} مما` : ' ما'} يأتي:${mkS}</div>` + (ans ? body : `<div class="it">${L.map((it, i) => `<span class="df">&rlm;${i + 1}- &rlm;<bdi>${esc(it.t)}</bdi>&rlm;${sw(qi, xi, i)}</span>`).join(' &nbsp; ')}</div>`);
-    if (L.length === 1) return `<div class="hd">${lead}${T(L[0].t)}${sw(qi, xi, 0)}${mkS}</div>${A(L[0])}`;
-    return `<div class="hd">${lead}أجب عن${some ? only + ' مما' : ' ما'} يأتي:${mkS}</div>${body}`;
+    if (sh && x.type === 'def' && !some) return `<div class="hd">${lead}عرّف ما يأتي:${mkS}</div>` + L.map((it, i) => item(it, i + 1, sw(qi, xi, i)) + wl(W)).join('');
+    if (x.type === 'def') return `<div class="hd">${lead}عرّف${some ? `${only} مما` : ' ما'} يأتي:${mkS}</div>` + (ans ? body : `<div class="it">${L.map((it, i) => `<span class="df">&rlm;${i + 1}- &rlm;<bdi>${esc(it.t)}</bdi>&rlm;${sw(qi, xi, i)}</span>`).join(' &nbsp; ')}</div>${slots}`);
+    if (L.length === 1) return `<div class="hd">${lead}${T(L[0].t)}${sw(qi, xi, 0)}${mkS}</div>${A(L[0])}${wl(W)}`;
+    return `<div class="hd">${lead}أجب عن${some ? only + ' مما' : ' ما'} يأتي:${mkS}</div>${some || !sh ? body + slots : L.map((it, i) => item(it, i + 1, sw(qi, xi, i)) + wl(WL[it.ty] || 3)).join('')}`;
   };
   return `<table class="ph" dir="rtl"><tr><td class="r">إدارة / ${esc(school)}<br>المادة / الحاسوب<br>الصف / ${esc(p.stage)}</td><td class="c">بسم الله الرحمن الرحيم<br><b>${ans ? 'الأجوبة النموذجية — ' : ''}${esc(p.title)}</b><br>للسنة الدراسية ${esc(p.year)}</td><td class="l">الوقت / ${esc(p.time)}${f.name ? `<br>${esc(f.name)}` : ''}<br>التاريخ / &nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td></tr></table>
-  <div class="pn">ملاحظة / ${all ? 'أجب عن جميع الأسئلة' : `أجب عن ${p.ans === 1 ? 'سؤال واحد' : p.ans === 2 ? 'سؤالين' : arN(p.ans) + (p.ans > 10 ? ' سؤالاً' : ' أسئلة')} فقط`}${eq ? `، لكل سؤال ${mkTxt(m[0])}` : ''}</div>
+  ${sh ? `<div class="pm">اسم الطالب / ................................................... &nbsp; الشعبة / ............ &nbsp; الدرجة / (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) من ${ppTotal(f.qs.map(q => q.parts), p.ans) || PP_MAX}</div>` : ''}<div class="pn">ملاحظة / ${all ? 'أجب عن جميع الأسئلة' : `أجب عن ${p.ans === 1 ? 'سؤال واحد' : p.ans === 2 ? 'سؤالين' : arN(p.ans) + (p.ans > 10 ? ' سؤالاً' : ' أسئلة')} فقط`}${eq ? `، لكل سؤال ${mkTxt(m[0])}` : ''}${sh ? '. الإجابة على هذه الورقة' : ''}</div>
   ${f.qs.map((q, qi) => `<div class="pq">${q.parts.map((x, xi) => part(x, qi, xi, (xi ? '' : `<b>س${qi + 1} /</b> `) + (q.parts.length > 1 ? `<b><bdi>${'ABCDEF'[xi]}</bdi> -</b> ` : ''))).join('')}</div>`).join('')}
-  <div class="pf">مدرس المادة<br>${esc((state.teacher || {}).name || PRINT_INFO.teacher)}</div>`;
+  <div class="pf${sh ? ' one' : ''}">مدرس المادة${sh ? ' / ' : '<br>'}${esc((state.teacher || {}).name || PRINT_INFO.teacher)}</div>`;
 }
 function secPapers() {
   const d = DB.load(), P = (d.papers || []).find(x => x.id === state.paperId);
@@ -5116,7 +5138,7 @@ function ppRm(q, x) { const Q = state.pp.qs; Q[q].splice(x, 1); if (!Q[q].length
 function ppSaveTpl() { const d = DB.load(), P = state.pp; d.paperTpl = Object.assign({}, d.paperTpl, { [P.kind]: ppClone({ time: P.time, ans: P.ans, qs: P.qs }) }); DB.save(d); toast(`حُفظ توزيع ${PK_KIND[P.kind]} للمرات القادمة`, 'success'); }
 /* الشاشة البسيطة: الصف، الصفحات، العدد، توليد. الباقي مطوي لمن يريده */
 function ppForm(d) {
-  const P = state.pp, F = ppFit(d, P), tot = ppTotal(F.qs, F.ans), all = ppPool(d, [], P), stages = distinctStages(), op = state.ppOpen = state.ppOpen || {};
+  const P = state.pp, F = ppPlan(d, P), tot = ppTotal(F.qs, F.ans), all = ppPool(d, [], P), stages = distinctStages(), op = state.ppOpen = state.ppOpen || {};
   const noPg = P.p1 || P.p2 ? ppPool(d, P.groups).length - F.total : 0, unPg = noPg ? d.questions.concat(wOf(d)).filter(q => (!P.groups.length || P.groups.includes(q.group)) && !ppPg(d, q)).length : 0;
   const cnt = g => all.filter(q => (qGroupName(d, q.g) ? q.g : '_none') === g).length, G = qGroups(d).map(g => [g.id, g.name]).concat(cnt('_none') ? [['_none', 'بدون مجموعة']] : []).filter(([g]) => cnt(g) || P.groups.includes(g));
   const opt = (v, cur, l) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`;
@@ -5124,14 +5146,14 @@ function ppForm(d) {
   const num = (q, x, k, l) => `<label class="pp-n">${l}<input type="number" min="${k === 'marks' ? 0 : 1}" inputmode="numeric" value="${P.qs[q][x][k]}" onchange="ppPart(${q},${x},'${k}',this.value)"></label>`;
   const pgIn = (k, l) => `<label class="pp-n">${l}<input type="number" min="1" inputmode="numeric" placeholder="الكل" value="${P[k] || ''}" onchange="ppSet('${k}',biN(this.value))"></label>`;
   const badPg = P.p1 && P.p2 && P.p2 < P.p1, ok = F.qs.length > 0 && !badPg;
-  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>نموذج جديد</h2><div class="desc">${esc(ppTitle(P))}</div></div></div><button class="btn btn-ghost" onclick="ppBack()">رجوع</button></div>
+  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>نموذج جديد</h2><div class="desc">${esc(ppTitle(P))} · ${P.kind === 'm1' || P.kind === 'm2' ? 'الجواب على ورقة الأسئلة' : 'ورقة A4، والجواب في الدفتر الامتحاني'}</div></div></div><button class="btn btn-ghost" onclick="ppBack()">رجوع</button></div>
   <div class="card cut-sm mb-16">
     ${seg('الامتحان', Object.entries(PK_KIND), P.kind, v => `ppKind('${v}')`)}
     ${stages.length ? seg('الصف', stages.map(s => [s, s]), P.stage, v => `ppStage(${stages.indexOf(v)})`) : `<div class="field"><label>الصف</label><input value="${esc(P.stage)}" oninput="ppSet('stage',this.value,1)"></div>`}
     <div class="field"><label>صفحات الكتاب</label><div class="row wrap" style="gap:12px">${pgIn('p1', 'من')}${pgIn('p2', 'إلى')}<span class="hint" style="margin:0">اتركها فارغة لكل المادة</span></div></div>
     ${seg('عدد النماذج', [1, 2, 3, 4].map(n => [n, n]), P.forms, v => `ppSet('forms',${v})`)}
     <div class="pp-go"><button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('sparkles')} توليد الورقة</button>
-      <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
+      <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>${P.forms > 1 ? F.uniq ? ' <span class="badge badge-emerald">بلا تكرار بين النماذج</span>' : ' <span class="badge badge-amber">البنك صغير: أقل تكرار ممكن</span>' : ''}` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
     ${ok && F.notes.length ? `<p class="hint" style="margin-top:10px">وازنت المنصة الورقة بحسب المتوفر: ${esc(F.notes.join('، '))}.</p>` : ''}
     ${unPg ? `<p class="hint" style="margin-top:6px">${unPg} سؤال بلا رقم صفحة لم يدخل. اكتب صفحات مجموعته من زر القلم في بنك الأسئلة.</p>` : ''}
   </div>
@@ -5153,32 +5175,34 @@ function ppKind(k) { if (state.pp.kind === k) return; const g = state.pp.groups;
 function ppStage(i) { const s = distinctStages()[i]; state.pp.groups = stageGroups(DB.load(), s); ppSet('stage', s); }
 function ppReset() { const P = state.pp, t = ppClone(PP_TPL[P.kind]); Object.assign(P, { qs: t.qs, ans: t.ans, time: t.time }); ppDraw(); toast('عاد التوزيع الأصلي', 'success'); }
 function ppCreate() {
-  const d = DB.load(), P = state.pp, F = ppFit(d, P); if (!F.qs.length) return;
-  const p = ppGen(d, Object.assign({}, P, { qs: F.qs, ans: F.ans })); d.papers = (d.papers || []).concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
+  const d = DB.load(), P = state.pp, F = ppPlan(d, P); if (!F.qs.length) return;
+  const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null })); d.papers = (d.papers || []).concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
 }
 function ppView(d, p) {
   const f = Math.min(state.paperF || 0, p.forms.length - 1), a = !!state.paperAns, miss = ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length;
   return `<div class="gbar" style="margin-top:0"><button class="btn btn-ghost" onclick="ppBack()">رجوع</button>
     ${p.forms.length > 1 ? `<div class="gb-seg" role="group" aria-label="النموذج">${p.forms.map((x, i) => `<button class="${i === f ? 'on' : ''}" onclick="state.paperF=${i};render()">${esc(x.name)}</button>`).join('')}</div>` : ''}
     <div class="gb-seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">الأجوبة</button></div>
+    <div class="gb-seg" role="group" aria-label="مكان الجواب"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">الجواب على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
     <div class="gb-acts"><button class="btn btn-secondary" onclick="ppRegen()">${ico('sparkles')} توليد من جديد</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} طباعة الكل مع الأجوبة</button><button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button></div></div>
-  <p class="hint" style="margin-bottom:10px">لتبديل سؤال بآخر من البنك اضغط ⟳ بجانبه.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
+  <p class="hint" style="margin-bottom:10px">لتبديل سؤال بآخر من البنك اضغط ⟳ بجانبه.${p.forms.length > 1 ? (ppRep(p) ? ` تكرر ${ppRep(p)} سؤال بين النماذج لأن البنك لا يكفي.` : ' لا يوجد سؤال مكرر بين النماذج.') : ''}${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
   <div class="print-doc paper pv">${ppDoc(d, p, f, a, true)}</div>`;
 }
+function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.sheet === v) return; p.sheet = v; DB.save(d); render(); }
 /* أسئلة أخرى بنفس الإعداد. الورقة السابقة تنتقل إلى المحذوفة ويمكن استرجاعها */
 function ppRegen() {
   const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return;
   confirmDialog('توليد أسئلة أخرى بنفس الإعداد؟ الورقة الحالية تبقى في «استرجاع المحذوفة».', () => {
-    const P = Object.assign({}, p, { forms: p.forms.length, fn: /^الدور|^احتياط/.test(p.forms[0].name) ? 'r' : 'f', groups: p.groups || [], qs: p.forms[0].qs.map(q => q.parts.map(x => pp(x.type, x.n, x.k, x.marks))) }), F = ppFit(d, P);
+    const P = Object.assign({}, p, { forms: p.forms.length, fn: /^الدور|^احتياط/.test(p.forms[0].name) ? 'r' : 'f', groups: p.groups || [], qs: p.ask ? ppClone(p.ask.qs) : p.forms[0].qs.map(q => q.parts.map(x => pp(x.type, x.n, x.k, x.marks))), ans: p.ask ? p.ask.ans : p.ans }), F = ppPlan(d, P);
     if (!F.qs.length) { toast('لا توجد أسئلة متوفرة لهذه المادة في البنك', 'error'); return; }
-    const n = ppGen(d, Object.assign(P, { qs: F.qs, ans: F.ans }));
+    const n = ppGen(d, Object.assign(P, { qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null }));
     d.papersTrash = (d.papersTrash || []).concat(p); d.papers = d.papers.map(x => x.id === p.id ? n : x); DB.save(d); state.paperId = n.id; render(); toast('ورقة جديدة جاهزة', 'success');
   }, 'توليد');
 }
 function ppSwap(q, x, i) {
   const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return;
-  const part = p.forms[state.paperF || 0].qs[q].parts[x], old = part.items[i], use = ppRank(d, ppItems(p)), inF = new Set(ppItems({ forms: [p.forms[state.paperF || 0]] }).map(y => y.id));
-  const c = ppShuf(ppPool(d, p.groups || [], p).filter(y => ppFits(part.type, y.ty) && !inF.has(y.id))).sort((a, b) => (use[a.id] || 0) - (use[b.id] || 0))[0];
+  const part = p.forms[state.paperF || 0].qs[q].parts[x], old = part.items[i], pick = ppPicker(d, ppPool(d, p.groups || [], p)); pick.form(); p.forms.forEach((f, fi) => ppItems({ forms: [f] }).forEach(y => { if (y !== old) pick.seed(y, fi === (state.paperF || 0)); })); pick.seed(old, true);
+  const c = pick.take(part.type);
   if (!c) { toast('لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return; }
   part.items[i] = ppSnap(c); DB.save(d);
   const y = window.scrollY; render(); window.scrollTo(0, y); toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
@@ -5192,6 +5216,16 @@ function ppPrintDoc(d) {
 function fitPaper(st) {
   st.textContent = '@page{size:A4 portrait;margin:10mm 12mm}.print-doc.paper{width:701px!important;max-width:none!important}';
   document.querySelectorAll('.print-doc.paper').forEach(el => {
+    const wl = [...el.querySelectorAll('.wl')];
+    if (wl.length) {
+      // الجواب على الورقة: صفحة واحدة، والمساحة الباقية أسطر إضافية للكتابة؛ وإن لم تتسع فوجه وظهر
+      // تُستدعى أكثر من مرة قبل الطباعة: يبدأ العدّ دائماً من الأصل
+      el.style.minHeight = ''; const base = wl.map(w => { const n = +w.dataset.n; while (w.children.length > n) w.lastChild.remove(); return n; });
+      const cap = base.map(b => b + 3), wh = h => el.style.setProperty('--wh', h + 'px'), fz = z => el.style.setProperty('--pz', z.toFixed(1) + 'px');
+      const fill = (lim, H) => { let n = Math.floor((lim - el.offsetHeight) / H); for (let i = 0; n > 0 && wl.some((w, k) => w.children.length < cap[k]); i++) { const k = i % wl.length; if (wl[k].children.length < cap[k]) { wl[k].append(document.createElement('i')); n--; } } };
+      for (const h of [31, 28, 26]) for (let z = 18.1; z >= (h === 26 ? 14.7 : 15.9); z -= 0.3) { wh(h); fz(z); if (el.offsetHeight <= 1040) { fill(1040, h); el.style.minHeight = '1040px'; return; } }
+      wh(31); fz(17.3); fill(1850, 31); return;
+    }
     const set = (z, one) => { el.style.setProperty('--pz', z.toFixed(1) + 'px'); el.style.minHeight = one ? '1040px' : ''; }; let z;
     for (z = 18.7; z >= 15.3; z -= 0.4) { set(z); if (el.offsetHeight <= 1040) return set(z, true); }
     // الأجوبة الطويلة: تُضغط قليلاً إن كان ذلك يكفيها في صفحتين
@@ -5224,10 +5258,10 @@ function ppWord() {
     const g = Object.assign({}, f); if (c.tagName === 'B') g.b = 1; if (c.tagName === 'U') g.u = 1; if (c.classList.contains('ok')) { g.c = '047857'; g.u = 1; } if (c.classList.contains('noan')) g.c = 'CC0000';
     return (c.classList.contains('mk') ? '<w:r><w:tab/></w:r>' : '') + inl(c, g);
   }).join('');
-  const P = (n, o = {}, f = {}) => `<w:p><w:pPr>${o.kn ? '<w:keepNext/>' : ''}${o.bd ? `<w:pBdr><w:bottom w:val="${o.bd}" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>` : ''}${o.sh ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : ''}${o.tab ? '<w:tabs><w:tab w:val="end" w:pos="10300"/></w:tabs>' : ''}<w:bidi/><w:spacing w:before="${o.bf || 0}" w:after="${o.af || 0}"/>${o.in ? `<w:ind w:start="${o.in}"/>` : ''}<w:jc w:val="${o.j || 'start'}"/></w:pPr>${inl(n, f)}</w:p>`;
+  const P = (n, o = {}, f = {}) => `<w:p><w:pPr>${o.kn ? '<w:keepNext/>' : ''}${o.bd ? `<w:pBdr><w:bottom w:val="${o.bd}" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>` : ''}${o.sh ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : ''}${o.tab ? '<w:tabs><w:tab w:val="end" w:pos="10300"/></w:tabs>' : o.ld ? '<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs>' : ''}<w:bidi/><w:spacing w:before="${o.bf || 0}" w:after="${o.af || 0}"/>${o.in ? `<w:ind w:start="${o.in}"/>` : ''}<w:jc w:val="${o.j || 'start'}"/></w:pPr>${inl(n, f)}${o.ld ? '<w:r><w:tab/></w:r>' : ''}</w:p>`;
   const td = [...h.querySelectorAll('.ph td')], W = [3600, 3900, 2900];
-  let body = `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="10400" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${td.map((t, i) => `<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/></w:tcPr>${P(t, { j: ['start', 'center', 'end'][i] })}</w:tc>`).join('')}</w:tr></w:tbl>` + P(h.querySelector('.pn'), { sh: 1, j: 'center', af: 100, bd: 'single' }, { b: 1 });
-  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; body += P(e, { kn: c.contains('hd') && !last, tab: c.contains('hd'), bf: c.contains('hd') ? 60 : 0, in: c.contains('an') ? 500 : c.contains('it') ? 250 : 0, bd: last ? 'dashed' : '', af: last ? 60 : 0 }, { b: c.contains('hd') }); }); });
+  let body = `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="10400" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${td.map((t, i) => `<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/></w:tcPr>${P(t, { j: ['start', 'center', 'end'][i] })}</w:tc>`).join('')}</w:tr></w:tbl>` + (h.querySelector('.pm') ? P(h.querySelector('.pm'), { bf: 80, af: 80 }, { b: 1 }) : '') + P(h.querySelector('.pn'), { sh: 1, j: 'center', af: 100, bd: 'single' }, { b: 1 });
+  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; if (c.contains('wl')) { body += [...e.children].map((_, k, A) => `<w:p><w:pPr>${last && k === A.length - 1 ? '<w:pBdr><w:bottom w:val="dashed" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>' : ''}<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs><w:bidi/><w:spacing w:before="100" w:after="0"/><w:ind w:start="250"/></w:pPr><w:r><w:tab/></w:r></w:p>`).join(''); return; } body += P(e, { kn: c.contains('hd') && !last, tab: c.contains('hd'), ld: c.contains('sl'), bf: c.contains('hd') ? 60 : c.contains('sl') ? 80 : 0, in: c.contains('an') ? 500 : c.contains('it') || c.contains('sl') ? 250 : 0, bd: last ? 'dashed' : '', af: last ? 60 : 0 }, { b: c.contains('hd') || c.contains('sl') }); }); });
   body += P(h.querySelector('.pf'), { j: 'end', bf: 120 }, { b: 1 });
   const bd = s => `<w:${s} w:val="single" w:sz="12" w:space="6" w:color="000000"/>`, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/';
   const doc = `${H}<w:document xmlns:w="${NS}wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="700" w:right="750" w:bottom="700" w:left="750" w:header="300" w:footer="300" w:gutter="0"/><w:pgBorders w:offsetFrom="text">${['top', 'left', 'bottom', 'right'].map(bd).join('')}</w:pgBorders><w:bidi/></w:sectPr></w:body></w:document>`;
