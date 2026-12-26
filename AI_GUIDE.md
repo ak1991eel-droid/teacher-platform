@@ -128,3 +128,5 @@ The site has no build step. To run locally you need Node 18+ and a Postgres; the
 - **تبويب سجل الدرجات الأساسي** مخفي تلقائياً عند وجود سجل مضاف (`mainHid`)؛ بياناته باقية في `d.grades` ويظهر من الإعدادات (`d.showMain`).
 
 - **شريط الأدوات الواحد** `.gbar` في صفحات السجل والتقرير: تصفية + أزرار + قائمة «المزيد»؛ ورقة الدرجات `#gs-wrap` تتمرر داخلياً برأس ثابت على الحاسبة، وموضعها محفوظ في `state.gsY`.
+
+- **الأسئلة التحريرية ونماذج الأسئلة** (`papers`, `secPapers`): `d.wBank` = أسئلة تحريرية {type: def|list|exp|cmp|why, text, answer, group} منفصلة عن `d.questions` (لا تدخل الاختبارات الإلكترونية). `d.papers` = امتحانات ورقية (m1/m2/mid/fin) تحفظ نسخة من الأسئلة (`ppSnap`)، `d.paperTpl` = توزيع اعتمده المدرّس، والمحذوف في `wTrash`/`papersTrash`. `bankImport` يستورد ملف `{kind:"ctp-bank",items:[…]}` إضافةً بلا تكرار. لا تضع أسئلة أو أجوبة داخل المستودع: المستودع عام والطلاب يستطيعون قراءته.
