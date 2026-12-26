@@ -42,6 +42,14 @@
     {
       "src": "manifest-student.webmanifest",
       "use": "@vercel/static"
+    },
+    {
+      "src": "pdf.min.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "pdf.worker.min.js",
+      "use": "@vercel/static"
     }
   ],
   "rewrites": [

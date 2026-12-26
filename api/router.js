@@ -18,6 +18,7 @@ import sReview from '../lib/handlers/student-review.js';
 import sStart from '../lib/handlers/student-start.js';
 import sSubmit from '../lib/handlers/student-submit.js';
 import aiImport from '../lib/handlers/ai-import.js';
+import aiBank from '../lib/handlers/ai-bank.js';
 import passkey from '../lib/handlers/passkey.js';
 import img from '../lib/handlers/img.js';
 import backup from '../lib/handlers/backup.js';
@@ -31,7 +32,7 @@ import { loadGen } from '../lib/core.js';
 export const config = { maxDuration: 60 };
 
 const ROUTES = {
-  'passkey': passkey, 'ai/import': aiImport, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session, 'security': security, 'results/trash': resTrash,
+  'passkey': passkey, 'ai/import': aiImport, 'ai/bank': aiBank, 'img': img, 'backup': backup, 'archive': archive, 'backup/mail': mailNow, 'cron/backup': backupCron, 'data': data, 'history': history, 'live': live, 'login': login, 'logout': logout, 'monitor': monitor, 'session': session, 'security': security, 'results/trash': resTrash,
   'student/grades': sGrades, 'student/login': sLogin, 'student/progress': sProgress, 'student/pulse': sPulse,
   'student/review': sReview, 'student/start': sStart, 'student/submit': sSubmit
 };
