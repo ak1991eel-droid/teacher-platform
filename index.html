@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-27.4">
+<meta name="build" content="2026-12-27.5">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4725,8 +4725,10 @@ function resetData() {
 /* ===== الأسئلة التحريرية (d.wBank) ونماذج الأسئلة الورقية (d.papers) =====
    d.wBank: تعريف/تعداد/شرح/مقارنة/تعليل مع الجواب النموذجي. منفصلة عن d.questions فلا تدخل في الاختبارات الإلكترونية.
    d.papers: كل نموذج يحفظ نسخة من أسئلته، فتعديل البنك أو حذف سؤال لا يغيّر ورقة قديمة. المحذوف في wTrash و papersTrash. */
-const WT = { def: 'تعريف', list: 'تعداد', exp: 'شرح وخطوات', cmp: 'مقارنة', why: 'تعليل وأهمية' };
+const WT = { def: 'تعريف', list: 'تعداد', exp: 'شرح وخطوات', cmp: 'مقارنة', why: 'تعليل وأهمية', fill: 'فراغات' };
 const PT = Object.assign({ mc: 'اختيار من الأقواس', tf: 'صح / خطأ', ess: 'مقالي منوّع' }, WT);
+/* الفراغ يُكتب في النص بشرطات سفلية ______ ويُطبع نقاطاً، والجواب ما يُكتب مكانه */
+const FILL_RE = /[_ـ]{3,}|\.{4,}|…{2,}/g;
 const WESS = ['list', 'exp', 'cmp', 'why'];
 const PK_KIND = { m1: 'الشهر الأول', m2: 'الشهر الثاني', mid: 'نصف السنة', fin: 'النهائي' };
 const AR_N = ['', 'واحد', 'اثنين', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
@@ -4760,7 +4762,7 @@ function openWModal(id) {
   const d = DB.load(), q = id ? wOf(d).find(x => x.id === id) : { type: state.wType || 'def', text: '', answer: '', group: wCurGrp() }; if (!q) return;
   openModal(`<div class="modal lg"><div class="modal-head"><h3>${ico('help')} ${id ? 'تعديل سؤال تحريري' : 'سؤال تحريري جديد'}</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
     <div class="qmeta"><div class="field" style="flex:1"><label for="w-type">النوع</label><select id="w-type">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${q.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div class="field" style="flex:1"><label for="w-group">المجموعة (موضوع الكتاب)</label>${wGrpSel(d, 'w-group', q.group)}</div><div class="field" style="flex:0 0 110px"><label for="w-pg">صفحة الكتاب</label><input id="w-pg" type="number" min="1" inputmode="numeric" value="${q.pg || ''}"></div></div>
-    <div class="field"><label for="w-text">نص السؤال</label><textarea id="w-text" rows="2">${esc(q.text)}</textarea><p class="hint">في التعريف اكتب المصطلح فقط، مثل: File System</p></div>
+    <div class="field"><label for="w-text">نص السؤال</label><textarea id="w-text" rows="2">${esc(q.text)}</textarea><p class="hint">في التعريف اكتب المصطلح فقط، مثل: File System. وفي الفراغات اكتب مكان الفراغ ____</p></div>
     <div class="field"><label for="w-ans">الجواب النموذجي</label><textarea id="w-ans" rows="6">${esc(q.answer || '')}</textarea></div></div>
     <div class="modal-foot"><button class="btn btn-primary" onclick="wSave('${id || ''}')">${ico('check')} حفظ</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
 }
@@ -4981,8 +4983,20 @@ function ppNew(kind) {
   const d = DB.load(), t = ppClone((d.paperTpl || {})[kind] || PP_TPL[kind]), old = state.pp || {};
   state.pp = { kind, term: old.term || 1, stage: old.stage || distinctStages()[0] || '', year: old.year || PRINT_INFO.year, time: t.time, ans: t.ans, qs: t.qs, forms: old.forms || 2, fn: old.fn || 'r', groups: old.groups || [], p1: old.p1 || 0, p2: old.p2 || 0 };
   if (!old.groups) state.pp.groups = stageGroups(d, state.pp.stage);
-  state.paperId = 'new';
+  // «مع فراغات» تلقائياً متى وُجدت في البنك، إلا إن أوقفها المدرّس أو اعتمد توزيعاً خاصاً
+  if (!(d.paperTpl || {})[kind]) ppMix(state.pp, old.fill !== undefined ? old.fill : wOf(d).some(q => q.type === 'fill'));
+  state.pp.fill = old.fill; state.paperId = 'new';
 }
+/* سؤال صح وخطأ يُقسم إلى فرعين: صح وخطأ + فراغات، والدرجة نفسها؛ والإلغاء يعيدهما سؤالاً واحداً */
+const ppHasFill = P => P.qs.flat().some(x => x.type === 'fill');
+function ppMix(P, on) {
+  if (on === ppHasFill(P)) return true;
+  if (!on) { P.qs = P.qs.map(q => { const f = q.filter(x => x.type === 'fill'), k = q.filter(x => x.type !== 'fill'), a = k[k.length - 1] || pp('tf', 0, 0, 0); f.forEach(x => { a.marks += x.marks; if (a.type === 'tf' || a.type === 'mc') { const ex = a.n > a.k && x.n > x.k ? 1 : 0; a.n += x.n - ex; a.k += x.k; } }); return k.length ? k : [a]; }); return true; }
+  const i = ['tf', 'mc'].map(t => P.qs.findIndex(q => q.length === 1 && q[0].type === t && q[0].k > 1)).find(j => j >= 0); if (i === undefined) return false;
+  const x = P.qs[i][0], kf = Math.max(1, Math.round(x.k * 0.4)), ex = x.n > x.k ? 1 : 0, mf = Math.round(x.marks * kf / x.k);
+  P.qs[i] = [pp(x.type, x.k - kf + ex, x.k - kf, x.marks - mf), pp('fill', kf + ex, kf, mf)]; return true;
+}
+function ppFill(on) { const P = state.pp; if (ppMix(P, on)) P.fill = on; else toast('أضف فرع «فراغات» من «تخصيص الورقة»', 'info'); ppDraw(); }
 /* بنك موحّد بكل الأنواع بعد تصفية المجموعات */
 /* صفحات الامتحان: رقم صفحة السؤال، وإلا مدى صفحات مجموعته إن كان كله داخل المطلوب */
 const ppPg = (d, q) => { if (q.pg) return [q.pg, q.pg]; const g = q.group && qGroups(d).find(x => x.id === q.group); return g && g.p1 ? [g.p1, g.p2 || g.p1] : null; };
@@ -4996,22 +5010,24 @@ const ppFits = (type, ty) => type === ty || (type === 'ess' && WESS.includes(ty)
 /* موازنة تلقائية: يبقى التوزيع كما هو ما أمكن، وما ينقص يُعوَّض من المتوفر، والمجموع يبقى 60. لا يُطلب من المدرّس حساب شيء.
    يرجع { qs, ans, notes, total }؛ total = عدد الأسئلة المتوفرة */
 function ppFit(d, P, div = 1) {
-  const pool = ppPool(d, P.groups, P), left = {}, notes = [], qs = ppClone(P.qs), T = ['mc', 'tf', 'def', ...WESS]; T.forEach(t => { left[t] = Math.floor(pool.filter(q => q.ty === t).length / div); }); const quota = div > 1 ? Object.assign({}, left) : null;
+  const pool = ppPool(d, P.groups, P), left = {}, notes = [], qs = ppClone(P.qs), T = ['mc', 'tf', 'fill', 'def', ...WESS]; T.forEach(t => { left[t] = Math.floor(pool.filter(q => q.ty === t).length / div); }); const quota = div > 1 ? Object.assign({}, left) : null;
   let E = WESS.reduce((a, t) => a + left[t], 0); const all = qs.flat(), later = [], isE = t => WESS.includes(t);
   const have = t => t === 'ess' ? E : isE(t) ? Math.min(left[t], E) : left[t], use = (t, n) => { if (t !== 'ess') left[t] -= n; if (t === 'ess' || isE(t)) E -= n; };
   const wait = {}; all.forEach(x => { wait[x.type] = (wait[x.type] || 0) + x.n; });
   const take = x => { const n = Math.min(x.n, have(x.type)); if (n < x.n) notes.push(`${PT[x.type]}: ${n} بدل ${x.n}`); x.n = n; x.k = Math.min(x.k, n); use(x.type, n); x.ok = 1; };
   // 1) الأنواع المحددة أولاً: يكفي العدد المطلوب من الطالب
-  all.filter(x => x.type !== 'ess').forEach(x => { wait[x.type] -= x.n; if (have(x.type) >= x.k || (div > 1 && (x.type === 'mc' || x.type === 'tf') && have(x.type) >= 3)) take(x); else later.push(x); });
+  all.filter(x => x.type !== 'ess').forEach(x => { wait[x.type] -= x.n; if (have(x.type) >= x.k || (div > 1 && (x.type === 'mc' || x.type === 'tf') && have(x.type) >= Math.min(3, x.k))) take(x); else later.push(x); });
   // 2) المقالي المنوّع، ثم البدائل لما لم يتوفر
   all.filter(x => x.type === 'ess').forEach(x => { if (E >= x.k) take(x); else later.push(x); });
   later.forEach(x => {
-    const was = x.type, obj = was === 'mc' || was === 'tf', L = (obj ? [was === 'mc' ? 'tf' : 'mc', 'def', 'ess'] : ['ess', 'def', 'tf', 'mc']).filter(t => t !== was);
+    const was = x.type, obj = was === 'mc' || was === 'tf' || was === 'fill', L = (obj ? [was === 'tf' ? 'mc' : 'tf', was === 'fill' ? 'mc' : 'fill', 'def', 'ess'] : ['ess', 'def', 'tf', 'mc']).filter(t => t !== was);
     const size = t => t === 'ess' ? (obj ? [3, 2] : [x.n > 2 ? 2 : x.n, 1]) : t === 'def' ? [obj ? 5 : 3, obj ? 4 : 2] : obj ? [x.n, x.k] : [4, 3];
     let t = L.find(y => have(y) >= size(y)[1]) || [was, ...L].sort((a, b) => have(b) - have(a))[0]; const h = have(t);
     if (h < 1) { x.n = 0; return; }
     if (t !== was) { notes.push(`${PT[t]} بدل ${PT[was]}`); const z = size(t); x.type = t; x.n = Math.min(z[0], h); x.k = Math.min(z[1], h); use(t, x.n); } else take(x);
   });
+  // فرع الفراغات الذي عُوِّض بنوع الفرع المجاور يُدمج معه
+  qs.forEach(q => { for (let i = q.length - 1; i > 0; i--) { const a = q[i - 1], b = q[i]; if (a.n && b.n && a.type === b.type && (a.type === 'tf' || a.type === 'mc')) { a.n += b.n; a.k += b.k; a.marks += b.marks; q.splice(i, 1); } } });
   let Q = qs.map(q => { const m = ppMarks(q), k = q.filter(x => x.n > 0); if (k.length && k.length < q.length) k[k.length - 1].marks += m - ppMarks(k); k.forEach(x => { delete x.ok; }); return k; }).filter(q => q.length);
   let ans = Math.min(P.ans, Q.length);
   // حُذف سؤال كامل: تُوزَّع الستون على الباقي
@@ -5023,7 +5039,7 @@ function ppFit(d, P, div = 1) {
 }
 /* الخطة: لكل نموذج حصة مستقلة من كل نوع فلا يتكرر أي سؤال؛ وإن كان البنك أصغر من ذلك فأقل تكرار ممكن */
 function ppPlan(d, P) {
-  if (P.forms > 1) { const S = ppFit(d, P, P.forms); if (S.qs.length === P.qs.length && S.qs.flat().length === P.qs.flat().length && S.qs.flat().every(x => (x.type !== 'mc' && x.type !== 'tf') || x.k >= 3)) return Object.assign(S, { uniq: true }); }
+  if (P.forms > 1) { const S = ppFit(d, P, P.forms); if (S.qs.length === P.qs.length && S.qs.flat().length === P.qs.flat().length && S.qs.flat().every((x, i) => (x.type !== 'mc' && x.type !== 'tf') || x.k >= Math.min(3, P.qs.flat()[i].k))) return Object.assign(S, { uniq: true }); }
   return Object.assign(ppFit(d, P), { uniq: P.forms === 1 });
 }
 /* تشابه الصياغة: نسبة الكلمات المشتركة بعد حذف كلمات السؤال العامة */
@@ -5088,12 +5104,17 @@ function ppDoc(d, p, fi, ans, ed) {
     const img = it.img ? `<img class="pim" src="${esc(imgSrc(it.img))}" alt="">` : '';
     if (it.ty === 'mc') return `<div class="it">${no}- ${T(it.t)} ( ${it.ch.map((c, i) => ans && i === it.c ? `<b class="ok"><bdi>${esc(c)}</bdi></b>` : `<bdi>${esc(c)}</bdi>`).join(' ، ')} )${b}${img}</div>`;
     if (it.ty === 'tf') return `<div class="it">${no}- ${T(it.t)} ${ans ? `<b class="ok">( ${it.c === 0 ? 'صح' : 'خطأ'} )</b>` : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}${b}${img}</div>`;
+    if (it.ty === 'fill') {
+      const n = (it.t.match(FILL_RE) || []).length, one = ans && it.a && n === 1, h = T(it.t).replace(FILL_RE, () => one ? `<b class="ok"><bdi>${T(it.a)}</bdi></b>` : '.....................');
+      return `<div class="it">${no}- ${h}${n ? '' : ' .....................'}${b}</div>${one ? '' : A(it)}`;
+    }
     return `<div class="it">${no}- ${T(it.t)}${b}</div>${A(it)}`;
   };
   const part = (x, qi, xi, lead) => {
     const some = x.k < x.n, L = x.items, W = L.length ? Math.max(...L.map(i => WL[i.ty] || 3)) : 3, slots = !sh ? '' : some ? Array.from({ length: x.k }, () => `<div class="sl">جواب السؤال رقم (&nbsp;&nbsp;&nbsp;&nbsp;):</div>${wl(W - 1)}`).join('') : '', mkS = mk(x.marks), only = some ? ` <u>${arN(x.k)} فقط</u>` : '', body = L.map((it, i) => item(it, i + 1, sw(qi, xi, i))).join('');
     if (x.type === 'mc') return `<div class="hd">${lead}${sh ? 'ضع دائرة حول الإجابة الصحيحة' : 'اختر الإجابة الصحيحة من بين الأقواس'}${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
     if (x.type === 'tf') return `<div class="hd">${lead}ضع كلمة (صح) أو (خطأ) أمام العبارات الآتية${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
+    if (x.type === 'fill') return `<div class="hd">${lead}املأ الفراغات الآتية بما يناسبها${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
     if (sh && x.type === 'def' && !some) return `<div class="hd">${lead}عرّف ما يأتي:${mkS}</div>` + L.map((it, i) => item(it, i + 1, sw(qi, xi, i)) + wl(W)).join('');
     if (x.type === 'def') return `<div class="hd">${lead}عرّف${some ? `${only} مما` : ' ما'} يأتي:${mkS}</div>` + (ans ? body : `<div class="it">${L.map((it, i) => `<span class="df">&rlm;${i + 1}- &rlm;<bdi>${esc(it.t)}</bdi>&rlm;${sw(qi, xi, i)}</span>`).join(' &nbsp; ')}</div>${slots}`);
     if (L.length === 1) return `<div class="hd">${lead}${T(L[0].t)}${sw(qi, xi, 0)}${mkS}</div>${A(L[0])}${wl(W)}`;
@@ -5152,6 +5173,7 @@ function ppForm(d) {
     ${stages.length ? seg('الصف', stages.map(s => [s, s]), P.stage, v => `ppStage(${stages.indexOf(v)})`) : `<div class="field"><label>الصف</label><input value="${esc(P.stage)}" oninput="ppSet('stage',this.value,1)"></div>`}
     <div class="field"><label>صفحات الكتاب</label><div class="row wrap" style="gap:12px">${pgIn('p1', 'من')}${pgIn('p2', 'إلى')}<span class="hint" style="margin:0">اتركها فارغة لكل المادة</span></div></div>
     ${seg('عدد النماذج', [1, 2, 3, 4].map(n => [n, n]), P.forms, v => `ppSet('forms',${v})`)}
+    ${seg('أسئلة الفراغات', [[1, 'مع فراغات'], [0, 'بدون']], ppHasFill(P) ? 1 : 0, v => `ppFill(${!!v})`)}
     <div class="pp-go"><button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('sparkles')} توليد الورقة</button>
       <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>${P.forms > 1 ? F.uniq ? ' <span class="badge badge-emerald">بلا تكرار بين النماذج</span>' : ' <span class="badge badge-amber">البنك صغير: أقل تكرار ممكن</span>' : ''}` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
     ${ok && F.notes.length ? `<p class="hint" style="margin-top:10px">وازنت المنصة الورقة بحسب المتوفر: ${esc(F.notes.join('، '))}.</p>` : ''}
@@ -5173,7 +5195,7 @@ function ppForm(d) {
 }
 function ppKind(k) { if (state.pp.kind === k) return; const g = state.pp.groups; ppNew(k); state.pp.groups = g; ppDraw(); }
 function ppStage(i) { const s = distinctStages()[i]; state.pp.groups = stageGroups(DB.load(), s); ppSet('stage', s); }
-function ppReset() { const P = state.pp, t = ppClone(PP_TPL[P.kind]); Object.assign(P, { qs: t.qs, ans: t.ans, time: t.time }); ppDraw(); toast('عاد التوزيع الأصلي', 'success'); }
+function ppReset() { const P = state.pp, t = ppClone(PP_TPL[P.kind]); Object.assign(P, { qs: t.qs, ans: t.ans, time: t.time }); if (P.fill !== false && wOf(DB.load()).some(q => q.type === 'fill')) ppMix(P, true); ppDraw(); toast('عاد التوزيع الأصلي', 'success'); }
 function ppCreate() {
   const d = DB.load(), P = state.pp, F = ppPlan(d, P); if (!F.qs.length) return;
   const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null })); d.papers = (d.papers || []).concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
