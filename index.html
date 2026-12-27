@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-27.5">
+<meta name="build" content="2026-12-27.6">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -444,6 +444,22 @@ tbody tr:hover{background:var(--surface2)}
 .cell-fail{color:var(--rose)!important;font-weight:700;background:rgba(225,29,72,.08)!important}
 .grade-sheet td.td-subtotal{background:rgba(79,70,229,.06);font-weight:700;color:var(--indigo)}
 .q-img{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:6px 0 12px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:zoom-in}
+.qb-sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.qb-st{--c:#4f46e5;display:flex;flex-direction:column;gap:2px;text-align:start;padding:16px 18px;border-radius:14px;border:2px solid var(--border);background:var(--surface);color:var(--txt);font:inherit;cursor:pointer}
+.qb-st.c1{--c:#0f766e}.qb-st.c2{--c:#b45309}.qb-st.cx{--c:#475569}.qb-st b{font-size:1.2rem}.qb-st span{color:var(--muted);font-weight:700}
+.qb-st:hover{border-color:var(--c)}.qb-st.on{background:var(--c);border-color:var(--c);color:#fff}.qb-st.on span{color:#fff}
+.qb-find{margin-bottom:14px}.qb-un{margin:20px 2px 10px;font-size:1.08rem}
+.qb-ch{padding:14px 16px;margin-bottom:12px}.qb-ch h4{margin:0 0 6px;font-size:1.02rem;color:var(--indigo)}
+.qb-ls{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 10px;border:0;border-top:1px solid var(--border);background:none;color:var(--txt);font:inherit;text-align:start;cursor:pointer}
+.qb-ls:hover{background:var(--surface2)}.qb-ls .nm{flex:1;font-weight:700}.qb-ls small{display:block;color:var(--muted);font-weight:500}.qb-ls .pg,.qb-ls .ct{color:var(--muted);font-size:.88rem;white-space:nowrap}.qb-ls .ct{min-width:72px;text-align:end;font-weight:700}.qb-ls i{font-style:normal;color:var(--muted);font-size:1.2rem}
+.qb-all{border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:12px}
+.qb-hd h3{margin:2px 0 0}.qb-path{color:var(--muted);font-size:.88rem;font-weight:700}
+.qb-ty{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.qb-ty button{border:1px solid var(--border);background:var(--surface);color:var(--txt);border-radius:99px;min-height:38px;padding:4px 14px;font:inherit;font-weight:700;cursor:pointer}.qb-ty small{opacity:.75}.qb-ty .on{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.qb-sel{gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.qb-sel select{width:auto;max-width:100%}
+.qb-q{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px}.qb-q>input{width:20px;height:20px;margin-top:4px;flex:none}.qb-q .no{min-width:26px;color:var(--muted);font-weight:700;padding-top:2px}.qb-q .bd{flex:1;min-width:0}.qb-q .mt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.84rem;margin-bottom:5px}.qb-q .tx{font-weight:700;line-height:1.8;overflow-wrap:anywhere}.qb-q .tx img{height:44px;border-radius:6px;vertical-align:middle;margin-inline-end:8px}
+.qb-q .an{white-space:pre-line;color:#047857;margin-top:4px;line-height:1.8}.qb-q .op{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.qb-q .op span{border:1px solid var(--border);border-radius:8px;padding:3px 10px}.qb-q .op .ok{color:#047857;border-color:#047857;font-weight:700}
+[data-theme=dark] .qb-q .an,[data-theme=dark] .qb-q .op .ok{color:#6ee7b7;border-color:#6ee7b7}
+@media(max-width:600px){.qb-sts{grid-template-columns:1fr 1fr;gap:8px}.qb-st{padding:12px}.qb-st b{font-size:1.02rem}.qb-ls{flex-wrap:wrap}.qb-ls .nm{flex-basis:80%}.qb-q{flex-wrap:wrap}.qb-q .bd{flex-basis:75%}}
 .gbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:7px 9px;margin:-12px 0 10px;box-shadow:var(--shadow);position:relative;z-index:20}
 .gb-in{display:contents}
 .gbar .btn{height:36px;padding:0 13px;font-size:.84rem;white-space:nowrap}
@@ -2161,48 +2177,91 @@ const DIFFS = ['سهل', 'متوسط', 'صعب'];
 /* ===== مجموعات الأسئلة حسب مواضيع الكتاب (d.qGroups + q.group) ===== */
 const qGroups = d => (d.qGroups || []);
 const qGroupName = (d, gid) => (qGroups(d).find(g => g.id === gid) || {}).name || '';
-function qInView(d) {
-  const g = state.qGroup || '';
-  return d.questions.filter(q => !g ? true : g === '_none' ? !qGroupName(d, q.group) : q.group === g);
+/* ترتيب البنك: صف ← فصل ← درس ← نوع. اسم المجموعة: «الرابع — و1 ف2: الدرس الأول: …» */
+const QB_CH = { 'رابع': { 11: 'صيانة المكونات المادية للحاسوب وملحقاته', 12: 'صيانة برمجيات الحاسوب', 21: 'العرض التقديمي PowerPoint', 22: 'الناشر المكتبي Publisher' }, 'خامس': { 11: 'الأجهزة الذكية أنظمتها وتطبيقاتها', 12: 'الأجهزة الذكية ومبادئ إنترنت الأشياء', 21: 'الجداول الإلكترونية Excel', 22: 'معالجة البيانات Data Manipulation' } };
+const QB_ORD = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن'], QB_UN = ['', 'الأولى', 'الثانية', 'الثالثة', 'الرابعة'];
+function qgInfo(g) {
+  const i = g.name.indexOf(' — '), st = i > 0 ? g.name.slice(0, i).trim() : '', rest = i > 0 ? g.name.slice(i + 3).trim() : g.name, m = rest.match(/^و(\d+) ف(\d+): (.+)$/), key = i > 0 ? biKey(st) : '';
+  const L = m ? m[3] : rest, o = L.match(/^الدرس (\S+?):/), rank = /^(مقدمة|النشاط)/.test(L) ? 0 : o && QB_ORD.indexOf(o[1]) > 0 ? QB_ORD.indexOf(o[1]) : /^مراجعة/.test(L) ? 99 : 50;
+  return { id: g.id, g, key, st: 'ال' + key, u: m ? +m[1] : 0, f: m ? +m[2] : 0, name: L, rank };
 }
+const qgChap = x => x.f ? `الفصل ${QB_ORD[x.f] || x.f}` + ((QB_CH[x.key] || {})[x.u * 10 + x.f] ? `: ${QB_CH[x.key][x.u * 10 + x.f]}` : '') : 'مواضيع أخرى';
+const qgAll = d => qGroups(d).map(qgInfo).sort((a, b) => (a.u || 9) - (b.u || 9) || (a.f || 9) - (b.f || 9) || a.rank - b.rank);
+/* الصفوف: صفوف المدرّس أولاً ثم ما في أسماء المجموعات */
+const qbStages = d => [...new Set(distinctStages().map(biKey).concat(qGroups(d).map(g => qgInfo(g).key)).filter(Boolean))].sort((a, b) => { const o = k => { const i = QB_ORD.findIndex(x => x && biKey(x) === k); return i < 0 ? 99 : i; }; return o(a) - o(b); });
+const qgOne = (d, gid) => { const g = qGroups(d).find(x => x.id === gid); return g ? qgInfo(g) : null; };
+const qgShort = (d, gid) => { const x = qgOne(d, gid); return x ? (x.key ? `${x.st} · ` : '') + x.name : ''; };
+/* قائمة اختيار الدرس مقسمة بالصف والفصل */
+function qgOpts(d, cur) {
+  const m = new Map(); const A = qgAll(d); qbStages(d).concat('').forEach(k => A.filter(x => x.key === k).forEach(x => { const l = k ? `${x.st} · ${qgChap(x)}` : 'بلا صف'; if (!m.has(l)) m.set(l, []); m.get(l).push(x); }));
+  return [...m].map(([l, L]) => `<optgroup label="${esc(l)}">${L.map(x => `<option value="${x.id}" ${cur === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+}
+const QT = { mc: 'اختيارات', tf: 'صح / خطأ', fill: 'فراغات', def: 'تعاريف', list: 'تعداد', exp: 'شرح ومسارات', cmp: 'مقارنة', why: 'تعليل' };
+const qbTy = q => q.choices ? (isTfQ(q) ? 'tf' : 'mc') : q.type;
+/* أسئلة الصف: k = مفتاح الصف، أو '_' لما ليس له صف */
+function qbOf(d, k) { const m = new Map(qGroups(d).map(g => [g.id, qgInfo(g).key])); return d.questions.concat(wOf(d)).filter(q => (m.get(q.group) || '_') === k); }
+function qbStage(d) { const S = qbStages(d); if (state.qGroup) { const x = qgOne(d, state.qGroup); state.qStage = x ? x.key || '_' : '_'; } if (!state.qStage || (state.qStage !== '_' && !S.includes(state.qStage))) state.qStage = S[0] || '_'; return state.qStage; }
+const qbListing = () => !!(state.qGroup || state.qAll || (state.qFind || '').trim());
+/* الأسئلة المعروضة بعد الصف والدرس والبحث، قبل النوع */
+function qbBase(d) {
+  const k = qbStage(d), g = state.qGroup || '', f = (state.qFind || '').trim(), n = biN(qiDig(f).replace(/\D+/g, '')), w = qiNorm(f).toLowerCase(), num = /^(ص|صفحة)?\s*[\d٠-٩]+$/.test(f);
+  return qbOf(d, k).filter(q => (!g || (g === '_none' ? !qGroupName(d, q.group) : q.group === g)) && (!f || (num ? +q.pg === n : qiNorm(q.text + ' ' + (q.answer || '') + ' ' + (q.choices || []).join(' ')).toLowerCase().includes(w)))).sort((a, b) => (a.pg || 999) - (b.pg || 999));
+}
+const qInView = d => { const t = state.qType || ''; return qbBase(d).filter(q => !t || qbTy(q) === t); };
+function qbGo(o) { Object.assign(state, { qGroup: '', qAll: false, qFind: '', qType: '', qSel: [], qPick: false, qMax: 40 }, o); state.wType = WT[state.qType] ? state.qType : ''; render(); window.scrollTo(0, 0); }
+function qbType(t) { state.qType = t; state.wType = WT[t] ? t : ''; state.qMax = 40; state.qSel = []; qbDraw(); }
+function qbFind(v) { state.qFind = v; state.qMax = 40; state.qType = ''; state.qSel = []; qbDraw(); }
+function qbDraw() { const b = $('#qb-body'); if (b) b.innerHTML = qbBody(DB.load()); }
 function secQuestions() {
-  if (state.qKind === 'w') return secWritten();
-  const d = DB.load(), list = qInView(d), G = qGroups(d), cur = state.qGroup || '';
-  state.qSel = (state.qSel || []).filter(id => list.some(q => q.id === id));
-  const cnt = gid => d.questions.filter(q => q.group === gid).length, none = d.questions.filter(q => !qGroupName(d, q.group)).length;
-  const chip = (k, label, n, extra = '') => `<button class="btn btn-sm ${cur === k ? 'btn-primary' : 'btn-secondary'}" onclick="state.qGroup='${k}';state.qSel=[];render()">${label} <span class="badge ${cur === k ? '' : 'badge-gray'}" style="margin-inline-start:4px">${n}</span></button>${extra}`;
-  const sel = state.qSel || [], used = new Set(d.exams.flatMap(e => e.questionIds || []));
-  const trash = (d.qTrash || []).length;
-  return `<div class="page-head">
-    <div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">${list.length} سؤال${cur ? ' في ' + esc(cur === '_none' ? 'بدون مجموعة' : qGroupName(d, cur)) : ' متاح'}</div></div></div>
-    <div class="row wrap" style="gap:8px">
-      <button class="btn btn-secondary" onclick="bankPick()">${ico('sparkles')} استيراد ذكي (كتاب أو ملف)</button>
-      <button class="btn btn-secondary" onclick="openQiStart()">${ico('upload')} استيراد أسئلة</button>
-      <button class="btn btn-primary" onclick="openQModal()">${ico('plus')} سؤال جديد</button>
-      ${trash ? `<button class="btn btn-secondary" onclick="restoreQTrash()">${ico('upload')} استرجاع المحذوفة (${trash})</button>` : ''}
-      <button class="btn btn-danger" ${list.length ? '' : 'disabled'} onclick="delAllQ()">${ico('trash')} حذف الكل${cur ? ' (هذه المجموعة)' : ''}</button>
-    </div>
-  </div>
-  ${qTabs(d)}
-  <div class="card cut-sm mb-16" style="padding:12px 14px">
-    <div class="row between wrap" style="gap:8px;margin-bottom:8px"><b>${ico('folder')} المجموعات حسب مواضيع الكتاب</b><button class="btn btn-sm btn-primary" onclick="openQGroupModal()">${ico('plus')} مجموعة جديدة</button></div>
-    <div class="row wrap" style="gap:6px">
-      ${chip('', 'الكل', d.questions.length)}
-      ${G.map(g => chip(g.id, esc(g.name), cnt(g.id), cur === g.id ? `<button class="icon-btn edit" title="تعديل الاسم والصفحات" onclick="openQGroupModal('${g.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف المجموعة (الأسئلة تبقى)" onclick="delQGroup('${g.id}')">${ico('trash')}</button>` : '')).join('')}
-      ${none && G.length ? chip('_none', 'بدون مجموعة', none) : ''}
-    </div>
-    ${!G.length ? `<p class="hint" style="margin-top:8px">أنشئ مجموعة لكل فصل أو موضوع في الكتاب (مثل: الفصل الأول — المكونات المادية)، ثم حدّد الأسئلة وانقلها إليها.</p>` : ''}
-  </div>
-  ${sel.length ? `<div class="card cut-sm mb-16 row wrap" style="gap:8px;padding:10px 14px;background:var(--surface2)"><b>${sel.length} سؤال محدد</b>
-    <select id="q-move" style="width:auto;min-width:180px"><option value="">— نقل إلى مجموعة —</option>${G.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}<option value="_none">بدون مجموعة</option><option value="_new">+ مجموعة جديدة...</option></select>
-    <button class="btn btn-sm btn-primary" onclick="moveQSel()">${ico('check')} نقل</button>
-    <button class="btn btn-sm btn-danger" onclick="delQSel()">${ico('trash')} حذف المحدد</button>
-    <button class="btn btn-sm btn-ghost" onclick="state.qSel=[];render()">إلغاء التحديد</button></div>` : ''}
-  ${list.length === 0 ? `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة ${cur ? 'في هذه المجموعة' : ''}</h3><p class="text-muted">${cur && cur !== '_none' ? 'حدّد أسئلة من «الكل» وانقلها إلى هذه المجموعة، أو أضف/استورد أسئلة وهي مفتوحة' : 'أضف أسئلة جديدة لبناء بنك الأسئلة الخاص بك'}</p></div>`
-  : `<div class="table-wrap"><table><thead><tr><th style="width:34px"><input type="checkbox" style="width:auto" title="تحديد الكل" ${sel.length === list.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];render()"></th><th>#</th><th>نص السؤال</th><th>المجموعة</th><th>المستوى</th><th>الخيارات</th><th>إجراءات</th></tr></thead><tbody>${list.map((q, i) => `<tr><td><input type="checkbox" style="width:auto" ${sel.includes(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)"></td><td>${i + 1}</td><td style="max-width:360px;font-weight:600">${q.img ? `<img src="${esc(imgSrc(q.img))}" alt="" loading="lazy" style="height:34px;max-width:60px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline-end:6px;border:1px solid var(--border)">` : ''}${esc(q.text)}${used.has(q.id) ? ' <span class="badge badge-cyan" title="مستخدم في اختبار">في اختبار</span>' : ''}</td><td>${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : '<span class="text-muted">—</span>'}</td><td><span class="badge ${q.difficulty === 'سهل' ? 'badge-emerald' : q.difficulty === 'متوسط' ? 'badge-amber' : 'badge-rose'}">${esc(q.difficulty)}</span></td><td><span class="badge badge-gray">${q.choices.length} خيارات</span></td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openQModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="delQ('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`}`;
+  const d = DB.load(), k = qbStage(d), S = qbStages(d), other = qbOf(d, '_').length, tr = (d.qTrash || []).length + (d.wTrash || []).length;
+  const card = (key, l, n, c) => `<button class="qb-st ${c} ${k === key ? 'on' : ''}" aria-pressed="${k === key}" onclick="qbGo({qStage:'${key}'})"><b>${l}</b><span>${n} سؤال</span></button>`;
+  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">اختر الصف، ثم الدرس، ثم نوع السؤال</div></div></div>
+    <div class="row wrap" style="gap:8px"><button class="btn btn-primary" onclick="qbAdd()">${ico('plus')} إضافة أسئلة</button><button class="btn btn-secondary" onclick="setSection('papers')">${ico('fileText')} نماذج الأسئلة</button>${tr ? `<button class="btn btn-ghost" onclick="qbTrash()">المحذوفة (${tr})</button>` : ''}</div></div>
+  <div class="qb-sts">${S.map((x, i) => card(x, `الصف ال${esc(x)}`, qbOf(d, x).length, 'c' + i % 3)).join('')}${other ? card('_', 'أسئلة بلا صف', other, 'cx') : ''}</div>
+  <div class="qb-find"><input id="qb-find" type="search" value="${esc(state.qFind || '')}" placeholder="بحث في أسئلة ${k === '_' ? 'هذا القسم' : `الصف ال${esc(k)}`}: اكتب كلمة أو رقم صفحة" aria-label="بحث بكلمة أو رقم صفحة" oninput="qbFind(this.value)"></div>
+  <div id="qb-body">${qbBody(d)}</div>`;
+}
+function qbBody(d) { return qbListing() ? qbList(d) : qbTree(d); }
+/* شاشة الفصول والدروس */
+function qbTree(d) {
+  const k = qbStage(d), all = qbOf(d, k), A = qgAll(d).filter(x => (x.key || '_') === k), n = {}; all.forEach(q => { n[q.group || ''] = (n[q.group || ''] || 0) + 1; });
+  const none = all.filter(q => !qGroupName(d, q.group)).length, ch = new Map(); A.forEach(x => { const c = x.u * 10 + x.f; if (!ch.has(c)) ch.set(c, []); ch.get(c).push(x); });
+  if (!all.length && !A.length) return `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة لهذا الصف</h3><p class="text-muted">أضف أسئلة أو استوردها من الكتاب من زر «إضافة أسئلة»</p></div>`;
+  const row = (id, name, pg, c) => `<button class="qb-ls" onclick="qbGo({qStage:'${k}',qGroup:'${id}'})"><span class="nm">${esc(name)}</span>${pg ? `<span class="pg">${pg}</span>` : ''}<span class="ct">${c} سؤال</span><i>‹</i></button>`;
+  let u0 = 0;
+  return `<button class="qb-ls qb-all" onclick="qbGo({qStage:'${k}',qAll:true})"><span class="nm">عرض كل الأسئلة</span><span class="ct">${all.length} سؤال</span><i>‹</i></button>` + [...ch].map(([c, L]) => {
+    const x = L[0], un = x.u && x.u !== u0 ? `<h3 class="qb-un">الوحدة ${QB_UN[x.u] || x.u}</h3>` : ''; u0 = x.u;
+    return `${un}<div class="card cut-sm qb-ch"><h4>${esc(k === '_' ? 'المجموعات' : qgChap(x))}</h4>${L.map(y => row(y.id, y.name, grpPg(d, y.id), n[y.id] || 0)).join('')}</div>`;
+  }).join('') + (none ? `<div class="card cut-sm qb-ch">${row('_none', 'أسئلة بدون مجموعة', '', none)}</div>` : '');
+}
+/* شاشة الأسئلة */
+function qbList(d) {
+  const B = qbBase(d), L = qInView(d), x = qgOne(d, state.qGroup), k = state.qStage, t = state.qType || '', used = new Set(d.exams.flatMap(e => e.questionIds || [])), max = state.qMax || 40, c = {}; B.forEach(q => { const y = qbTy(q); c[y] = (c[y] || 0) + 1; });
+  const chip = (v, l, n) => `<button class="${t === v ? 'on' : ''}" aria-pressed="${t === v}" onclick="qbType('${v}')">${l} <small>${n}</small></button>`, sel = new Set(state.qSel || []);
+  const ttl = state.qFind && state.qFind.trim() ? `نتائج البحث عن «${esc(state.qFind.trim())}»` : x ? esc(x.name) : state.qGroup === '_none' ? 'أسئلة بدون مجموعة' : 'كل الأسئلة';
+  const item = (q, i) => { const y = qbTy(q), w = !q.choices;
+    return `<div class="qb-q">${state.qPick ? `<input type="checkbox" aria-label="تحديد السؤال" ${sel.has(q.id) ? 'checked' : ''} onchange="qToggle('${q.id}',this.checked)">` : `<span class="no">${i + 1}</span>`}<div class="bd"><div class="mt"><span class="badge badge-gray">${QT[y] || ''}</span>${q.pg ? `<span class="badge badge-violet">ص ${q.pg}</span>` : ''}${!x && q.group ? `<span class="text-muted">${esc((qgOne(d, q.group) || {}).name || '')}</span>` : ''}${used.has(q.id) ? '<span class="badge badge-cyan">في اختبار</span>' : ''}</div>
+      <div class="tx" dir="rtl">${q.img ? `<img src="${esc(imgSrc(q.img))}" alt="صورة السؤال" loading="lazy">` : ''}${esc(q.text)}</div>
+      ${y === 'mc' ? `<div class="op">${q.choices.map((h, j) => `<span class="${j === q.correct ? 'ok' : ''}">${j === q.correct ? '✓ ' : ''}<bdi>${esc(h)}</bdi></span>`).join('')}</div>` : y === 'tf' ? `<div class="an">الجواب: ${esc(q.choices[q.correct])}</div>` : q.answer ? `<div class="an">${esc(q.answer)}</div>` : '<div><span class="badge badge-amber">بلا جواب</span></div>'}</div>
+      <div class="t-actions"><button class="icon-btn edit" title="تعديل" aria-label="تعديل" onclick="${w ? 'openWModal' : 'openQModal'}('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" aria-label="حذف" onclick="${w ? 'wDel' : 'delQ'}('${q.id}')">${ico('trash')}</button></div></div>`; };
+  return `<div class="card cut-sm mb-16 qb-hd"><div class="row between wrap" style="gap:8px"><div><div class="qb-path">${k === '_' ? 'أسئلة بلا صف' : `الصف ال${esc(k)}`}${x && x.f ? ` / ${esc(qgChap(x))}` : ''}</div><h3>${ttl}${x && grpPg(d, x.id) ? ` <span class="badge badge-violet">${grpPg(d, x.id)}</span>` : ''}</h3></div>
+      <div class="row wrap" style="gap:6px">${x ? `<button class="icon-btn edit" title="تعديل اسم الدرس وصفحاته" aria-label="تعديل اسم الدرس وصفحاته" onclick="openQGroupModal('${x.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف المجموعة (الأسئلة تبقى)" aria-label="حذف المجموعة (الأسئلة تبقى)" onclick="delQGroup('${x.id}')">${ico('trash')}</button>` : ''}<button class="btn btn-sm btn-secondary" onclick="state.qPick=!state.qPick;state.qSel=[];qbDraw()">${state.qPick ? 'إلغاء التحديد' : 'تحديد للنقل أو الحذف'}</button><button class="btn btn-sm btn-primary" onclick="qbGo({qStage:'${k}'})">رجوع إلى الدروس</button></div></div>
+    <div class="qb-ty" role="group" aria-label="نوع السؤال">${chip('', 'الكل', B.length)}${Object.keys(QT).filter(y => c[y]).map(y => chip(y, QT[y], c[y])).join('')}</div>
+    ${state.qPick ? `<div class="row wrap qb-sel"><label class="row" style="gap:6px;margin:0"><input type="checkbox" style="width:auto" ${L.length && sel.size === L.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];qbDraw()"> الكل</label><b id="qb-n">${sel.size} محدد</b><select id="q-move" aria-label="نقل إلى درس"><option value="">نقل إلى…</option>${qgOpts(d, '')}<option value="_none">بدون مجموعة</option><option value="_new">+ مجموعة جديدة</option></select><button class="btn btn-sm btn-primary" onclick="moveQSel()">نقل</button><button class="btn btn-sm btn-danger" onclick="delQSel()">${ico('trash')} حذف المحدد</button></div>` : ''}</div>
+  ${L.length ? L.slice(0, max).map(item).join('') : `<div class="card empty cut"><h3>لا توجد أسئلة هنا</h3></div>`}
+  ${L.length > max ? `<button class="btn btn-secondary btn-block" style="margin-top:12px" onclick="state.qMax=${max + 60};qbDraw()">عرض المزيد (بقي ${L.length - max})</button>` : ''}`;
+}
+function qbAdd() {
+  const b = (i, t, h, fn) => `<button class="qb-ls" onclick="closeModal();${fn}">${ico(i)}<span class="nm">${t}<small>${h}</small></span><i>‹</i></button>`;
+  openModal(`<div class="modal" style="max-width:520px"><div class="modal-head"><h3>${ico('plus')} إضافة أسئلة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body">
+    ${b('plus', 'سؤال اختيارات أو صح / خطأ', 'سؤال واحد مع خياراته', 'openQModal()')}${b('edit', 'سؤال فراغات أو تعريف أو تعداد أو شرح', 'سؤال واحد مع جوابه', 'openWModal()')}${b('fileText', 'لصق عدة أسئلة تحريرية', 'السؤال ثم جوابه، وبينهما وبين التالي سطر فارغ', 'openWMany()')}${b('upload', 'استيراد أسئلة اختيارات من ملف', 'Word أو Excel أو نص', 'openQiStart()')}${b('sparkles', 'استيراد ذكي من الكتاب', 'PDF أو صور أو ملف بنك أسئلة', 'bankPick()')}${b('folder', 'مجموعة جديدة', 'درس أو موضوع تضيف إليه أسئلة', 'openQGroupModal()')}</div></div>`);
+}
+function qbTrash() {
+  const d = DB.load(), a = (d.qTrash || []).length, w = (d.wTrash || []).length;
+  openModal(`<div class="modal" style="max-width:460px"><div class="modal-head"><h3>الأسئلة المحذوفة</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div><div class="modal-body"><p class="text-muted" style="margin-bottom:12px">الاسترجاع يعيدها إلى البنك.</p>${a ? `<button class="btn btn-secondary btn-block" onclick="closeModal();restoreQTrash()">استرجاع ${a} سؤال اختيارات وصح / خطأ</button>` : ''}${w ? `<button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="closeModal();wRestore()">استرجاع ${w} سؤال تحريري</button>` : ''}</div></div>`);
 }
 function eqPickGroup(on) { const g = ($('#eq-grp') || {}).value || ''; $$('.eq').forEach(x => { if (!g || x.dataset.g === g) x.checked = on; }); if (typeof eqCountUpd === 'function') eqCountUpd(); }
-function qToggle(id, on) { const a = new Set(state.qSel || []); on ? a.add(id) : a.delete(id); state.qSel = [...a]; render(); }
+function qToggle(id, on) { const a = new Set(state.qSel || []); on ? a.add(id) : a.delete(id); state.qSel = [...a]; const n = $('#qb-n'); if (n) n.textContent = `${a.size} محدد`; }
 function openQGroupModal(gid, after) {
   const d = DB.load(), g = gid ? qGroups(d).find(x => x.id === gid) : null;
   state.qgAfter = after || '';
@@ -2220,39 +2279,41 @@ function saveQGroup(gid) {
   const p1 = biN($('#qg-p1').value), p2 = Math.max(p1, biN($('#qg-p2').value)), pg = p1 ? { p1, p2 } : { p1: 0, p2: 0 };
   if (gid) { const g = d.qGroups.find(x => x.id === gid); if (g) Object.assign(g, { name }, pg); }
   else { id = uid(); d.qGroups.push(Object.assign({ id, name }, pg)); }
-  if (!gid && state.qgAfter === 'move') d.questions.forEach(q => { if ((state.qSel || []).includes(q.id)) q.group = id; });
+  if (!gid && state.qgAfter === 'move') d.questions.concat(wOf(d)).forEach(q => { if ((state.qSel || []).includes(q.id)) q.group = id; });
   DB.save(d); closeModal();
   if (!gid && state.qgAfter === 'move') { toast(`نُقل ${(state.qSel || []).length} سؤال إلى «${name}»`, 'success'); state.qSel = []; }
   else toast(gid ? 'تم تعديل المجموعة' : 'تم إنشاء المجموعة', 'success');
-  if (!gid) state.qGroup = id; state.qgAfter = ''; render();
+  if (!gid) qbGo({ qGroup: id }); else render(); state.qgAfter = '';
 }
 function delQGroup(gid) {
   const d = DB.load(), g = qGroups(d).find(x => x.id === gid); if (!g) return;
   confirmDialog(`حذف مجموعة «${g.name}»؟ أسئلتها لا تُحذف بل تصبح «بدون مجموعة».`, () => {
     const d2 = DB.load(); d2.qGroups = qGroups(d2).filter(x => x.id !== gid); d2.questions.concat(d2.wBank || []).forEach(q => { if (q.group === gid) delete q.group; });
-    DB.save(d2); state.qGroup = ''; toast('تم حذف المجموعة — الأسئلة باقية', 'success'); render();
+    DB.save(d2); toast('تم حذف المجموعة — الأسئلة باقية', 'success'); qbGo({ qStage: state.qStage });
   }, 'حذف');
 }
 function moveQSel() {
   const v = ($('#q-move') || {}).value, ids = state.qSel || [];
   if (!v) { toast('اختر المجموعة', 'error'); return; }
   if (v === '_new') { openQGroupModal('', 'move'); return; }
-  const d = DB.load(); d.questions.forEach(q => { if (ids.includes(q.id)) { if (v === '_none') delete q.group; else q.group = v; } });
+  if (!ids.length) { toast('حدّد أسئلة أولاً', 'error'); return; }
+  const d = DB.load(); d.questions.concat(wOf(d)).forEach(q => { if (ids.includes(q.id)) { if (v === '_none') delete q.group; else q.group = v; } });
   DB.save(d); toast(`نُقل ${ids.length} سؤال إلى «${v === '_none' ? 'بدون مجموعة' : qGroupName(d, v)}»`, 'success'); state.qSel = []; render();
 }
 /* الحذف الجماعي: لا يُحذف سؤال مستخدم في اختبار، والمحذوف يذهب إلى سلة يمكن استرجاعها (لا فقدان بيانات) */
 function bulkDelQ(ids, label) {
   const d = DB.load(), used = new Set(d.exams.flatMap(e => e.questionIds || []));
+  if (!ids.length) { toast('حدّد أسئلة أولاً', 'error'); return; }
   const del = ids.filter(id => !used.has(id)), keep = ids.length - del.length;
   if (!del.length) { toast('كل هذه الأسئلة مستخدمة في اختبارات — احذفها من الاختبار أولاً', 'error'); return; }
-  confirmDialog(`حذف ${del.length} سؤال ${label}؟${keep ? `\n(${keep} سؤال مستخدم في اختبارات لن يُحذف)` : ''}\nيمكنك استرجاعها لاحقاً من زر «استرجاع المحذوفة».`, () => {
+  confirmDialog(`حذف ${del.length} سؤال ${label}؟${keep ? `\n(${keep} سؤال مستخدم في اختبارات لن يُحذف)` : ''}\nيمكنك استرجاعها لاحقاً من زر «المحذوفة».`, () => {
     const d2 = DB.load(), set = new Set(del), now = new Date().toISOString();
     d2.qTrash = (d2.qTrash || []).concat(d2.questions.filter(q => set.has(q.id)).map(q => Object.assign({}, q, { deletedAt: now })));
     d2.questions = d2.questions.filter(q => !set.has(q.id));
+    d2.wTrash = (d2.wTrash || []).concat(wOf(d2).filter(q => set.has(q.id)).map(q => Object.assign({}, q, { deletedAt: now }))); d2.wBank = wOf(d2).filter(q => !set.has(q.id));
     DB.save(d2); state.qSel = []; toast(`تم حذف ${del.length} سؤال`, 'success'); render();
   }, 'حذف');
 }
-function delAllQ() { const d = DB.load(), g = state.qGroup || ''; bulkDelQ(qInView(d).map(q => q.id), g ? 'من هذه المجموعة' : '(كل البنك)'); }
 function delQSel() { bulkDelQ(state.qSel || [], 'المحددة'); }
 function restoreQTrash() {
   const d = DB.load(), n = (d.qTrash || []).length; if (!n) return;
@@ -2305,7 +2366,7 @@ function openQModal(id) {
     <div class="field"><label>صورة للسؤال (اختياري)</label><div class="row wrap" style="gap:8px"><button type="button" class="btn btn-sm btn-secondary" onclick="$('#q-img-file').click()">${ico('upload')} ${q.img ? 'تغيير الصورة' : 'إضافة صورة'}</button><input type="file" id="q-img-file" accept="image/*" style="display:none" onchange="qImgPick(this)"><span class="hint" style="margin:0">مثل صورة جهاز أو واجهة برنامج — تُصغَّر تلقائياً</span></div><div id="q-img-box" class="mt-8"></div></div>
     <div class="qmeta">
       <input id="q-topic" type="hidden" value="${esc(q.topic)}">
-      <div class="field" style="flex:1"><label>المجموعة (موضوع الكتاب)</label><select id="q-group"><option value="">بدون مجموعة</option>${qGroups(d).map(g => `<option value="${g.id}" ${(id ? q.group : (state.qGroup && state.qGroup !== '_none' ? state.qGroup : '')) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1"><label>المجموعة (موضوع الكتاب)</label><select id="q-group"><option value="">بدون مجموعة</option>${qgOpts(d, id ? q.group : wCurGrp())}</select></div>
       <div class="field" style="flex:0 0 110px"><label for="q-pg">صفحة الكتاب</label><input id="q-pg" type="number" min="1" inputmode="numeric" value="${q.pg || ''}"></div>
       <div class="field" style="flex:1"><label>مستوى الصعوبة</label><select id="q-diff">${DIFFS.map(t => `<option ${q.difficulty === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </div>
@@ -2326,7 +2387,7 @@ function saveQ(id) {
   else d.questions.push(Object.assign({ id: uid(), text, choices, correct, topic, difficulty: diff }, group ? { group } : {}, img ? { img } : {}, pg ? { pg } : {}));
   DB.save(d); closeModal(); toast('تم حفظ السؤال بنجاح', 'success'); render();
 }
-function delQ(id) { confirmDialog('هل تريد حذف هذا السؤال نهائياً؟', () => { const d = DB.load(); d.questions = d.questions.filter(q => q.id !== id); DB.save(d); toast('تم حذف السؤال', 'success'); render(); }, 'حذف'); }
+function delQ(id) { bulkDelQ([id], ''); }
 /* ===== استيراد الأسئلة إلى بنك الأسئلة من Excel / Word / HTML ===== */
 const QI_AR = { 'أ': 0, 'ا': 0, 'إ': 0, 'ب': 1, 'ج': 2, 'د': 3 };
 const QI_MAXCH = 4;
@@ -3393,7 +3454,7 @@ function openExamModal(id) {
     <p class="hint" style="margin:-4px 0 10px">عدد صحيح فقط. تُحسب درجة الطالب من هذه الدرجة تناسبياً (وتُقرَّب لأقرب عدد صحيح).</p>
     <div class="qmeta" style="align-items:flex-end"><div class="field" style="flex:0 0 190px"><label>عدد أسئلة الطالب</label><input id="e-qn" type="number" min="0" step="1" inputmode="numeric" placeholder="الكل" value="${parseInt(e.qCount, 10) || ''}" oninput="this.value=this.value.replace(/[^0-9]/g,'');eqCountUpd()"></div><p class="hint" id="e-qn-info" style="flex:1;margin:0 0 14px"></p></div>
     <div class="row between wrap" style="gap:8px;margin-bottom:8px"><label style="margin:0">اختر الأسئلة من بنك الأسئلة</label>
-      <div class="row wrap" style="gap:6px">${qGroups(d).length ? `<select id="eq-grp" style="width:auto;min-width:160px"><option value="">كل المجموعات</option>${qGroups(d).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>` : ''}<button type="button" class="btn btn-sm btn-secondary" onclick="eqPickGroup(true)">${qGroups(d).length ? 'تحديد أسئلتها' : 'تحديد الكل'}</button><button type="button" class="btn btn-sm btn-ghost" onclick="eqPickGroup(false)">${qGroups(d).length ? 'إلغاء تحديدها' : 'إلغاء التحديد'}</button></div></div>
+      <div class="row wrap" style="gap:6px">${qGroups(d).length ? `<select id="eq-grp" style="width:auto;min-width:160px"><option value="">كل المجموعات</option>${qgOpts(d, '')}</select>` : ''}<button type="button" class="btn btn-sm btn-secondary" onclick="eqPickGroup(true)">${qGroups(d).length ? 'تحديد أسئلتها' : 'تحديد الكل'}</button><button type="button" class="btn btn-sm btn-ghost" onclick="eqPickGroup(false)">${qGroups(d).length ? 'إلغاء تحديدها' : 'إلغاء التحديد'}</button></div></div>
     ${d.questions.length === 0 ? `<p class="text-muted">أضف أسئلة أولاً من قسم بنك الأسئلة.</p>` : `<div class="opts" style="max-height:220px;overflow-y:auto">${d.questions.map(q => `<label><input type="checkbox" class="eq" value="${q.id}" data-g="${esc(q.group || '')}" ${e.questionIds.includes(q.id) ? 'checked' : ''} onchange="eqCountUpd()"><span style="flex:1">${esc(q.text)} ${qGroupName(d, q.group) ? `<span class="badge badge-violet">${esc(qGroupName(d, q.group))}</span>` : ''}</span></label>`).join('')}</div>`}
     <div class="card" style="background:var(--surface2);padding:14px;margin-top:12px">
       <b style="display:block;margin-bottom:8px">${ico('lock')} منع الغش وعرض النتائج</b>
@@ -4736,27 +4797,9 @@ const arN = n => AR_N[n] || String(n);
 const mkTxt = n => n === 1 ? 'درجة واحدة' : n === 2 ? 'درجتان' : `${n} ${n >= 3 && n <= 10 ? 'درجات' : 'درجة'}`;
 const isTfQ = q => (q.choices || []).length === 2 && q.choices.every(c => tfWord(c) >= 0);
 const wOf = d => d.wBank || [];
-const wInView = d => { const g = state.qGroup || '', t = state.wType || ''; return wOf(d).filter(q => (!t || q.type === t) && (!g || (g === '_none' ? !qGroupName(d, q.group) : q.group === g))); };
-function qTabs(d) {
-  const w = state.qKind === 'w';
-  return `<div class="row wrap mb-16" style="gap:8px"><div class="gb-seg" role="group" aria-label="نوع الأسئلة"><button class="${w ? '' : 'on'}" onclick="state.qKind='';state.qSel=[];render()">اختيارات وصح / خطأ (${d.questions.length})</button><button class="${w ? 'on' : ''}" onclick="state.qKind='w';render()">أسئلة تحريرية (${wOf(d).length})</button></div>
-    <button class="btn btn-sm btn-secondary" onclick="setSection('papers')">${ico('fileText')} نماذج الأسئلة</button></div>`;
-}
-function secWritten() {
-  const d = DB.load(), L = wInView(d), G = qGroups(d), g = state.qGroup || '', noAns = wOf(d).filter(q => !q.answer).length;
-  const opt = (v, cur, l) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
-  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('help', 'lg')}</div><div><h2>بنك الأسئلة</h2><div class="desc">${wOf(d).length} سؤال تحريري${noAns ? ` · ${noAns} بلا جواب نموذجي` : ''}</div></div></div>
-    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="bankPick()">${ico('upload')} استيراد ذكي (كتاب أو ملف)</button><button class="btn btn-secondary" onclick="openWMany()">${ico('plus')} إضافة مجموعة أسئلة</button><button class="btn btn-primary" onclick="openWModal()">${ico('plus')} سؤال تحريري</button>
-    ${(d.wTrash || []).length ? `<button class="btn btn-secondary" onclick="wRestore()">${ico('upload')} استرجاع المحذوفة (${d.wTrash.length})</button>` : ''}</div></div>
-  ${qTabs(d)}
-  <div class="gbar" style="margin-top:0"><select class="gb-sel" aria-label="المجموعة" onchange="state.qGroup=this.value;render()">${opt('', g, 'كل المجموعات')}${G.map(x => opt(x.id, g, x.name)).join('')}${opt('_none', g, 'بدون مجموعة')}</select>
-    <select class="gb-sel" aria-label="النوع" onchange="state.wType=this.value;render()">${opt('', state.wType || '', 'كل الأنواع')}${Object.entries(WT).map(([k, v]) => opt(k, state.wType || '', v)).join('')}</select><span class="gb-info"><b>${L.length}</b> سؤال</span></div>
-  ${L.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>السؤال</th><th>الجواب النموذجي</th><th>النوع</th><th>المجموعة</th><th>إجراءات</th></tr></thead><tbody>${L.map((q, i) => `<tr><td>${i + 1}</td><td style="max-width:320px;font-weight:600">${esc(q.text)}</td><td style="max-width:360px;white-space:pre-line">${q.answer ? esc(q.answer.length > 160 ? q.answer.slice(0, 160) + '…' : q.answer) : '<span class="badge badge-amber">بلا جواب</span>'}</td><td><span class="badge badge-gray">${WT[q.type] || ''}</span></td><td>${esc(qGroupName(d, q.group) || '—')}${q.pg ? ` <span class="badge badge-violet">ص ${q.pg}</span>` : ''}</td><td><div class="t-actions"><button class="icon-btn edit" title="تعديل" onclick="openWModal('${q.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف" onclick="wDel('${q.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="card empty cut"><div class="empty-ico">${ico('help', 'xl')}</div><h3>لا توجد أسئلة تحريرية هنا</h3><p class="text-muted">أضف التعاريف والتعداد والشرح مع أجوبتها، لتُسحب منها أسئلة الشهري ونصف السنة والنهائي</p></div>`}`;
-}
 /* مدى صفحات المجموعة: ما كتبه المدرّس، وإلا أصغر وأكبر صفحة في أسئلتها */
 function grpPg(d, gid) { const g = qGroups(d).find(x => x.id === gid); if (g && g.p1) return pgTxt(g.p1, g.p2); const p = d.questions.concat(wOf(d)).filter(q => q.group === gid && q.pg).map(q => q.pg); return p.length ? pgTxt(Math.min(...p), Math.max(...p)) : ''; }
-const wGrpSel = (d, id, cur) => `<select id="${id}"><option value="">بدون مجموعة</option>${qGroups(d).map(g => `<option value="${g.id}" ${cur === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
+const wGrpSel = (d, id, cur) => `<select id="${id}"><option value="">بدون مجموعة</option>${qgOpts(d, cur)}</select>`;
 const wCurGrp = () => state.qGroup && state.qGroup !== '_none' ? state.qGroup : '';
 function openWModal(id) {
   const d = DB.load(), q = id ? wOf(d).find(x => x.id === id) : { type: state.wType || 'def', text: '', answer: '', group: wCurGrp() }; if (!q) return;
@@ -4774,7 +4817,7 @@ function wSave(id) {
   DB.save(d); closeModal(); toast('تم حفظ السؤال', 'success'); render();
 }
 function wDel(id) {
-  confirmDialog('حذف هذا السؤال؟ يمكنك استرجاعه من «استرجاع المحذوفة»، والنماذج المحفوظة لا تتغير.', () => {
+  confirmDialog('حذف هذا السؤال؟ يمكنك استرجاعه من زر «المحذوفة»، والنماذج المحفوظة لا تتغير.', () => {
     const d = DB.load(), q = wOf(d).find(x => x.id === id); if (!q) return;
     d.wTrash = (d.wTrash || []).concat(Object.assign({}, q, { deletedAt: new Date().toISOString() })); d.wBank = d.wBank.filter(x => x.id !== id);
     DB.save(d); toast('تم الحذف', 'success'); render();
@@ -5131,7 +5174,7 @@ function secPapers() {
   if (P) return ppView(d, P);
   const L = (d.papers || []).slice().reverse();
   return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>نماذج الأسئلة</h2><div class="desc">أوراق امتحانية تُسحب من بنك الأسئلة مع أجوبتها النموذجية</div></div></div>
-    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="state.qKind='w';setSection('questions')">${ico('help')} الأسئلة التحريرية (${wOf(d).length})</button>${(d.papersTrash || []).length ? `<button class="btn btn-secondary" onclick="ppRestore()">${ico('upload')} استرجاع المحذوفة (${d.papersTrash.length})</button>` : ''}</div></div>
+    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="setSection('questions')">${ico('help')} بنك الأسئلة</button>${(d.papersTrash || []).length ? `<button class="btn btn-secondary" onclick="ppRestore()">${ico('upload')} استرجاع المحذوفة (${d.papersTrash.length})</button>` : ''}</div></div>
   <div class="card cut-sm mb-16"><h3 style="margin-bottom:10px">${ico('plus')} نموذج جديد</h3><div class="row wrap" style="gap:8px">${Object.entries(PK_KIND).map(([k, v]) => `<button class="btn btn-primary" onclick="ppNew('${k}');render()">${v}</button>`).join('')}</div></div>
   ${L.length ? `<div class="table-wrap"><table><thead><tr><th>الامتحان</th><th>الصف</th><th>النماذج</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>${L.map(p => `<tr><td><b>${esc(p.title)}</b>${p.p1 || p.p2 ? `<br><small class="text-muted">${pgTxt(p.p1 || 1, p.p2) }${p.p2 ? '' : ' فما بعد'}</small>` : ''}</td><td>${esc(p.stage || '—')}</td><td>${p.forms.length}</td><td class="text-muted">${new Date(p.createdAt).toLocaleDateString('en-GB')}</td><td><div class="t-actions"><button class="btn btn-sm btn-secondary" onclick="ppOpen('${p.id}')">${ico('eye')} فتح</button><button class="icon-btn del" title="حذف" onclick="ppDel('${p.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty cut"><div class="empty-ico">${ico('fileText', 'xl')}</div><h3>لا توجد نماذج محفوظة</h3><p class="text-muted">اختر نوع الامتحان من الأعلى</p></div>`}`;
@@ -5161,7 +5204,7 @@ function ppSaveTpl() { const d = DB.load(), P = state.pp; d.paperTpl = Object.as
 function ppForm(d) {
   const P = state.pp, F = ppPlan(d, P), tot = ppTotal(F.qs, F.ans), all = ppPool(d, [], P), stages = distinctStages(), op = state.ppOpen = state.ppOpen || {};
   const noPg = P.p1 || P.p2 ? ppPool(d, P.groups).length - F.total : 0, unPg = noPg ? d.questions.concat(wOf(d)).filter(q => (!P.groups.length || P.groups.includes(q.group)) && !ppPg(d, q)).length : 0;
-  const cnt = g => all.filter(q => (qGroupName(d, q.g) ? q.g : '_none') === g).length, G = qGroups(d).map(g => [g.id, g.name]).concat(cnt('_none') ? [['_none', 'بدون مجموعة']] : []).filter(([g]) => cnt(g) || P.groups.includes(g));
+  const cnt = g => all.filter(q => (qGroupName(d, q.g) ? q.g : '_none') === g).length, G = qgAll(d).map(x => [x.id, x.f ? `و${x.u} ف${x.f} — ${x.name}` : x.name]).concat(cnt('_none') ? [['_none', 'بدون مجموعة']] : []).filter(([g]) => { const x = qgOne(d, g); return (cnt(g) && !(x && x.key && P.stage && x.key !== biKey(P.stage))) || P.groups.includes(g); });
   const opt = (v, cur, l) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`;
   const seg = (label, L, cur, fn) => `<div class="field"><label>${label}</label><div class="gb-seg pp-seg" role="group" aria-label="${label}">${L.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" onclick="${fn(v)}">${esc(l)}</button>`).join('')}</div></div>`;
   const num = (q, x, k, l) => `<label class="pp-n">${l}<input type="number" min="${k === 'marks' ? 0 : 1}" inputmode="numeric" value="${P.qs[q][x][k]}" onchange="ppPart(${q},${x},'${k}',this.value)"></label>`;
