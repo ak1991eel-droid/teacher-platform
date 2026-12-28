@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-28.4">
+<meta name="build" content="2026-12-28.5">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5155,6 +5155,8 @@ function ppFit(d, P, div = 1) {
   return { qs: Q, ans, notes: [...new Set(notes)], total: pool.length, quota };
 }
 /* الخطة: لكل نموذج حصة مستقلة من كل نوع فلا يتكرر أي سؤال؛ وإن كان البنك أصغر من ذلك فأقل تكرار ممكن */
+/* أكبر عدد نماذج بلا تكرار لهذا الاختيار (1 = لا يكفي لنموذجين) */
+function ppMaxUniq(d, P) { let m = 1; for (let n = 2; n <= 10; n++) { if (ppPlan(d, Object.assign({}, P, { forms: n })).uniq) m = n; else break; } return m; }
 function ppPlan(d, P) {
   if (P.forms > 1) { const S = ppFit(d, P, P.forms); if (S.qs.length === P.qs.length && S.qs.flat().length === P.qs.flat().length && S.qs.flat().every((x, i) => (x.type !== 'mc' && x.type !== 'tf') || x.k >= Math.min(3, P.qs.flat()[i].k))) return Object.assign(S, { uniq: true }); }
   return Object.assign(ppFit(d, P), { uniq: P.forms === 1 });
@@ -5174,20 +5176,23 @@ function ppSnap(q) {
 const ppItems = p => p.forms.flatMap(f => f.qs.flatMap(q => q.parts.flatMap(x => x.items)));
 /* منتقي الأسئلة. الأولوية: لم يظهر في نماذج هذا الامتحان، ثم لا يشبه سؤالاً في الورقة، ثم لا يشبه سؤالاً في نموذج آخر، ثم الأقل ظهوراً في الامتحانات السابقة، ثم التوزيع على المواضيع */
 function ppPicker(d, pool, quota) {
-  const W = new Map(pool.map(q => [q.id, ppWords(q.t + (q.ty === 'mc' ? ' ' + q.ch[q.c] : ''))])), hist = {}, used = new Set(), other = {}; let inF, near, perG, perT;
+  const W = new Map(pool.map(q => [q.id, ppWords(q.t + (q.ty === 'mc' ? ' ' + q.ch[q.c] : ''))])), hist = {}, used = new Map(), prev = new Set(), other = {}; let inF, near, perG, perT;
+  const use1 = id => used.set(id, (used.get(id) || 0) + 1);
   (d.papers || []).forEach(p => new Set(ppItems(p).map(i => i.id)).forEach(id => { hist[id] = (hist[id] || 0) + 1; }));
   const mark = (id, w, F) => pool.forEach(q => { if (q.id === id) return; const s = ppSim(w, W.get(q.id)); if (F && s >= 0.5) near[q.id] = Math.max(near[q.id] || 0, s); if (s >= 0.75) other[q.id] = 1; });
-  const score = q => (used.has(q.id) ? 1e6 : 0) + (near[q.id] || 0) * 1e4 + (other[q.id] && !near[q.id] ? 1e3 : 0) + (hist[q.id] || 0) * 20 + (perG[q.g] || 0);
+  const score = q => (used.get(q.id) || 0) * 1e6 + (prev.has(q.id) ? 5e5 : 0) + (near[q.id] || 0) * 1e4 + (other[q.id] && !near[q.id] ? 1e3 : 0) + (hist[q.id] || 0) * 20 + (perG[q.g] || 0);
   return {
     form() { inF = new Set(); near = {}; perG = {}; perT = {}; },
-    seed(it, F) { const w = ppWords(it.t); if (F) inF.add(it.id); else used.add(it.id); mark(it.id, w, F); },
+    seed(it, F) { const w = ppWords(it.t); if (F) inF.add(it.id); else use1(it.id); mark(it.id, w, F); },
+    // النسخة السابقة من النموذج نفسه عند «توليد من جديد»: تُتجنّب بعد أسئلة النماذج الأخرى
+    prev(it) { prev.add(it.id); },
     take(type, filt) {
       const c = ppShuf(pool.filter(q => ppFits(type, q.ty) && !inF.has(q.id) && (!quota || (perT[q.ty] || 0) < quota[q.ty]) && (!filt || filt(q)))).map(q => [score(q), q]).sort((a, b) => a[0] - b[0])[0]; if (!c) return null;
       const q = c[1]; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); return q;
     },
     // بديل صح/خطأ بجواب مختلف: لم يُستعمل ولا يشبه غيره
-    alt(c0) { return pool.find(q => q.ty === 'tf' && q.c !== c0 && !inF.has(q.id) && !used.has(q.id) && !near[q.id]); },
-    end(items) { items.forEach(i => used.add(i.id)); }
+    alt(c0) { return pool.find(q => q.ty === 'tf' && q.c !== c0 && !inF.has(q.id) && !used.get(q.id) && !prev.has(q.id) && !near[q.id]); },
+    end(items) { items.forEach(i => use1(i.id)); }
   };
 }
 /* أسماء النماذج: حتى 10 نماذج */
@@ -5213,6 +5218,7 @@ function ppGen(d, P) {
 }
 /* كم سؤالاً تكرر بين نماذج الامتحان */
 const ppRep = p => { const n = {}; p.forms.forEach(f => new Set(ppItems({ forms: [f] }).map(i => i.id)).forEach(id => { n[id] = (n[id] || 0) + 1; })); return Object.values(n).filter(x => x > 1).length; };
+const ppRepMax = p => { const n = {}; p.forms.forEach(f => new Set(ppItems({ forms: [f] }).map(i => i.id)).forEach(id => { n[id] = (n[id] || 0) + 1; })); return Math.max(1, ...Object.values(n)); };
 const ppMarks = q => (q.parts || q).reduce((a, x) => a + (+x.marks || 0), 0);
 function ppTotal(qs, ans) { const m = qs.map(ppMarks), eq = m.every(x => x === m[0]); return ans >= qs.length ? m.reduce((a, b) => a + b, 0) : eq ? m[0] * ans : null; }
 
@@ -5536,7 +5542,7 @@ function ppForm(d) {
     ${seg('أسئلة الفراغات', [[1, 'مع فراغات'], [0, 'بدون']], ppHasFill(P) ? 1 : 0, v => `ppFill(${!!v})`)}
     <div class="field"><label>شكل الورقة</label><div class="row wrap" style="gap:8px;align-items:center"><span class="badge badge-gray">${esc(dzOf(d, P).name)}</span><button class="btn btn-sm btn-secondary" onclick="dzPick('new')">${ico('eye')} اختيار من ${DZ_LIST.length + dzMine(d).length} قالباً</button><button class="btn btn-sm btn-ghost" onclick="dzEdit('','new')">${ico('edit')} تعديل أسطره</button></div></div>
     <div class="pp-go"><button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('sparkles')} توليد الورقة</button>
-      <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>${P.forms > 1 ? F.uniq ? ' <span class="badge badge-emerald">بلا تكرار بين النماذج</span>' : ' <span class="badge badge-amber">البنك صغير: أقل تكرار ممكن</span>' : ''}` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
+      <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>${P.forms > 1 ? F.uniq ? ' <span class="badge badge-emerald">بلا تكرار بين النماذج</span>' : (() => { const m = ppMaxUniq(d, P); return ` <span class="badge badge-amber">الأسئلة المتوفرة ${m > 1 ? `تكفي ${m} نماذج بلا تكرار` : 'لا تكفي نموذجين بلا تكرار'}</span>${m > 1 ? ` <button class="btn btn-sm btn-secondary" onclick="ppSet('forms',${m})">${ico('check')} اجعلها ${m}</button>` : ''} <span class="hint" style="margin:0">وإن أبقيت ${P.forms} تُوزَّع الأسئلة بأقل تكرار ممكن</span>`; })() : ''}` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
     ${ok && F.notes.length ? `<p class="hint" style="margin-top:10px">وازنت المنصة الورقة بحسب المتوفر: ${esc(F.notes.join('، '))}.</p>` : ''}
     ${(d.paperTpl || {})[P.kind] && !ppTplOk(d.paperTpl[P.kind]) ? `<p class="hint" style="margin-top:6px">توزيعك المحفوظ لهذا الامتحان مجموعه ليس ${PP_MAX}، فاستُعمل التوزيع الأصلي.</p>` : ''}
     ${unPg ? `<p class="hint" style="margin-top:6px">${unPg} سؤال بلا رقم صفحة لم يدخل. اكتب صفحات مجموعته من زر القلم في بنك الأسئلة.</p>` : ''}
@@ -5586,7 +5592,7 @@ function ppWork(d, p) {
     <div class="pp-flist">${p.forms.map((x, i) => `<div class="pp-fi${i === f ? ' on' : ''}"><button class="pp-fv" onclick="state.paperF=${i};render()" aria-label="عرض ${esc(x.name || 'النموذج')}">${ppPage(d, p, i, false, false, null, 'th')}</button>
       <div class="pp-fn">${esc(x.name || 'النموذج')}</div>
       <div class="pp-fa"><button class="icon-btn" title="أسئلة أخرى لهذا النموذج" aria-label="أسئلة أخرى لهذا النموذج" onclick="ppFormRegen(${i})">${ico('refresh')}</button><button class="icon-btn" title="تغيير الاسم" aria-label="تغيير اسم النموذج" onclick="ppFormRen(${i})">${ico('tag')}</button>${p.forms.length > 1 ? `<button class="icon-btn" title="تقديم" aria-label="تقديم النموذج" ${i ? '' : 'disabled'} onclick="ppFormMv(${i},-1)">${ico('chevUp')}</button><button class="icon-btn" title="تأخير" aria-label="تأخير النموذج" ${i < p.forms.length - 1 ? '' : 'disabled'} onclick="ppFormMv(${i},1)">${ico('chevDown')}</button><button class="icon-btn del" title="حذف النموذج" aria-label="حذف النموذج" onclick="ppFormDel(${i})">${ico('trash')}</button>` : ''}</div></div>`).join('')}</div>
-    ${p.forms.length > 1 ? `<p class="hint" style="margin:8px 0 0">${rep ? `تكرر ${rep} سؤال بين النماذج لأن البنك لا يكفي.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</section>`;
+    ${p.forms.length > 1 ? `<p class="hint" style="margin:8px 0 0">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي، ولا يظهر أي سؤال في أكثر من ${ppRepMax(p) === 2 ? "نموذجين" : ppRepMax(p) + " نماذج"}. لنماذج بلا تكرار: قلّل عدد النماذج أو وسّع الصفحات.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</section>`;
   const main = `<section class="pp-main"><div class="card cut-sm pp-top"><div class="pp-ttl"><div><h2>${esc(p.title)}</h2><div class="text-muted">${esc(p.stage || '')}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}` : ''} · ${esc(p.forms[f].name || 'نموذج واحد')}</div></div></div>
       <div class="pp-tools">
         <div class="gb-seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">${ico('fileText')} الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">${ico('checkSquare')} الأجوبة</button></div>
@@ -5604,7 +5610,7 @@ const ppFn = p => /^الدور|^احتياط/.test((p.forms[0] || {}).name || ''
 /* نموذج بأسئلة جديدة لا تتكرر في النماذج الأخرى ما أمكن؛ skip = النموذج الذي يُستبدل */
 function ppFormQs(d, p, skip) {
   const pick = ppPicker(d, ppPool(d, p.groups || [], p)); pick.form();
-  p.forms.forEach((x, i) => { if (i !== skip) ppItems({ forms: [x] }).forEach(y => pick.seed(y, false)); });
+  p.forms.forEach((x, i) => { if (i !== skip) ppItems({ forms: [x] }).forEach(y => pick.seed(y, false)); else ppItems({ forms: [x] }).forEach(y => pick.prev(y)); });
   pick.form(); const src = p.forms[skip >= 0 ? skip : 0], qs = src.qs.map(q => ({ parts: q.parts.map(x => Object.assign({}, x, { items: [] })) }));
   qs.flatMap(q => q.parts).sort((a, b) => (a.type === 'ess') - (b.type === 'ess')).forEach(x => {
     const got = []; for (let i = 0; i < x.n; i++) { const c = pick.take(x.type); if (c) got.push(c); }
