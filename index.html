@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-28.2">
+<meta name="build" content="2026-12-28.3">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -628,11 +628,24 @@ tbody tr:hover{background:var(--surface2)}
 .dz-z{border:1px solid var(--border);border-radius:12px;padding:8px;margin-bottom:8px}.dz-zh{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:.88rem}.dz-none{color:var(--muted);font-size:.8rem;padding:6px;text-align:center;border:1px dashed var(--border);border-radius:8px;margin-top:4px}
 .dz-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px;border-radius:9px;margin-top:5px;background:var(--surface2)}.dz-row.dz-on{outline:2px solid #4f46e5}.dz-row input{flex:1 1 180px;min-width:0;height:36px;padding:0 8px}
 .dz-ctl{display:none;align-items:center;gap:3px;flex-wrap:wrap;width:100%;justify-content:flex-end}.dz-row.dz-on .dz-ctl{display:flex}.dz-h{cursor:grab;touch-action:none;padding:4px 5px;color:var(--muted);font-size:18px;user-select:none;line-height:1}.dz-mini{min-width:30px;height:32px;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-size:.8rem}.dz-mini.on{background:#4f46e5;color:#fff;border-color:#4f46e5}.dz-sz{width:auto;height:32px;padding:0 4px;font-size:.78rem}
-.dz-gh{margin:12px 0 8px}.dz-gal{display:grid;grid-template-columns:repeat(auto-fill,206px);gap:12px;justify-content:center}
-.dz-th{border:2px solid var(--border);border-radius:12px;padding:6px;cursor:pointer;background:var(--surface);position:relative;text-align:center}.dz-th:hover{border-color:#a5b4fc}.dz-th.on{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(99,102,241,.25)}
-.dz-thv{height:278px;overflow:hidden;position:relative;background:#fff;border-radius:6px}.dz-thv .print-doc.paper{position:absolute;top:0;right:0;transform:scale(.272);transform-origin:top right;pointer-events:none}
-.dz-thn{font-weight:700;font-size:.85rem;margin-top:6px;min-height:34px;display:flex;align-items:center;justify-content:center;padding:0 4px 0 40px}.dz-tha{position:absolute;bottom:4px;left:6px;display:flex;gap:4px}.dz-tha .icon-btn{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.15)}
-@media(max-width:520px){.dz-gal{grid-template-columns:repeat(2,minmax(0,1fr))}.dz-thv{height:212px}.dz-thv .print-doc.paper{transform:scale(.22)}.dz-tha{bottom:auto;top:10px}.dz-thn{padding:0 4px}}
+.dz-gh{margin:12px 0 8px}.dz-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.dz-th{display:block;width:100%;border:2px solid var(--border);border-radius:10px;padding:4px;cursor:pointer;background:var(--surface);position:relative;text-align:center;color:var(--txt)}.dz-th:hover{border-color:#a5b4fc}.dz-th.on{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(99,102,241,.25)}
+.dz-thv{height:150px;overflow:hidden;position:relative;background:#fff;border-radius:6px}.dz-thv .print-doc.paper{position:absolute;top:0;right:0;transform:scale(.15);transform-origin:top right;pointer-events:none}
+.dz-thn{font-weight:700;font-size:.78rem;margin-top:4px;line-height:1.3;min-height:2.1em;display:flex;align-items:center;justify-content:center}.dz-cur{position:absolute;top:6px;left:6px;background:#059669;color:#fff;font-size:.68rem;padding:1px 6px;border-radius:999px}
+.modal.dz-gm{max-width:1220px;width:calc(100vw - 24px)}.dz-gb{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.25fr);gap:16px;padding:14px 18px;max-height:calc(100vh - 110px);overflow:hidden}
+.dz-gl{overflow-y:auto;padding-left:4px;min-width:0}.dz-gr{min-width:0}.dz-gr{display:flex;flex-direction:column;gap:8px;overflow-y:auto;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px}
+.dz-gn{font-size:1rem}.dz-ga{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dz-gpw{position:relative;overflow:hidden;flex:none}.dz-gpb{position:absolute;top:0;right:0;width:701px;transform-origin:top right}.dz-gpb .print-doc.paper{width:701px;max-width:none;margin:0;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+@media(max-width:820px){.dz-gb{grid-template-columns:minmax(0,1fr);overflow-y:auto;padding:10px}.dz-gr{overflow:visible}.dz-gl{overflow:visible}.dz-gal{display:flex;overflow-x:auto;gap:8px;padding-bottom:6px}.dz-th{flex:0 0 104px}.dz-thv{height:140px}.dz-thv .print-doc.paper{transform:scale(.137)}}
+.pp-home{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}@media(max-width:900px){.pp-home{grid-template-columns:1fr}}.pp-home .pp-box{margin:0}.pp-box{margin-bottom:16px}
+.pp-h{display:flex;align-items:center;gap:8px;font-size:1.05rem;margin:0}.pp-no{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--indigo,#4f46e5);color:#fff;font-size:.85rem}.pp-sub{margin:6px 0 12px}
+.pp-kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pp-kind{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:right;padding:14px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface2);color:var(--txt);transition:.15s}.pp-kind b{font-size:1.05rem}.pp-kind small{color:var(--muted);font-size:.8rem}.pp-kind:hover{border-color:#6366f1;background:#eef2ff;color:#312e81}
+.pp-shape{display:flex;gap:14px;align-items:flex-start}.pp-shv{flex:0 0 132px;height:188px;overflow:hidden;position:relative;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer}.pp-shv .print-doc.paper{position:absolute;top:0;right:0;width:701px;max-width:none;margin:0;box-shadow:none;transform:scale(.18);transform-origin:top right;pointer-events:none}
+.pp-shi{display:flex;flex-direction:column;gap:8px;align-items:stretch;flex:1;min-width:0}.pp-shi b{font-size:1.05rem}.pp-shi .text-muted{font-size:.85rem}
+.pp-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}.pp-it{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;background:var(--surface)}.pp-itm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:right;color:var(--txt)}.pp-itm span{color:var(--muted);font-size:.82rem}.pp-ita{display:flex;gap:6px;align-items:center}
+@media(max-width:560px){.pp-it{flex-wrap:wrap}.pp-ita{width:100%;justify-content:flex-end}}
+.pp-bar{margin-bottom:12px}.pp-r{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}.pp-rl{flex:0 0 64px;font-weight:700;font-size:.88rem;color:var(--muted)}.pp-rc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;min-width:0}
+.pp-acts{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}@media(max-width:560px){.pp-acts .btn{flex:1 1 100%}.pp-r{flex-direction:column;align-items:stretch;gap:6px}.pp-rl{flex:none}}
+.pp-pvw{position:relative;overflow:hidden}.pp-pvw .pp-pvb{transform-origin:top right}.pp-pvw .print-doc.paper.pv{width:701px;max-width:none;margin:0 auto}@media(max-width:760px){.pp-pvw .pp-pvb{position:absolute;top:0;right:0;width:701px}}
 @media print{.print-doc.paper{margin:0!important}.print-doc.paper+.print-doc.paper{break-before:page!important}.pp-sw{display:none}}
 </style>
 </head>
@@ -5246,14 +5259,14 @@ const DZ_LIST = [
   ['gold', 'الأنيق الذهبي', { fr: 'ornate', hl: 'double', tt: 'ribbon', ns: 'line', sep: 'dots', ft: 'simp', ac: '#92400e' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['min', 'البسيط بلا إطار', { fr: 'none', hl: 'thick', tt: 'under', ns: 'line', sep: 'solid', ft: 'tajawal', ac: '#111827' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['side', 'الشريط الجانبي', { fr: 'side', tt: 'pill', qh: 'badge', ns: 'accent', sep: 'none', ft: 'cairo', ac: '#0f766e' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
-  ['cen', 'العنوان في الوسط', { fr: 'double', hl: 'double', tt: 'box', qh: 'box', ac: '#312e81' }, () => [dzL('t', 'بسم الله الرحمن الرحيم'), dzL('t', '{المدرسة}', { b: 1 }), dzL('t', '{العنوان}', { b: 1, s: 115 }), dzL('t', 'المادة / {المادة}    الصف / {الصف}    الوقت / {الوقت}'), dzL('t', 'السنة الدراسية {السنة}'), dzL('t', '{النموذج}'), ...DZ_IN(), ...DZ_SG()]],
+  ['cen', 'العنوان في الوسط', { fr: 'double', hl: 'double', tt: 'box', qh: 'box', ac: '#312e81' }, () => [dzL('t', 'بسم الله الرحمن الرحيم'), dzL('t', '{العنوان}', { b: 1, s: 115 }), dzL('t', 'إدارة / {المدرسة}    السنة الدراسية {السنة}'), dzL('t', 'المادة / {المادة}    الصف / {الصف}    الوقت / {الوقت}'), dzL('t', '{النموذج}'), ...DZ_IN(), ...DZ_SG()]],
   ['month', 'الشهري المختصر', { ns: 'line', sep: 'solid', mt: 1, ac: '#334155' }, () => [dzL('r', '{المدرسة}'), dzL('r', 'الصف / {الصف}'), dzL('c', '{العنوان}', { b: 1 }), dzL('c', '{النموذج}'), dzL('l', 'الوقت / {الوقت}'), dzL('l', 'التاريخ / {التاريخ}'), ...DZ_IN(), dzL('f', 'مدرس المادة / {المدرس}')]],
   ['purple', 'البنفسجي العصري', { lay: 'card', fr: 'round', tt: 'pill', qh: 'badge', qm: 'pill', ns: 'accent', sep: 'none', ft: 'tajawal', ac: '#6d28d9' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['ink', 'الموفّر للحبر', { ns: 'line', ac: '#000000' }, () => [...DZ_CL(), ...DZ_IN(), dzL('e', 'انتهت الأسئلة'), ...DZ_SG()]],
   ['card', 'البطاقة السماوية', { lay: 'card', qh: 'box', ns: 'box', sep: 'solid', ac: '#0369a1' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['maroon', 'الأحمر الرسمي', { fr: 'double', hl: 'double', tt: 'box', ns: 'box', ft: 'simp', ac: '#7f1d1d' }, () => [...DZ_WZ(), ...DZ_IN(), ...DZ_SG()]],
   ['dots', 'المدرسي المنقّط', { fr: 'dash', qh: 'box', ns: 'box', sep: 'dots', ac: '#374151' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
-  ['grade', 'ورقة التصحيح', { lay: 'box', fr: 'thick', qh: 'bar', qm: 'box', ns: 'box', mt: 1 }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
+  ['grade', 'ورقة التصحيح', { fr: 'thick', qh: 'bar', qm: 'box', ns: 'box', mt: 1 }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['teal', 'النخبة', { lay: 'band', fr: 'ornate', tt: 'ribbon', qh: 'badge', ns: 'accent', ft: 'cairo', ac: '#0f766e' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['iraq', 'التقليدي العراقي', { fr: 'double', hl: 'double', tt: 'under', ft: 'simp', ac: '#14532d' }, () => [dzL('r', 'جمهورية العراق'), dzL('r', 'وزارة التربية'), dzL('r', 'المديرية العامة للتربية'), dzL('r', '{المدرسة}'), dzL('c', 'بسم الله الرحمن الرحيم'), dzL('c', '{العنوان}', { b: 1 }), dzL('c', 'للعام الدراسي {السنة}'), dzL('l', 'المادة / {المادة}'), dzL('l', 'الصف / {الصف}'), dzL('l', 'الزمن / {الوقت}'), dzL('l', '{النموذج}'), ...DZ_IN(), dzL('e', 'انتهت الأسئلة، مع تمنياتنا لكم بالنجاح والتوفيق'), ...DZ_SG()]],
   ['royal', 'الفاخر المزخرف', { fr: 'ornate', hl: 'double', tt: 'ribbon', qh: 'box', ns: 'accent', ft: 'simp', ac: '#78350f' }, () => [...DZ_CL(), ...DZ_IN(), dzL('e', 'مع أطيب التمنيات بالنجاح'), ...DZ_SG()]]
@@ -5307,25 +5320,41 @@ function dzSample() {
     { parts: [pt('tf', 5, 5, 15, [1, 2, 3, 4, 5].map(n => it('tf', `عبارة للحكم عليها بالصح أو الخطأ رقم ${n}.`, { id: 't' + n, c: n % 2 })))] },
     { parts: [pt('ess', 2, 1, 15, [it('exp', 'اشرح خطوات العمل المطلوبة في الدرس.'), it('why', 'علّل: سبب استعمال هذه الطريقة.')])] }] }] };
 }
-const dzCur = src => { const d = DB.load(); return src === 'paper' ? dzOf(d, (d.papers || []).find(x => x.id === state.paperId)) : dzGet(d, (state.pp || {}).dz) || dzGet(d, 'classic'); };
-/* معرض القوالب: src = 'paper' للورقة المفتوحة أو 'new' لشاشة نموذج جديد */
-function dzPick(src) {
-  const d = DB.load(), cid = dzCur(src).id, S = dzSample(), mine = dzMine(d), T = d.paperDesignsTrash || [];
-  const th = z => `<div class="dz-th${z.id === cid ? ' on' : ''}" role="button" tabindex="0" onclick="dzChoose('${z.id}','${src}')" onkeydown="if(event.key==='Enter')dzChoose('${z.id}','${src}')"><div class="dz-thv">${ppPage(d, S, 0, false, false, dzNorm(z), 'th')}</div><div class="dz-thn">${esc(z.name)}</div>
-    <div class="dz-tha"><button class="icon-btn" title="تعديل الأسطر" aria-label="تعديل ${esc(z.name)}" onclick="event.stopPropagation();dzEdit('${z.id}','${src}')">${ico('edit')}</button>${z.bi ? '' : `<button class="icon-btn del" title="حذف القالب" aria-label="حذف ${esc(z.name)}" onclick="event.stopPropagation();dzDel('${z.id}','${src}')">${ico('trash')}</button>`}</div></div>`;
-  openModal(`<div class="modal" style="max-width:1040px"><div class="modal-head"><h3>${ico('fileText')} شكل ورقة الامتحان</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
-    <div class="modal-body" style="max-height:80vh"><p class="hint" style="margin-top:0">اضغط القالب لاستعماله، أو اضغط ${ico('edit')} لتعديل أي سطر فيه وتحريكه ثم حفظه باسم جديد. الأسئلة والدرجات لا تتغير.</p>
-    ${mine.length ? `<h4 class="dz-gh">قوالبي (${mine.length})</h4><div class="dz-gal">${mine.map(th).join('')}</div>` : ''}
-    <h4 class="dz-gh">القوالب الجاهزة (${DZ_LIST.length})</h4><div class="dz-gal">${DZ_LIST.map(th).join('')}</div>
-    ${T.length ? `<div style="margin-top:14px"><button class="btn btn-sm btn-secondary" onclick="dzRestore('${src}')">${ico('upload')} استرجاع قوالبي المحذوفة (${T.length})</button></div>` : ''}</div></div>`);
+const dzCur = src => { const d = DB.load(); return src === 'paper' ? dzOf(d, (d.papers || []).find(x => x.id === state.paperId)) : dzGet(d, src === 'new' ? (state.pp || {}).dz : d.paperDesign) || dzGet(d, 'classic'); };
+/* معرض القوالب: صور مصغّرة على جانب، والمعاينة الحقيقية للورقة على الجانب الآخر. src = 'paper' للورقة المفتوحة، 'new' لشاشة نموذج جديد، 'def' للقالب المعتمد */
+function dzPvPaper(d, src) {
+  if (src === 'paper') { const p = (d.papers || []).find(x => x.id === state.paperId); if (p) return [p, Math.min(state.paperF || 0, p.forms.length - 1)]; }
+  const S = dzSample(); if (src === 'new' && state.pp) Object.assign(S, { kind: state.pp.kind, title: ppTitle(state.pp), time: state.pp.time, sheet: state.pp.kind === 'm1' || state.pp.kind === 'm2' }); return [S, 0];
+}
+function dzPick(src, sel) {
+  const d = DB.load(), cid = dzCur(src).id, mine = dzMine(d), T = d.paperDesignsTrash || [], S = dzSample();
+  state.dzG = { src, sel: sel && dzGet(d, sel) ? sel : cid };
+  const th = z => `<button class="dz-th${z.id === state.dzG.sel ? ' on' : ''}${z.id === cid ? ' cur' : ''}" data-id="${z.id}" onclick="dzGalSel('${z.id}')" ondblclick="dzChoose('${z.id}','${src}')" aria-label="${esc(z.name)}"><div class="dz-thv">${ppPage(d, S, 0, false, false, dzNorm(z), 'th')}</div><div class="dz-thn">${esc(z.name)}</div>${z.id === cid ? '<span class="dz-cur">الحالي</span>' : ''}</button>`;
+  openModal(`<div class="modal dz-gm"><div class="modal-head"><h3>${ico('fileText')} قوالب ورقة الامتحان</h3><button class="modal-close" onclick="closeModal()">${ico('x')}</button></div>
+    <div class="dz-gb"><div class="dz-gl"><p class="hint" style="margin:0 0 6px">اضغط أي صورة مصغّرة لترى ورقتك بها كاملة.</p>
+      ${mine.length ? `<h4 class="dz-gh">قوالبي (${mine.length})</h4><div class="dz-gal">${mine.map(th).join('')}</div>` : ''}
+      <h4 class="dz-gh">القوالب الجاهزة (${DZ_LIST.length})</h4><div class="dz-gal">${DZ_LIST.map(th).join('')}</div>
+      ${T.length ? `<div style="margin-top:12px"><button class="btn btn-sm btn-secondary" onclick="dzRestore('${src}')">${ico('upload')} استرجاع قوالبي المحذوفة (${T.length})</button></div>` : ''}</div>
+      <div class="dz-gr"><div class="dz-gt" id="dz-gt"></div><div class="dz-gpw" id="dz-gpw"></div></div></div></div>`);
+  dzGalSel(state.dzG.sel);
+}
+/* المعاينة الحقيقية للقالب المحدد */
+function dzGalSel(id) {
+  const G = state.dzG, d = DB.load(), z = dzGet(d, id); if (!G || !z) return; G.sel = id;
+  document.querySelectorAll('.dz-gm .dz-th').forEach(e => e.classList.toggle('on', e.dataset.id === id));
+  const [p, fi] = dzPvPaper(d, G.src), cur = dzCur(G.src).id === id, own = dzMine(d).some(x => x.id === id), t = $('#dz-gt'), w = $('#dz-gpw'); if (!t || !w) return;
+  t.innerHTML = `<div class="dz-gn"><b>${esc(z.name)}</b>${cur ? ' <span class="badge badge-emerald">الحالي</span>' : ''}${own ? ' <span class="badge badge-violet">من قوالبي</span>' : ''}</div>
+    <div class="dz-ga"><button class="btn btn-primary" ${cur ? 'disabled' : ''} onclick="dzChoose('${id}','${G.src}')">${ico('check')} ${G.src === 'def' ? 'اعتماده للأوراق الجديدة' : 'استعمال هذا القالب'}</button><button class="btn btn-secondary" onclick="dzEdit('${id}','${G.src}')">${ico('edit')} تعديل الأسطر</button>${own ? `<button class="icon-btn del" title="حذف القالب" aria-label="حذف القالب" onclick="dzDel('${id}','${G.src}')">${ico('trash')}</button>` : ''}</div>`;
+  w.innerHTML = `<div class="dz-gpb">${ppPage(d, p, fi, false, false, z, 'th')}</div>`;
+  const b = w.firstChild, k = Math.min(1, w.clientWidth / 701); b.style.transform = `scale(${k})`; w.style.height = Math.ceil(b.offsetHeight * k) + 'px';
 }
 function dzUse(d, id, src) {
   const z = dzGet(d, id); if (!z) return;
   if (src === 'paper') { const p = (d.papers || []).find(x => x.id === state.paperId); if (p) { p.dz = id; p.dzS = ppClone(z); } }
-  else if (state.pp) state.pp.dz = id;
+  else if (src === 'new' && state.pp) state.pp.dz = id;
   d.paperDesign = id;
 }
-function dzChoose(id, src) { const d = DB.load(); dzUse(d, id, src); DB.save(d); closeModal(); if (src === 'new') ppDraw(); else render(); toast(`شكل الورقة: ${dzGet(d, id).name}`, 'success'); }
+function dzChoose(id, src) { const d = DB.load(); dzUse(d, id, src); DB.save(d); closeModal(); if (src === 'new') ppDraw(); else render(); toast(src === 'def' ? `القالب المعتمد للأوراق الجديدة: ${dzGet(d, id).name}` : `شكل الورقة: ${dzGet(d, id).name}`, 'success'); }
 function dzDel(id, src) {
   confirmDialog('حذف هذا القالب من قوالبك؟ يمكنك استرجاعه لاحقاً، والأوراق التي استعملته تبقى بشكلها.', () => {
     const d = DB.load(), z = dzMine(d).find(x => x.id === id); if (!z) return;
@@ -5430,19 +5459,29 @@ function dzSave(asNew) {
   if (names.includes(name)) { let n = 2; while (names.includes(`${name} (${n})`)) n++; name = `${name} (${n})`; }
   const o = { id: asNew || !S.id ? 'u' + uid() : S.id, name, from: S.z.from || S.z.id, at: Date.now() }; Object.keys(DZ_BASE).forEach(k => { o[k] = z[k]; }); o.lines = z.lines; o.hd = z.hd;
   const k = dzMine(d).findIndex(x => x.id === o.id); d.paperDesigns = dzMine(d).slice(); if (k >= 0) d.paperDesigns[k] = o; else d.paperDesigns.push(o);
-  dzUse(d, o.id, S.src); DB.save(d); state.dz = null; render(); toast(`حُفظ القالب «${name}» وطُبّق على الورقة`, 'success');
+  dzUse(d, o.id, S.src); DB.save(d); state.dz = null; render(); toast(S.src === 'def' ? `حُفظ القالب «${name}» واعتُمد للأوراق الجديدة` : `حُفظ القالب «${name}» وطُبّق على الورقة`, 'success');
 }
 function secPapers() {
   const d = DB.load(), P = (d.papers || []).find(x => x.id === state.paperId);
   if (state.dz) { setTimeout(dzPv, 0); return dzEditor(d); }
   if (state.paperId === 'new' && state.pp) return `<div id="pp-root">${ppForm(d)}</div>`;
   if (P) return ppView(d, P);
-  const L = (d.papers || []).slice().reverse();
+  const all = (d.papers || []).slice().reverse(), K = state.ppK && all.some(p => p.kind === state.ppK) ? state.ppK : '', L = all.filter(p => !K || p.kind === K), dz = dzGet(d, d.paperDesign) || dzGet(d, 'classic'), nT = DZ_LIST.length + dzMine(d).length;
+  const KD = { m1: 'الجواب على الورقة', m2: 'الجواب على الورقة', mid: 'A4 والجواب في الدفتر', fin: 'A4 والجواب في الدفتر' };
   return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>نماذج الأسئلة</h2><div class="desc">أوراق امتحانية تُسحب من بنك الأسئلة مع أجوبتها النموذجية</div></div></div>
-    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="setSection('questions')">${ico('help')} بنك الأسئلة</button>${(d.papersTrash || []).length ? `<button class="btn btn-secondary" onclick="ppRestore()">${ico('upload')} استرجاع المحذوفة (${d.papersTrash.length})</button>` : ''}</div></div>
-  <div class="card cut-sm mb-16"><h3 style="margin-bottom:10px">${ico('plus')} نموذج جديد</h3><div class="row wrap" style="gap:8px">${Object.entries(PK_KIND).map(([k, v]) => `<button class="btn btn-primary" onclick="ppNew('${k}');render()">${v}</button>`).join('')}</div></div>
-  ${L.length ? `<div class="table-wrap"><table><thead><tr><th>الامتحان</th><th>الصف</th><th>النماذج</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>${L.map(p => `<tr><td><b>${esc(p.title)}</b>${p.p1 || p.p2 ? `<br><small class="text-muted">${pgTxt(p.p1 || 1, p.p2) }${p.p2 ? '' : ' فما بعد'}</small>` : ''}</td><td>${esc(p.stage || '—')}</td><td>${p.forms.length}</td><td class="text-muted">${new Date(p.createdAt).toLocaleDateString('en-GB')}</td><td><div class="t-actions"><button class="btn btn-sm btn-secondary" onclick="ppOpen('${p.id}')">${ico('eye')} فتح</button><button class="icon-btn del" title="حذف" onclick="ppDel('${p.id}')">${ico('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="card empty cut"><div class="empty-ico">${ico('fileText', 'xl')}</div><h3>لا توجد نماذج محفوظة</h3><p class="text-muted">اختر نوع الامتحان من الأعلى</p></div>`}`;
+    <div class="row wrap" style="gap:8px"><button class="btn btn-secondary" onclick="setSection('questions')">${ico('help')} بنك الأسئلة</button>${(d.papersTrash || []).length ? `<button class="btn btn-ghost" onclick="ppRestore()">${ico('upload')} استرجاع المحذوفة (${d.papersTrash.length})</button>` : ''}</div></div>
+  <div class="pp-home">
+    <section class="card cut-sm pp-box"><h3 class="pp-h"><span class="pp-no">1</span> ورقة جديدة</h3><p class="hint pp-sub">اختر نوع الامتحان، ثم الصف والصفحات. كل الامتحانات من ${PP_MAX} درجة.</p>
+      <div class="pp-kinds">${Object.entries(PK_KIND).map(([k, v]) => `<button class="pp-kind" onclick="ppNew('${k}');render()"><b>${v}</b><small>${KD[k]}</small></button>`).join('')}</div></section>
+    <section class="card cut-sm pp-box"><h3 class="pp-h"><span class="pp-no">2</span> شكل الورقة</h3><p class="hint pp-sub">القالب المعتمد لكل ورقة جديدة، ويمكن تغيير شكل أي ورقة من داخلها.</p>
+      <div class="pp-shape"><div class="pp-shv" role="button" tabindex="0" onclick="dzPick('def')" aria-label="اختيار قالب">${ppPage(d, dzSample(), 0, false, false, dz, 'th')}</div>
+        <div class="pp-shi"><b>${esc(dz.name)}</b><span class="text-muted">${nT} قالباً: ${DZ_LIST.length} جاهزاً${dzMine(d).length ? ` و${dzMine(d).length} من قوالبك` : ''}</span>
+          <button class="btn btn-primary" onclick="dzPick('def')">${ico('eye')} اختيار قالب</button><button class="btn btn-secondary" onclick="dzEdit('','def')">${ico('edit')} تعديل أسطر القالب</button></div></div></section>
+  </div>
+  <section class="card cut-sm pp-box"><div class="row between wrap" style="gap:8px"><h3 class="pp-h"><span class="pp-no">3</span> أوراقي المحفوظة <span class="badge badge-gray">${all.length}</span></h3>
+    ${all.length ? `<div class="gb-seg pp-seg" role="group" aria-label="تصفية حسب الامتحان">${[['', 'الكل']].concat(Object.entries(PK_KIND).filter(([k]) => all.some(p => p.kind === k))).map(([k, v]) => `<button class="${k === K ? 'on' : ''}" onclick="state.ppK='${k}';render()">${v}</button>`).join('')}</div>` : ''}</div>
+    ${L.length ? `<div class="pp-list">${L.map(p => `<div class="pp-it"><button class="pp-itm" onclick="ppOpen('${p.id}')"><b>${esc(p.title)}</b><span>${esc(p.stage || '—')} · ${p.forms.length === 1 ? 'نموذج واحد' : p.forms.length === 2 ? 'نموذجان' : p.forms.length + ' نماذج'}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}${p.p2 ? '' : ' فما بعد'}` : ''} · ${esc(dzOf(d, p).name)} · ${new Date(p.createdAt).toLocaleDateString('en-GB')}</span></button><div class="pp-ita"><button class="btn btn-sm btn-secondary" onclick="ppOpen('${p.id}')">${ico('eye')} فتح</button><button class="icon-btn del" title="حذف" aria-label="حذف ${esc(p.title)}" onclick="ppDel('${p.id}')">${ico('trash')}</button></div></div>`).join('')}</div>`
+    : `<div class="empty" style="padding:22px 8px"><div class="empty-ico">${ico('fileText', 'xl')}</div><h3>لا توجد أوراق محفوظة</h3><p class="text-muted">اختر نوع الامتحان من «ورقة جديدة»</p></div>`}</section>`;
 }
 function ppOpen(id) { state.paperId = id; state.paperF = 0; state.paperAns = false; render(); }
 function ppBack() { state.paperId = ''; render(); }
@@ -5511,15 +5550,23 @@ function ppCreate() {
   const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null })); d.papers = (d.papers || []).concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
 }
 function ppView(d, p) {
-  const f = Math.min(state.paperF || 0, p.forms.length - 1), a = !!state.paperAns, miss = ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length;
-  return `<div class="gbar" style="margin-top:0"><button class="btn btn-ghost" onclick="ppBack()">رجوع</button>
-    ${p.forms.length > 1 ? `<div class="gb-seg" role="group" aria-label="النموذج">${p.forms.map((x, i) => `<button class="${i === f ? 'on' : ''}" onclick="state.paperF=${i};render()">${esc(x.name)}</button>`).join('')}</div>` : ''}
-    <div class="gb-seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">الأجوبة</button></div>
-    <div class="gb-seg" role="group" aria-label="مكان الجواب"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">الجواب على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
-    <div class="gb-acts"><button class="btn btn-secondary" onclick="dzPick('paper')" title="القالب الحالي: ${esc(dzOf(d, p).name)}">${ico('fileText')} شكل الورقة</button><button class="btn btn-secondary" onclick="dzEdit('','paper')">${ico('edit')} تعديل القالب</button><button class="btn btn-secondary" onclick="ppRegen()">${ico('sparkles')} توليد من جديد</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} طباعة الكل مع الأجوبة</button><button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button></div></div>
-  <p class="hint" style="margin-bottom:10px">لتبديل سؤال بآخر من البنك اضغط ⟳ بجانبه.${p.forms.length > 1 ? (ppRep(p) ? ` تكرر ${ppRep(p)} سؤال بين النماذج لأن البنك لا يكفي.` : ' لا يوجد سؤال مكرر بين النماذج.') : ''}${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
-  ${ppPage(d, p, f, a, true, null, '', 'pv')}`;
+  const f = Math.min(state.paperF || 0, p.forms.length - 1), a = !!state.paperAns, miss = ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length, rep = p.forms.length > 1 ? ppRep(p) : 0;
+  const row = (l, h) => `<div class="pp-r"><span class="pp-rl">${l}</span><div class="pp-rc">${h}</div></div>`;
+  setTimeout(ppFitPv, 0);
+  return `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>${esc(p.title)}</h2><div class="desc">${esc(p.stage || '')}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}` : ''} · ${new Date(p.createdAt).toLocaleDateString('en-GB')}</div></div></div><button class="btn btn-ghost" onclick="ppBack()">رجوع</button></div>
+  <div class="card cut-sm pp-bar">
+    ${p.forms.length > 1 ? row('النموذج', `<div class="gb-seg" role="group" aria-label="النموذج">${p.forms.map((x, i) => `<button class="${i === f ? 'on' : ''}" onclick="state.paperF=${i};render()">${esc(x.name)}</button>`).join('')}</div>`) : ''}
+    ${row('العرض', `<div class="gb-seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">الأجوبة</button></div><div class="gb-seg" role="group" aria-label="مكان الجواب"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">الجواب على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>`)}
+    ${row('الشكل', `<span class="badge badge-violet">${esc(dzOf(d, p).name)}</span><button class="btn btn-sm btn-secondary" onclick="dzPick('paper')">${ico('eye')} تغيير القالب</button><button class="btn btn-sm btn-secondary" onclick="dzEdit('','paper')">${ico('edit')} تعديل الأسطر</button>`)}
+    ${row('الأسئلة', `<button class="btn btn-sm btn-secondary" onclick="ppRegen()">${ico('sparkles')} توليد من جديد</button><span class="hint" style="margin:0">أو اضغط ⟳ بجانب أي سؤال لتبديله.</span>`)}
+    <div class="pp-acts"><button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} طباعة الكل مع الأجوبة</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button></div>
+  </div>
+  ${rep || (a && miss) || p.forms.length > 1 ? `<p class="hint" style="margin-bottom:10px">${p.forms.length > 1 ? (rep ? `تكرر ${rep} سؤال بين النماذج لأن البنك لا يكفي.` : 'لا يوجد سؤال مكرر بين النماذج.') : ''}${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>` : ''}
+  <div class="pp-pvw" id="pp-pvw"><div class="pp-pvb">${ppPage(d, p, f, a, true, null, '', 'pv')}</div></div>`;
 }
+/* معاينة الورقة بعرض A4 الحقيقي، تُصغَّر لتسع الهاتف */
+function ppFitPv() { const w = $('#pp-pvw'); if (!w) return; const b = w.firstChild, k = Math.min(1, w.clientWidth / 701); b.style.transform = k < 1 ? `scale(${k})` : ''; w.style.height = k < 1 ? Math.ceil(b.offsetHeight * k) + 'px' : ''; }
+window.addEventListener('resize', () => { ppFitPv(); if (state.dz) dzPv(); if (state.dzG && $('#dz-gpw')) dzGalSel(state.dzG.sel); });
 function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.sheet === v) return; p.sheet = v; DB.save(d); render(); }
 /* أسئلة أخرى بنفس الإعداد. الورقة السابقة تنتقل إلى المحذوفة ويمكن استرجاعها */
 function ppRegen() {
@@ -5560,8 +5607,9 @@ function fitPaper(st) {
       const cap = base.map(b => b + 3), wh = h => el.style.setProperty('--wh', h + 'px'), fz = z => el.style.setProperty('--pz', z.toFixed(1) + 'px');
       const fill = (lim, H) => { let n = Math.floor((lim - el.offsetHeight) / H); for (let i = 0; n > 0 && wl.some((w, k) => w.children.length < cap[k]); i++) { const k = i % wl.length; if (wl[k].children.length < cap[k]) { wl[k].append(document.createElement('i')); n--; } } };
       // كل القوالب تُجرّب درجة أصغر قليلاً قبل الوجه والظهر: ورقة الشهري في وجه واحد ما أمكن
-      const H = [31, 28, 26, 24];
-      for (const h of H) for (let z = 18.1; z >= (h === 24 ? 14.1 : h === 26 ? 14.7 : 15.9); z -= 0.3) { wh(h); fz(z); if (el.offsetHeight <= PP_PH) { fill(PP_PH, h); el.style.minHeight = PP_PH + 'px'; return; } }
+      // القوالب ذات الأسطر الإضافية (غير الكلاسيكي) لها درجة أخيرة أصغر قليلاً
+      const H = el.dataset.dz && el.dataset.dz !== 'classic' ? [31, 28, 26, 24, 22] : [31, 28, 26, 24];
+      for (const h of H) for (let z = 18.1; z >= (h === 22 ? 13.7 : h === 24 ? 14.1 : h === 26 ? 14.7 : 15.9); z -= 0.3) { wh(h); fz(z); if (el.offsetHeight <= PP_PH) { fill(PP_PH, h); el.style.minHeight = PP_PH + 'px'; return; } }
       wh(31); fz(17.3); fill(1850, 31); return;
     }
     const set = (z, one) => { el.style.setProperty('--pz', z.toFixed(1) + 'px'); el.style.minHeight = one ? PP_PH + 'px' : ''; }; let z;
