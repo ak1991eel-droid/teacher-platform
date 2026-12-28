@@ -701,8 +701,8 @@ tbody tr:hover{background:var(--surface2)}
 @media(max-width:1020px){.pp-ws,.pp-ws.pp-empty{grid-template-columns:minmax(0,1fr)}.pp-ws .pp-main{order:-1;position:relative;top:auto}.pp-midc{position:static;max-height:none;overflow:visible}.pp-ws.off>.pp-side,.pp-ws.off>.pp-midc{display:none}
   .pp-tg{flex-direction:row;flex-wrap:wrap}.pp-tb{width:auto;flex:1 1 140px}}
 @media(max-width:900px){.dzs{grid-template-columns:minmax(0,1fr)}.dzs-stage{order:-1;position:relative;top:auto}.dzs-pan{position:static;max-height:none;overflow:visible}
-  .dzs:not(.dzs-ed) .dz-gal{display:flex;overflow-x:auto;gap:8px;padding-bottom:6px;scroll-snap-type:x proximity}.dzs:not(.dzs-ed) .dz-th{flex:0 0 108px;scroll-snap-align:start}
-  .dzs-tog{display:none}.dzs .dz-thv{height:140px}.dzs .dz-thv .print-doc.paper{transform:scale(.13) translateX(-50%)}.dzs-tip{display:none}}
+  .dzs:not(.dzs-ed) .dz-gal{display:flex;overflow-x:auto;gap:8px;padding-bottom:6px;scroll-snap-type:x proximity}.dzs:not(.dzs-ed) .dz-th{flex:0 0 92px;scroll-snap-align:start;padding:3px}.dzs:not(.dzs-ed) .dz-thn{font-size:.7rem;min-height:1.8em}
+  .dzs-tog{display:none}.dzs:not(.dzs-ed) .dzs-pan{padding:8px;gap:6px;border-radius:14px}.dzs:not(.dzs-ed) .dzs-list{order:1}.dzs:not(.dzs-ed) .dzs-sel{order:2;position:static;box-shadow:none;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}.dzs:not(.dzs-ed) .dzs-sel .dz-gn{width:100%}.dzs:not(.dzs-ed) .dzs-hd{order:3}.dzs:not(.dzs-ed) .dzs-g{border:0;padding:0;margin:0}.dzs:not(.dzs-ed) .dzs-g>summary{margin-bottom:4px;font-size:.82rem}.dzs .dz-thv{height:118px}.dzs .dz-thv .print-doc.paper{transform:scale(.112) translateX(-50%)}.dzs-tip{display:none}}
 @media print{.print-doc.paper{margin:0!important}.print-doc.paper+.print-doc.paper{break-before:page!important}.pp-sheet+.pp-sheet{margin-top:0}.pp-sw{display:none}}
 </style>
 </head>
@@ -5435,11 +5435,11 @@ function dzFit(stage, holder, mob) {
   const ws = innerWidth <= 900, rt = Math.max(0, stage.getBoundingClientRect().top), room = innerHeight - rt - (ws ? 10 : 12);
   b.style.transform = ''; const ph = b.offsetHeight || 1040;
   // الهاتف: ارتفاع المساحة بقدر الورقة مصغّرة على العرض، فلا يبقى فراغ فوقها وتحتها
-  stage.style.height = Math.round(ws ? Math.min(Math.max(300, room), ph * Math.min(1, (stage.clientWidth - 20) / 733) + 22) : Math.max(420, room)) + 'px';
+  stage.style.height = Math.round(ws ? Math.min(Math.max(260, room - (mob || 0)), ph * Math.min(1, (stage.clientWidth - 20) / 733) + 22) : Math.max(420, room)) + 'px';
   const W = stage.clientWidth - (ws ? 20 : 96), H = stage.clientHeight - 20, k = Math.min(1, W / 733, H / ph);
   b.style.transform = `translate(-50%,-50%) scale(${k})`;
 }
-function dzStageFit() { dzFit($('#dzs-stage'), $('#dz-gpw'), .62); }
+function dzStageFit() { dzFit($('#dzs-stage'), $('#dz-gpw'), 170); }
 /* المعاينة الحقيقية للقالب المحدد */
 function dzGalSel(id) {
   const G = state.dzG, d = DB.load(), z = dzGet(d, id); if (!G || !z) return; G.sel = id;
@@ -5509,7 +5509,7 @@ function dzPv() {
   const S = state.dz, box = $('#dz-pv'); if (!S || !box) return;
   const d = DB.load(), P = S.src === 'paper' ? (d.papers || []).find(x => x.id === state.paperId) : null, p = Object.assign({}, P || dzSample(), { sheet: S.sh }), z = dzNorm(S.z);
   box.innerHTML = `<div class="dzs-pb">${ppPage(d, p, P ? Math.min(state.paperF || 0, P.forms.length - 1) : 0, false, false, z, 'dz')}</div>`;
-  dzFit($('#dzs-stage'), box, .62);
+  dzFit($('#dzs-stage'), box, 0);
 }
 function dzDraw() { const r = $('#dz-panel'); if (!r || !state.dz) return; r.innerHTML = dzPanel(DB.load()); const v = $('.dzs-ans'); if (v) [...v.children].forEach((b, i) => b.classList.toggle('on', !!state.dz.sh === !i)); dzPv(); }
 function dzSel(i, quiet) {
@@ -5708,7 +5708,7 @@ function ppFormRen(i) {
 }
 function ppFormRenOk(i) { const v = String(($('#pp-fname') || {}).value || '').trim().slice(0, 40); closeModal(); ppFormEdit((d, p) => { p.forms[i].name = v; }, 'تم تغيير الاسم'); }
 /* معاينة الورقة بعرض A4 الحقيقي، تُصغَّر لتسع الهاتف */
-function ppFitPv() { dzFit($('#pp-stage'), $('#pp-pvw'), .9); }
+function ppFitPv() { dzFit($('#pp-stage'), $('#pp-pvw'), 0); }
 window.addEventListener('resize', () => { ppFitPv(); if (state.dz) dzPv(); dzStageFit(); });
 function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.sheet === v) return; p.sheet = v; DB.save(d); render(); }
 /* أسئلة أخرى بنفس الإعداد. الورقة السابقة تنتقل إلى المحذوفة ويمكن استرجاعها */
