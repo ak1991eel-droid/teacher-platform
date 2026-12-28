@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-28.6">
+<meta name="build" content="2026-12-28.7">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -703,6 +703,28 @@ tbody tr:hover{background:var(--surface2)}
 @media(max-width:900px){.dzs{grid-template-columns:minmax(0,1fr)}.dzs-stage{order:-1;position:relative;top:auto}.dzs-pan{position:static;max-height:none;overflow:visible}
   .dzs:not(.dzs-ed) .dz-gal{display:flex;overflow-x:auto;gap:8px;padding-bottom:6px;scroll-snap-type:x proximity}.dzs:not(.dzs-ed) .dz-th{flex:0 0 92px;scroll-snap-align:start;padding:3px}.dzs:not(.dzs-ed) .dz-thn{font-size:.7rem;min-height:1.8em}
   .dzs-tog{display:none}.dzs:not(.dzs-ed) .dzs-pan{padding:8px;gap:6px;border-radius:14px}.dzs:not(.dzs-ed) .dzs-list{order:1}.dzs:not(.dzs-ed) .dzs-sel{order:2;position:static;box-shadow:none;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}.dzs:not(.dzs-ed) .dzs-sel .dz-gn{width:100%}.dzs:not(.dzs-ed) .dzs-hd{order:3}.dzs:not(.dzs-ed) .dzs-g{border:0;padding:0;margin:0}.dzs:not(.dzs-ed) .dzs-g>summary{margin-bottom:4px;font-size:.82rem}.dzs .dz-thv{height:118px}.dzs .dz-thv .print-doc.paper{transform:scale(.112) translateX(-50%)}.dzs-tip{display:none}}
+/* المعاينة: تكبير وتصغير، وملء العرض للقراءة */
+.dzs-pw,.pp-ws .pp-pvw{direction:ltr}.dzs-pw.scr,.pp-ws .pp-pvw.scr{overflow:auto;overscroll-behavior:contain}.dzs-pb{direction:rtl}.dzs-sp{pointer-events:none}
+.pv-zoom{position:absolute;bottom:10px;left:10px;z-index:3;display:flex;align-items:center;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);direction:rtl}
+.pv-zoom button{display:inline-flex;align-items:center;gap:4px;height:32px;min-width:32px;padding:0 8px;border-radius:9px;color:var(--muted);font-size:.78rem;font-weight:700}.pv-zoom button:hover{background:var(--surface2);color:var(--indigo)}.pv-zoom button.on{background:#4f46e5;color:#fff}.pv-zoom .svg-ico{width:16px;height:16px}.pv-pct{min-width:44px;text-align:center;font-size:.78rem;color:var(--txt)}
+/* تصميم الورقة: لوحة الأدوات، شريط القوالب، الورقة */
+.dzs:not(.dzs-ed){grid-template-columns:260px 150px minmax(0,1fr)}.dzs:not(.dzs-ed).off{grid-template-columns:minmax(0,1fr)}.dzs.off .dzs-strip{display:none}
+.dzs-strip{position:sticky;top:86px;max-height:calc(100vh - 98px);overflow-y:auto;margin:0;padding:8px;overscroll-behavior:contain}
+.dzs-strip .dz-gal{display:flex;flex-direction:column;gap:8px}.dzs-strip .dz-thv{height:168px}.dzs-strip .dz-thv .print-doc.paper{transform:scale(.165) translateX(-50%)}.dzs-strip .dz-thn{font-size:.74rem;min-height:1.9em}
+.dzs-gt{font-weight:800;font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:4px;justify-content:space-between;margin:2px 2px 0}.dzs-gt .svg-ico{width:14px;height:14px;color:#6366f1}
+.dzs-ap{border-top:1px dashed var(--border);padding-top:8px;display:flex;flex-direction:column;gap:6px}.dzs-apt{font-weight:800;font-size:.82rem;display:flex;align-items:center;gap:6px}.dzs-apt .svg-ico{width:15px;height:15px;color:#6366f1}.dzs-ap .btn{justify-content:center;white-space:normal;height:auto;min-height:34px;padding:6px 10px;text-align:center}
+.dz-gn .badge .svg-ico{width:12px;height:12px;vertical-align:-1px}
+/* نماذج الأسئلة: لوحة أوراقي تُطوى، والنماذج شريط نحيف من الأعلى إلى الأسفل */
+.pp-ws.pp-ws4{grid-template-columns:240px 214px 132px minmax(0,1fr)}.pp-ws.pp-ws4.noside{grid-template-columns:214px 132px minmax(0,1fr)}.pp-ws.noside>.pp-side{display:none}
+.pp-ws.pp-ws4.off{grid-template-columns:minmax(0,1fr)}.pp-ws.off>.pp-mid{display:none}
+.pp-ws4>.pp-mid{position:sticky;top:86px;max-height:calc(100vh - 98px);overflow-y:auto;margin:0;padding:8px;overscroll-behavior:contain}
+.pp-ws4 .pp-mid .pp-sh{font-size:.8rem;margin:0 0 6px;justify-content:center}.pp-ws4 .pp-add{width:100%;padding:0 6px;font-size:.78rem;margin-bottom:8px}
+.pp-ws4 .pp-flist{gap:8px}.pp-ws4 .pp-fi{padding:3px;border-radius:10px}.pp-ws4 .pp-fv{height:148px}.pp-ws4 .pp-fv .print-doc.paper{right:auto;left:50%;transform-origin:top left;transform:scale(.144) translateX(-50%)}
+.pp-ws4 .pp-fn{font-size:.74rem;margin:3px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp-ws4 .pp-fa{display:none;gap:1px}.pp-ws4 .pp-fi.on .pp-fa,.pp-ws4 .pp-fi:hover .pp-fa{display:flex}.pp-ws4 .pp-fa .icon-btn{width:24px;height:24px}.pp-ws4 .pp-fa .icon-btn .svg-ico{width:14px;height:14px}
+.pp-papers{border:1px solid var(--border)!important;background:var(--surface2)!important}.pp-papers .badge{margin-inline-start:auto}
+@media(max-width:1250px){.pp-ws.pp-ws4{grid-template-columns:220px 200px 124px minmax(0,1fr)}.pp-ws.pp-ws4.noside{grid-template-columns:200px 124px minmax(0,1fr)}.dzs:not(.dzs-ed){grid-template-columns:230px 140px minmax(0,1fr)}}
+@media(max-width:1020px){.pp-ws.pp-ws4,.pp-ws.pp-ws4.noside{grid-template-columns:minmax(0,1fr)}.pp-ws4>.pp-mid{position:static;max-height:none;overflow:visible}.pp-ws4 .pp-flist{flex-direction:row;overflow-x:auto}.pp-ws4 .pp-fi{flex:0 0 112px}.pp-ws4 .pp-fa{display:flex}.pv-zoom span{display:none}}
+@media(max-width:900px){.dzs:not(.dzs-ed){grid-template-columns:minmax(0,1fr)}.dzs-strip{position:static;max-height:none;overflow:visible;order:0}.dzs-strip .dz-gal{flex-direction:row;overflow-x:auto;padding-bottom:4px}.dzs-strip .dz-th{flex:0 0 92px}.dzs-strip .dz-thv{height:118px}.dzs-strip .dz-thv .print-doc.paper{transform:scale(.112) translateX(-50%)}.dzs-gt{display:none}.pv-zoom{display:none}.dzs:not(.dzs-ed) .dzs-pan{order:1}}
 @media print{.print-doc.paper{margin:0!important}.print-doc.paper+.print-doc.paper{break-before:page!important}.pp-sheet+.pp-sheet{margin-top:0}.pp-sw{display:none}}
 </style>
 </head>
@@ -764,7 +786,7 @@ const ICONS = {
   idCard: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/><path d="M6 16c0-1.5 1-2 2-2s2 .5 2 2"/>',
   sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>'
 };
-Object.assign(ICONS, { sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/>', maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>', back: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>', refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>', layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', chevUp: '<polyline points="18 15 12 9 6 15"/>', chevDown: '<polyline points="6 9 12 15 18 9"/>', palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/>', book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>', calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' });
+Object.assign(ICONS, { zoomIn: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>', zoomOut: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/>', fitW: '<polyline points="7 8 3 12 7 16"/><polyline points="17 8 21 12 17 16"/><line x1="3" y1="12" x2="21" y2="12"/>', page: '<rect x="5" y="2" width="14" height="20" rx="2"/>', pin: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>', sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/>', maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>', back: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>', refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>', layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', chevUp: '<polyline points="18 15 12 9 6 15"/>', chevDown: '<polyline points="6 9 12 15 18 9"/>', palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/>', book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>', calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' });
 const ico = (name, cls = '') => `<svg class="svg-ico ${cls}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
 
 /* ===== إدارة الثيم (الوضع الليلي والنهاري) ===== */
@@ -5415,29 +5437,42 @@ function secPaperDz() {
   const cid = dzCur(G.src).id, mine = dzMine(d), T = d.paperDesignsTrash || [], S = dzSample();
   const th = z => `<button class="dz-th${z.id === G.sel ? ' on' : ''}" data-id="${z.id}" onclick="dzGalSel('${z.id}')" ondblclick="dzChoose('${z.id}','${G.src}')" aria-label="${esc(z.name)}"><div class="dz-thv">${ppPage(d, S, 0, false, false, dzNorm(z), 'th')}</div><div class="dz-thn">${esc(z.name)}</div>${z.id === cid ? '<span class="dz-cur">الحالي</span>' : ''}</button>`;
   const back = G.src === 'paper' ? 'رجوع إلى الورقة' : G.src === 'new' ? 'رجوع إلى الورقة الجديدة' : '';
-  const sec = (k, t, L) => `<details class="dzs-g" ${state['dzGo' + k] === false ? '' : 'open'} ontoggle="state.dzGo${k}=this.open"><summary>${t} <span class="badge badge-gray">${L.length}</span></summary><div class="dz-gal">${L.map(th).join('')}</div></details>`;
+  const sec = (t, L) => `<div class="dzs-gt">${t} <span class="badge badge-gray">${L.length}</span></div>${L.map(th).join('')}`;
   setTimeout(() => dzGalSel(G.sel), 0);
   return `<div class="dzs${panOff(dzOffKey) ? ' off' : ''}" id="dzs">
     <aside class="dzs-pan card cut-sm" id="dz-scroll">
       <div class="dzs-hd">${back ? `<button class="btn btn-sm btn-ghost" onclick="dzBack()">${ico('back')} ${back}</button>` : `<div class="pp-sh" style="margin:0">${ico('palette')} قوالب ورقة الامتحان</div>`}</div>
       <div class="dzs-sel" id="dz-gt"></div>
-      <p class="hint dzs-tip">اضغط أي قالب لترى ${G.src === 'paper' ? 'ورقتك' : 'الورقة'} به كاملة.</p>
-      <div class="dzs-list">${mine.length ? sec('M', `${ico('award')} قوالبي`, mine) : ''}${sec('B', 'القوالب الجاهزة', DZ_LIST)}
-      ${T.length ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px" onclick="dzRestore('${G.src}')">${ico('upload')} استرجاع قوالبي المحذوفة (${T.length})</button>` : ''}</div>
+      <p class="hint dzs-tip">اختر قالباً من الشريط لترى ${G.src === 'paper' ? 'ورقتك' : 'الورقة'} به، ثم ثبّته أو طبّقه.</p>
+      ${T.length ? `<button class="btn btn-sm btn-ghost" onclick="dzRestore('${G.src}')">${ico('upload')} استرجاع قوالبي المحذوفة (${T.length})</button>` : ''}
     </aside>
-    <section class="dzs-stage" id="dzs-stage"><button class="dzs-tog" onclick="panTog(dzOffKey,'dzs')" title="إظهار لوحة القوالب أو طيّها" aria-label="إظهار لوحة القوالب أو طيّها">${ico('sidebar')}</button><div class="dzs-pw" id="dz-gpw"></div></section>
+    <aside class="dzs-strip card cut-sm" aria-label="القوالب"><div class="dz-gal">${mine.length ? sec(`${ico('award')} قوالبي`, mine) : ''}${sec('الجاهزة', DZ_LIST)}</div></aside>
+    <section class="dzs-stage" id="dzs-stage"><button class="dzs-tog" onclick="panTog(dzOffKey,'dzs')" title="إظهار اللوحات أو طيّها" aria-label="إظهار اللوحات أو طيّها">${ico('sidebar')}</button><div class="dzs-pw" id="dz-gpw"></div>${pvBar()}</section>
   </div>`;
 }
 function dzBack() { const G = state.dzG || {}; state.dzG = null; setSection('papers'); }
-/* الورقة تُصغَّر لتظهر كاملة في المساحة المتاحة عرضاً وارتفاعاً */
+/* تكبير الورقة في المعاينة: «ملء العرض» (للقراءة، والتمرير داخل المعاينة)، أو «الصفحة كاملة»، أو نسبة يختارها المدرّس. الاختيار يبقى محفوظاً */
+const pvZ = () => { try { return localStorage.getItem('ct_pvz') || 'w'; } catch (e) { return 'w'; } };
+function pvZoom(v) {
+  let z = v; if (v === '+' || v === '-') { const b = document.querySelector('#pp-stage .dzs-pb,#dzs-stage .dzs-pb'), k = +(b && b.dataset.k) || 1; z = String(Math.round(Math.min(2, Math.max(.3, k + (v === '+' ? .1 : -.1))) * 10) / 10); }
+  try { localStorage.setItem('ct_pvz', z); } catch (e) {} dispatchEvent(new Event('resize'));
+}
+const pvBar = () => `<div class="pv-zoom" role="group" aria-label="حجم الورقة"><button data-z="p" onclick="pvZoom('p')" title="الصفحة كاملة">${ico('page')}<span>كاملة</span></button><button data-z="w" onclick="pvZoom('w')" title="ملء العرض للقراءة">${ico('fitW')}<span>ملء العرض</span></button><button onclick="pvZoom('-')" title="تصغير" aria-label="تصغير">${ico('zoomOut')}</button><b class="pv-pct">100%</b><button onclick="pvZoom('+')" title="تكبير" aria-label="تكبير">${ico('zoomIn')}</button></div>`;
 function dzFit(stage, holder, mob) {
-  if (!stage || !holder || !holder.firstChild) return; const b = holder.firstChild;
-  const ws = innerWidth <= 900, rt = Math.max(0, stage.getBoundingClientRect().top), room = innerHeight - rt - (ws ? 10 : 12);
+  if (!stage || !holder) return; const b = holder.querySelector('.dzs-pb'); if (!b) return;
+  const ws = innerWidth <= 900, rt = Math.max(0, stage.getBoundingClientRect().top), room = innerHeight - rt - (ws ? 10 : 12), z = ws ? 'p' : pvZ();
   b.style.transform = ''; const ph = b.offsetHeight || 1040;
-  // الهاتف: ارتفاع المساحة بقدر الورقة مصغّرة على العرض، فلا يبقى فراغ فوقها وتحتها
+  let sp = holder.querySelector('.dzs-sp'); if (!sp) { sp = document.createElement('div'); sp.className = 'dzs-sp'; holder.appendChild(sp); }
+  // الهاتف: الورقة على عرض الشاشة، وارتفاع المساحة بقدرها
   stage.style.height = Math.round(ws ? Math.min(Math.max(260, room - (mob || 0)), ph * Math.min(1, (stage.clientWidth - 20) / 733) + 22) : Math.max(420, room)) + 'px';
-  const W = stage.clientWidth - (ws ? 20 : 96), H = stage.clientHeight - 20, k = Math.min(1, W / 733, H / ph);
-  b.style.transform = `translate(-50%,-50%) scale(${k})`;
+  const W = holder.clientWidth, H = stage.clientHeight - 24; let k;
+  if (z === 'p') { k = Math.min(ws ? 1 : 1.3, (W - (ws ? 20 : 96)) / 733, H / ph); b.style.transformOrigin = 'center center'; b.style.left = '50%'; b.style.top = '50%'; b.style.transform = `translate(-50%,-50%) scale(${k})`; sp.style.width = sp.style.height = '0'; holder.classList.remove('scr'); }
+  else {
+    k = z === 'w' ? Math.min(1.35, (W - 72) / 733) : +z || 1; const sw = 733 * k;
+    b.style.transformOrigin = 'top center'; b.style.top = '16px'; b.style.left = Math.max(W / 2, sw / 2 + 16) + 'px'; b.style.transform = `translateX(-50%) scale(${k})`;
+    sp.style.width = Math.ceil(sw + 32) + 'px'; sp.style.height = Math.ceil(ph * k + 60) + 'px'; holder.classList.add('scr');
+  }
+  b.dataset.k = k; const bar = stage.querySelector('.pv-zoom'); if (bar) { bar.querySelector('.pv-pct').textContent = Math.round(k * 100) + '%'; bar.querySelectorAll('[data-z]').forEach(x => x.classList.toggle('on', x.dataset.z === z)); }
 }
 function dzStageFit() { dzFit($('#dzs-stage'), $('#dz-gpw'), 170); }
 /* المعاينة الحقيقية للقالب المحدد */
@@ -5445,9 +5480,24 @@ function dzGalSel(id) {
   const G = state.dzG, d = DB.load(), z = dzGet(d, id); if (!G || !z) return; G.sel = id;
   document.querySelectorAll('.dzs .dz-th').forEach(e => e.classList.toggle('on', e.dataset.id === id));
   const [p, fi] = dzPvPaper(d, G.src), cur = dzCur(G.src).id === id, own = dzMine(d).some(x => x.id === id), t = $('#dz-gt'), w = $('#dz-gpw'); if (!t || !w) return;
-  t.innerHTML = `<div class="dz-gn"><b>${esc(z.name)}</b>${cur ? ' <span class="badge badge-emerald">الحالي</span>' : ''}${own ? ' <span class="badge badge-violet">من قوالبي</span>' : ''}</div>
-    <div class="dz-ga"><button class="btn btn-primary" ${cur ? 'disabled' : ''} onclick="dzChoose('${id}','${G.src}')">${ico('check')} ${G.src === 'def' ? 'اعتماده للأوراق الجديدة' : 'استعمال هذا القالب'}</button><button class="btn btn-secondary" onclick="dzEdit('${id}','${G.src}')">${ico('edit')} تعديل الأسطر</button>${own ? `<button class="icon-btn del" title="حذف القالب" aria-label="حذف القالب" onclick="dzDel('${id}','${G.src}')">${ico('trash')}</button>` : ''}</div>`;
+  const pin = d.paperDesign === id, P = dzTarget(d), n = (d.papers || []).length;
+  const main = G.src === 'def' ? `<button class="btn btn-primary" ${pin ? 'disabled' : ''} onclick="dzChoose('${id}','def')">${ico('pin')} ${pin ? 'مثبّت للأوراق الجديدة' : 'تثبيت للأوراق الجديدة'}</button>`
+    : `<button class="btn btn-primary" ${cur ? 'disabled' : ''} onclick="dzChoose('${id}','${G.src}')">${ico('check')} ${G.src === 'paper' ? 'تطبيق على هذه الورقة' : 'استعمال للورقة الجديدة'}</button>`;
+  const apply = G.src === 'def' && P ? `<div class="dzs-ap"><div class="dzs-apt">${ico('fileText')} تطبيقه في «نماذج الأسئلة»</div><button class="btn btn-sm btn-secondary" ${dzOf(d, P).id === id ? 'disabled' : ''} onclick="dzApply('${id}','one')">${dzOf(d, P).id === id ? 'مطبَّق على' : 'تطبيق على'} ${esc(PK_KIND[P.kind] || P.title)} · ${esc(P.stage || '')}</button>${n > 1 ? `<button class="btn btn-sm btn-secondary" onclick="dzApply('${id}','all')">تطبيق على كل الأوراق (${n}) والجديدة</button>` : ''}</div>` : '';
+  t.innerHTML = `<div class="dz-gn"><b>${esc(z.name)}</b>${pin ? ` <span class="badge badge-emerald">${ico('pin')} مثبّت</span>` : ''}${cur && G.src !== 'def' ? ' <span class="badge badge-emerald">الحالي</span>' : ''}${own ? ' <span class="badge badge-violet">من قوالبي</span>' : ''}</div>
+    <div class="dz-ga">${main}<button class="btn btn-secondary" onclick="dzEdit('${id}','${G.src}')">${ico('edit')} تعديل الأسطر</button>${own ? `<button class="icon-btn del" title="حذف القالب" aria-label="حذف القالب" onclick="dzDel('${id}','${G.src}')">${ico('trash')}</button>` : ''}</div>${apply}`;
   w.innerHTML = `<div class="dzs-pb">${ppPage(d, p, fi, false, false, z, 'th')}</div>`; dzStageFit();
+}
+/* الورقة التي يُطبَّق عليها القالب من تبويب «تصميم الورقة»: المفتوحة في «نماذج الأسئلة»، وإلا الأحدث */
+const dzTarget = d => { const L = d.papers || []; return L.find(x => x.id === state.paperId) || L[L.length - 1] || null; };
+/* تطبيق القالب على ورقة أو على كل الأوراق. شكل الورقة السابق يُحفظ في dzHist فلا يضيع شيء */
+function dzApply(id, which) {
+  const go = () => {
+    const d = DB.load(), z = dzGet(d, id); if (!z) return; const L = which === 'all' ? (d.papers || []) : [dzTarget(d)].filter(Boolean);
+    L.forEach(p => { p.dzHist = (p.dzHist || []).concat({ dz: p.dz || 'classic', dzS: p.dzS || null, at: Date.now() }).slice(-5); p.dz = id; p.dzS = ppClone(z); });
+    if (which === 'all') d.paperDesign = id; DB.save(d); render(); toast(which === 'all' ? `طُبّق «${z.name}» على ${L.length} ورقة وثُبّت للأوراق الجديدة` : `طُبّق «${z.name}» على الورقة`, 'success');
+  };
+  if (which === 'all') confirmDialog('تطبيق هذا القالب على كل أوراقك وتثبيته للأوراق الجديدة؟ الأسئلة لا تتغير، والشكل السابق لكل ورقة يبقى محفوظاً.', go, 'تطبيق'); else go();
 }
 function dzUse(d, id, src) {
   const z = dzGet(d, id); if (!z) return;
@@ -5455,7 +5505,7 @@ function dzUse(d, id, src) {
   else if (src === 'new' && state.pp) state.pp.dz = id;
   d.paperDesign = id;
 }
-function dzChoose(id, src) { const d = DB.load(); dzUse(d, id, src); DB.save(d); closeModal(); if (src === 'paper' || src === 'new') { state.dzG = null; setSection('papers'); } else render(); toast(src === 'def' ? `القالب المعتمد للأوراق الجديدة: ${dzGet(d, id).name}` : `شكل الورقة: ${dzGet(d, id).name}`, 'success'); }
+function dzChoose(id, src) { const d = DB.load(); dzUse(d, id, src); DB.save(d); closeModal(); if (src === 'paper' || src === 'new') { state.dzG = null; setSection('papers'); } else render(); toast(src === 'def' ? `ثُبّت «${dzGet(d, id).name}» للأوراق الجديدة` : `شكل الورقة: ${dzGet(d, id).name}`, 'success'); }
 function dzDel(id, src) {
   confirmDialog('حذف هذا القالب من قوالبك؟ يمكنك استرجاعه لاحقاً، والأوراق التي استعملته تبقى بشكلها.', () => {
     const d = DB.load(), z = dzMine(d).find(x => x.id === id); if (!z) return;
@@ -5481,7 +5531,7 @@ function dzEditor(d) {
       <p class="hint" style="margin:0 0 8px">عدّل نص أي سطر، واسحبه من المقبض ⋮⋮ أو من الورقة إلى أي مكان، ثم احفظه.</p>
       <div class="gb-seg dzs-ans" role="group" aria-label="مكان الجواب في المعاينة"><button class="${S.sh ? 'on' : ''}" onclick="state.dz.sh=true;dzDraw()">الجواب على الورقة</button><button class="${S.sh ? '' : 'on'}" onclick="state.dz.sh=false;dzDraw()">في الدفتر</button></div>
       <div id="dz-panel">${dzPanel(d)}</div></aside>
-    <section class="dzs-stage" id="dzs-stage"><button class="dzs-tog" onclick="panTog(dzOffKey,'dzs')" title="إظهار أدوات التعديل أو طيّها" aria-label="إظهار أدوات التعديل أو طيّها">${ico('sidebar')}</button><div class="dzs-pw" id="dz-pv"></div></section></div></div>`;
+    <section class="dzs-stage" id="dzs-stage"><button class="dzs-tog" onclick="panTog(dzOffKey,'dzs')" title="إظهار أدوات التعديل أو طيّها" aria-label="إظهار أدوات التعديل أو طيّها">${ico('sidebar')}</button><div class="dzs-pw" id="dz-pv"></div>${pvBar()}</section></div></div>`;
 }
 function dzPanel(d) {
   const S = state.dz, z = S.z, L = z.lines, H = dzHdOf(z);
@@ -5656,20 +5706,21 @@ function ppWork(d, p) {
   if (!p) return `<div class="pp-ws pp-empty">${side}<section class="pp-main card cut-sm"><div class="empty" style="padding:40px 10px"><div class="empty-ico">${ico('fileText', 'xl')}</div><h3>ابدأ بورقة جديدة</h3><p class="text-muted">اختر نوع الامتحان من اللوحة الجانبية، وتولّد المنصة من 1 إلى 10 نماذج من بنك الأسئلة.</p></div></section></div>`;
   setTimeout(ppFitPv, 0);
   const rep = p.forms.length > 1 ? ppRep(p) : 0, miss = ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length;
-  const mid = `<section class="pp-mid card cut-sm"><div class="pp-sh">${ico('layers')} النماذج <span class="badge badge-gray">${p.forms.length}</span></div>${p.forms.length < 10 ? `<button class="btn btn-sm btn-secondary pp-add" onclick="ppFormAdd()">${ico('plus')} إضافة نموذج</button>` : ''}
+  const mid = `<section class="pp-mid card cut-sm" aria-label="النماذج"><div class="pp-sh">${ico('layers')} النماذج <span class="badge badge-gray">${p.forms.length}</span></div>${p.forms.length < 10 ? `<button class="btn btn-sm btn-secondary pp-add" onclick="ppFormAdd()" title="إضافة نموذج">${ico('plus')} إضافة</button>` : ''}
     <div class="pp-flist">${p.forms.map((x, i) => `<div class="pp-fi${i === f ? ' on' : ''}"><button class="pp-fv" onclick="state.paperF=${i};render()" aria-label="عرض ${esc(x.name || 'النموذج')}">${ppPage(d, p, i, false, false, null, 'th')}</button>
       <div class="pp-fn">${esc(x.name || 'النموذج')}</div>
       <div class="pp-fa"><button class="icon-btn" title="أسئلة أخرى لهذا النموذج" aria-label="أسئلة أخرى لهذا النموذج" onclick="ppFormRegen(${i})">${ico('refresh')}</button><button class="icon-btn" title="تغيير الاسم" aria-label="تغيير اسم النموذج" onclick="ppFormRen(${i})">${ico('tag')}</button>${p.forms.length > 1 ? `<button class="icon-btn" title="تقديم" aria-label="تقديم النموذج" ${i ? '' : 'disabled'} onclick="ppFormMv(${i},-1)">${ico('chevUp')}</button><button class="icon-btn" title="تأخير" aria-label="تأخير النموذج" ${i < p.forms.length - 1 ? '' : 'disabled'} onclick="ppFormMv(${i},1)">${ico('chevDown')}</button><button class="icon-btn del" title="حذف النموذج" aria-label="حذف النموذج" onclick="ppFormDel(${i})">${ico('trash')}</button>` : ''}</div></div>`).join('')}</div>
-    ${p.forms.length > 1 ? `<p class="hint" style="margin:8px 0 0">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي، ولا يظهر أي سؤال في أكثر من ${ppRepMax(p) === 2 ? "نموذجين" : ppRepMax(p) + " نماذج"}. لنماذج بلا تكرار: قلّل عدد النماذج أو وسّع الصفحات.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</section>`;
+    </section>`;
   const tb = (icon, label, fn, cls = '') => `<button class="pp-tb${cls ? ' ' + cls : ''}" onclick="${fn}">${ico(icon)}<span>${label}</span></button>`;
-  const tools = `<section class="pp-tcol card cut-sm"><div class="pp-ttl"><b>${esc(PK_KIND[p.kind] || p.title)}</b><small>${esc(p.stage || '')}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}` : ''} · ${esc(p.forms[f].name || 'نموذج واحد')}</small></div>
+  const tools = `<section class="pp-tcol card cut-sm"><button class="pp-tb pp-papers" onclick="ppSideTog()">${ico('folder')}<span>أوراقي</span><span class="badge badge-gray">${all.length}</span></button><div class="pp-ttl"><b>${esc(PK_KIND[p.kind] || p.title)}</b><small>${esc(p.stage || '')}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}` : ''} · ${esc(p.forms[f].name || 'نموذج واحد')}</small></div>
       <div class="gb-seg pp-seg2" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">${ico('fileText')} الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">${ico('checkSquare')} الأجوبة</button></div>
       <div class="gb-seg pp-seg2" role="group" aria-label="مكان الجواب"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
       <div class="pp-tg">${tb('printer', 'طباعة', "state.paperAll=false;printTemplate('paper','')", 'pri')}${tb('printer', 'الكل مع الأجوبة', "state.paperAll=true;printTemplate('paper','')")}${tb('download', 'Word', 'ppWord()')}</div>
       <div class="pp-tg">${tb('palette', 'القالب: ' + dzOf(d, p).name, "dzPick('paper')")}${tb('edit', 'تعديل الأسطر', "dzEdit('','paper')")}${tb('refresh', 'توليد كل النماذج', 'ppRegen()')}</div>
-      <p class="hint" style="margin:6px 0 0">اضغط ⟳ بجانب أي سؤال في الورقة لتبديله.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p></section>`;
-  const main = `<section class="pp-main" id="pp-stage"><button class="dzs-tog" onclick="panTog('ct_ppoff','ppws')" title="إظهار اللوحات أو طيّها لتكبر الورقة" aria-label="إظهار اللوحات أو طيّها">${ico('maximize')}</button><div class="pp-pvw" id="pp-pvw"><div class="dzs-pb">${ppPage(d, p, f, a, true, null, '', 'pv')}</div></div></section>`;
-  return `<div class="pp-ws${panOff('ct_ppoff') ? ' off' : ''}" id="ppws">${side}<div class="pp-midc">${tools}${mid}</div>${main}</div>`;
+      <p class="hint" style="margin:6px 0 0">اضغط ⟳ بجانب أي سؤال في الورقة لتبديله.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
+      ${p.forms.length > 1 ? `<p class="hint" style="margin:8px 0 0">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي، ولا يظهر أي سؤال في أكثر من ${ppRepMax(p) === 2 ? "نموذجين" : ppRepMax(p) + " نماذج"}. لنماذج بلا تكرار: قلّل عدد النماذج أو وسّع الصفحات.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</section>`;
+  const main = `<section class="pp-main" id="pp-stage"><button class="dzs-tog" onclick="panTog('ct_ppoff','ppws')" title="إظهار اللوحات أو طيّها لتكبر الورقة" aria-label="إظهار اللوحات أو طيّها">${ico('maximize')}</button><div class="pp-pvw" id="pp-pvw"><div class="dzs-pb">${ppPage(d, p, f, a, true, null, '', 'pv')}</div></div>${pvBar()}</section>`;
+  return `<div class="pp-ws pp-ws4${panOff('ct_ppoff') ? ' off' : ''}${ppSideOff() ? ' noside' : ''}" id="ppws">${side}<div class="pp-midc">${tools}</div>${mid}${main}</div>`;
 }
 /* التحكم بكل نموذج بعد التوليد. قبل أي تغيير تُحفظ نسخة من الورقة في «المحذوفة» */
 function ppKeep(d, p) { d.papersTrash = (d.papersTrash || []).concat(Object.assign(ppClone(p), { id: uid(), title: p.title + ' (نسخة قبل التعديل)', deletedAt: Date.now() })); }
@@ -5709,6 +5760,9 @@ function ppFormRen(i) {
 function ppFormRenOk(i) { const v = String(($('#pp-fname') || {}).value || '').trim().slice(0, 40); closeModal(); ppFormEdit((d, p) => { p.forms[i].name = v; }, 'تم تغيير الاسم'); }
 /* معاينة الورقة بعرض A4 الحقيقي، تُصغَّر لتسع الهاتف */
 function ppFitPv() { dzFit($('#pp-stage'), $('#pp-pvw'), 0); }
+/* اللوحة الجانبية لنماذج الأسئلة (ورقة جديدة وأوراقي) تُطوى وحدها؛ على الشاشات الأضيق تبدأ مطويّة */
+const ppSideOff = () => { try { const v = localStorage.getItem('ct_ppside'); return v === null ? innerWidth < 1500 : v === '1'; } catch (e) { return false; } };
+function ppSideTog() { const on = !ppSideOff(); try { localStorage.setItem('ct_ppside', on ? '1' : '0'); } catch (e) {} const r = $('#ppws'); if (r) r.classList.toggle('noside', on); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
 window.addEventListener('resize', () => { ppFitPv(); if (state.dz) dzPv(); dzStageFit(); });
 function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.sheet === v) return; p.sheet = v; DB.save(d); render(); }
 /* أسئلة أخرى بنفس الإعداد. الورقة السابقة تنتقل إلى المحذوفة ويمكن استرجاعها */
