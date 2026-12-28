@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2026-12-28.1">
+<meta name="build" content="2026-12-28.2">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5057,13 +5057,15 @@ const PP_TPL = {
 PP_TPL.fin = PP_TPL.mid;
 PP_TPL.m2 = PP_TPL.m1;
 const ppClone = x => JSON.parse(JSON.stringify(x));
+/* توزيع محفوظ يُعتمد فقط إن كان مجموعه 60؛ غير ذلك يبقى محفوظاً ولا يُستعمل */
+const ppTplOk = t => !!(t && Array.isArray(t.qs) && t.qs.length && ppTotal(t.qs, t.ans) === PP_MAX);
 const ppTitle = p => p.kind === 'mid' ? 'أسئلة امتحان نصف السنة' : p.kind === 'fin' ? 'أسئلة الامتحان النهائي' : `أسئلة امتحان ${PK_KIND[p.kind]} — الفصل ${p.term === 2 ? 'الثاني' : 'الأول'}`;
 function ppNew(kind) {
-  const d = DB.load(), t = ppClone((d.paperTpl || {})[kind] || PP_TPL[kind]), old = state.pp || {};
+  const d = DB.load(), mine = ppTplOk((d.paperTpl || {})[kind]), t = ppClone(mine ? d.paperTpl[kind] : PP_TPL[kind]), old = state.pp || {};
   state.pp = { kind, term: old.term || 1, stage: old.stage || distinctStages()[0] || '', year: old.year || PRINT_INFO.year, time: t.time, ans: t.ans, qs: t.qs, forms: old.forms || 2, fn: old.fn || 'r', groups: old.groups || [], p1: old.p1 || 0, p2: old.p2 || 0, dz: (dzGet(d, old.dz) && old.dz) || (dzGet(d, d.paperDesign) && d.paperDesign) || 'classic' };
   if (!old.groups) state.pp.groups = stageGroups(d, state.pp.stage);
   // «مع فراغات» تلقائياً متى وُجدت في البنك، إلا إن أوقفها المدرّس أو اعتمد توزيعاً خاصاً
-  if (!(d.paperTpl || {})[kind]) ppMix(state.pp, old.fill !== undefined ? old.fill : wOf(d).some(q => q.type === 'fill'));
+  if (!mine) ppMix(state.pp, old.fill !== undefined ? old.fill : wOf(d).some(q => q.type === 'fill'));
   state.pp.fill = old.fill; state.paperId = 'new';
 }
 /* سؤال صح وخطأ يُقسم إلى فرعين: صح وخطأ + فراغات، والدرجة نفسها؛ والإلغاء يعيدهما سؤالاً واحداً */
@@ -5126,10 +5128,11 @@ const PP_STOP = new Set('ما من في على الى عن او ثم هو هي �
 const ppWords = t => new Set(qiNorm(t).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}+]+/gu, ' ').split(' ').map(w => w.replace(/^(وال|بال|لل|ال)(?=.{3})/, '')).filter(w => w && !PP_STOP.has(w)));
 function ppSim(a, b) { if (!a.size || !b.size) return 0; let n = 0; a.forEach(w => { if (b.has(w)) n++; }); return n / Math.max(1, Math.min(a.size, b.size) < 2 ? Math.max(a.size, b.size) : a.size + b.size - n); }
 const ppShuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/* نسخة السؤال داخل الورقة؛ خيارات الاختيار تُخلط */
+/* نسخة السؤال داخل الورقة؛ خيارات الاختيار تُخلط، وخيار «كل ما سبق» وأمثاله يبقى في آخرها */
+const PP_LAST = /ما سبق|مما سبق|السابقة|السابقين|كلاهما|ما ذُ?كر|لا شيء/;
 function ppSnap(q) {
   const o = { id: q.id, ty: q.ty, t: q.t, g: q.g }; if (q.img) o.img = q.img;
-  if (q.ty === 'mc') { const ix = ppShuf(q.ch.map((_, i) => i)); o.ch = ix.map(i => q.ch[i]); o.c = ix.indexOf(q.c); } else if (q.ty === 'tf') o.c = tfWord(q.ch[q.c]); else o.a = q.a;
+  if (q.ty === 'mc') { const all = q.ch.map((_, i) => i), end = all.filter(i => PP_LAST.test(q.ch[i] || '')), ix = ppShuf(all.filter(i => !end.includes(i))).concat(end); o.ch = ix.map(i => q.ch[i]); o.c = ix.indexOf(q.c); } else if (q.ty === 'tf') o.c = tfWord(q.ch[q.c]); else o.a = q.a;
   return o;
 }
 const ppItems = p => p.forms.flatMap(f => f.qs.flatMap(q => q.parts.flatMap(x => x.items)));
@@ -5461,7 +5464,7 @@ function ppPart(q, x, k, v) {
 function ppAddPart(q) { state.pp.qs[q].push(pp('ess', 1, 1, 5)); ppDraw(); }
 function ppAddQ() { state.pp.qs.push([pp('ess', 1, 1, ppMarks(state.pp.qs[0] || []) || 10)]); ppDraw(); }
 function ppRm(q, x) { const Q = state.pp.qs; Q[q].splice(x, 1); if (!Q[q].length) Q.splice(q, 1); if (state.pp.ans > Q.length) state.pp.ans = Math.max(1, Q.length); ppDraw(); }
-function ppSaveTpl() { const d = DB.load(), P = state.pp; d.paperTpl = Object.assign({}, d.paperTpl, { [P.kind]: ppClone({ time: P.time, ans: P.ans, qs: P.qs }) }); DB.save(d); toast(`حُفظ توزيع ${PK_KIND[P.kind]} للمرات القادمة`, 'success'); }
+function ppSaveTpl() { const d = DB.load(), P = state.pp; if (ppTotal(P.qs, P.ans) !== PP_MAX) { toast(`لا يُعتمد توزيع مجموعه ليس ${PP_MAX}`, 'error'); return; } d.paperTpl = Object.assign({}, d.paperTpl, { [P.kind]: ppClone({ time: P.time, ans: P.ans, qs: P.qs }) }); DB.save(d); toast(`حُفظ توزيع ${PK_KIND[P.kind]} للمرات القادمة`, 'success'); }
 /* الشاشة البسيطة: الصف، الصفحات، العدد، توليد. الباقي مطوي لمن يريده */
 function ppForm(d) {
   const P = state.pp, F = ppPlan(d, P), tot = ppTotal(F.qs, F.ans), all = ppPool(d, [], P), stages = distinctStages(), op = state.ppOpen = state.ppOpen || {};
@@ -5483,6 +5486,7 @@ function ppForm(d) {
     <div class="pp-go"><button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('sparkles')} توليد الورقة</button>
       <span>${badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : ok ? `<b>${F.qs.length} أسئلة، يجيب عن ${F.ans}، المجموع ${tot === null ? '—' : tot}</b> <span class="text-muted">من ${F.total} سؤال متوفر</span>${P.forms > 1 ? F.uniq ? ' <span class="badge badge-emerald">بلا تكرار بين النماذج</span>' : ' <span class="badge badge-amber">البنك صغير: أقل تكرار ممكن</span>' : ''}` : `لا توجد أسئلة ${P.p1 || P.p2 ? 'لهذه الصفحات' : 'لهذا الصف'} في البنك. <button class="btn btn-sm btn-secondary" onclick="setSection('questions');bankPick()">${ico('sparkles')} استوردها من الكتاب</button>`}</span></div>
     ${ok && F.notes.length ? `<p class="hint" style="margin-top:10px">وازنت المنصة الورقة بحسب المتوفر: ${esc(F.notes.join('، '))}.</p>` : ''}
+    ${(d.paperTpl || {})[P.kind] && !ppTplOk(d.paperTpl[P.kind]) ? `<p class="hint" style="margin-top:6px">توزيعك المحفوظ لهذا الامتحان مجموعه ليس ${PP_MAX}، فاستُعمل التوزيع الأصلي.</p>` : ''}
     ${unPg ? `<p class="hint" style="margin-top:6px">${unPg} سؤال بلا رقم صفحة لم يدخل. اكتب صفحات مجموعته من زر القلم في بنك الأسئلة.</p>` : ''}
   </div>
   <details class="card cut-sm mb-16 pp-d" ${op.g ? 'open' : ''} ontoggle="state.ppOpen.g=this.open"><summary>${ico('folder')} المواضيع <span class="badge badge-gray">${P.groups.length ? `${P.groups.length} محدد` : 'الكل'}</span></summary>
@@ -5521,7 +5525,9 @@ function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id =
 function ppRegen() {
   const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return;
   confirmDialog('توليد أسئلة أخرى بنفس الإعداد؟ الورقة الحالية تبقى في «استرجاع المحذوفة».', () => {
-    const P = Object.assign({}, p, { forms: p.forms.length, fn: /^الدور|^احتياط/.test(p.forms[0].name) ? 'r' : 'f', groups: p.groups || [], qs: p.ask ? ppClone(p.ask.qs) : p.forms[0].qs.map(q => q.parts.map(x => pp(x.type, x.n, x.k, x.marks))), ans: p.ask ? p.ask.ans : p.ans }), F = ppPlan(d, P);
+    const P = Object.assign({}, p, { forms: p.forms.length, fn: /^الدور|^احتياط/.test(p.forms[0].name) ? 'r' : 'f', groups: p.groups || [], qs: p.ask ? ppClone(p.ask.qs) : p.forms[0].qs.map(q => q.parts.map(x => pp(x.type, x.n, x.k, x.marks))), ans: p.ask ? p.ask.ans : p.ans });
+    if (ppTotal(P.qs, P.ans) !== PP_MAX && PP_TPL[p.kind]) { const t = ppClone(PP_TPL[p.kind]); Object.assign(P, { qs: t.qs, ans: t.ans }); if (wOf(d).some(q => q.type === 'fill')) ppMix(P, true); }
+    P.ask = { qs: ppClone(P.qs), ans: P.ans }; const F = ppPlan(d, P);
     if (!F.qs.length) { toast('لا توجد أسئلة متوفرة لهذه المادة في البنك', 'error'); return; }
     const n = ppGen(d, Object.assign(P, { qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null }));
     d.papersTrash = (d.papersTrash || []).concat(p); d.papers = d.papers.map(x => x.id === p.id ? n : x); DB.save(d); state.paperId = n.id; render(); toast('ورقة جديدة جاهزة', 'success');
@@ -5540,7 +5546,9 @@ function ppPrintDoc(d) {
   const L = state.paperAll ? [false, true].flatMap(a => p.forms.map((_, i) => [i, a])) : [[Math.min(state.paperF || 0, p.forms.length - 1), !!state.paperAns]];
   return L.map(([i, a]) => ppPage(d, p, i, a)).join('');
 }
-/* أكبر خط يسع الورقة في صفحة واحدة (من 14pt إلى 11.5pt)؛ وإن لم تتسع تُطبع على صفحتين بخط واضح */
+/* أكبر خط يسع الورقة في صفحة واحدة؛ وإن لم تتسع تُطبع على صفحتين بخط واضح.
+   PP_PH = أقصى ارتفاع للورقة في صفحة واحدة: المساحة القابلة للطباعة 1047px تقريباً، ويُترك تحتها نحو 12 ملم حتى لا تنتقل إلى صفحة ثانية في طابعة أخرى */
+const PP_PH = 1000;
 function fitPaper(st) {
   st.textContent = '@page{size:A4 portrait;margin:10mm 12mm}.print-doc.paper{width:701px!important;max-width:none!important}';
   document.querySelectorAll('.print-doc.paper').forEach(el => {
@@ -5551,13 +5559,14 @@ function fitPaper(st) {
       el.style.minHeight = ''; const base = wl.map(w => { const n = +w.dataset.n; while (w.children.length > n) w.lastChild.remove(); return n; });
       const cap = base.map(b => b + 3), wh = h => el.style.setProperty('--wh', h + 'px'), fz = z => el.style.setProperty('--pz', z.toFixed(1) + 'px');
       const fill = (lim, H) => { let n = Math.floor((lim - el.offsetHeight) / H); for (let i = 0; n > 0 && wl.some((w, k) => w.children.length < cap[k]); i++) { const k = i % wl.length; if (wl[k].children.length < cap[k]) { wl[k].append(document.createElement('i')); n--; } } };
-      // القوالب ذات الأسطر الإضافية (غير الكلاسيكي) تُجرّب درجة أصغر قليلاً قبل الوجه والظهر
-      const H = el.dataset.dz && el.dataset.dz !== 'classic' ? [31, 28, 26, 24] : [31, 28, 26];
-      for (const h of H) for (let z = 18.1; z >= (h === 24 ? 14.1 : h === 26 ? 14.7 : 15.9); z -= 0.3) { wh(h); fz(z); if (el.offsetHeight <= 1040) { fill(1040, h); el.style.minHeight = '1040px'; return; } }
+      // كل القوالب تُجرّب درجة أصغر قليلاً قبل الوجه والظهر: ورقة الشهري في وجه واحد ما أمكن
+      const H = [31, 28, 26, 24];
+      for (const h of H) for (let z = 18.1; z >= (h === 24 ? 14.1 : h === 26 ? 14.7 : 15.9); z -= 0.3) { wh(h); fz(z); if (el.offsetHeight <= PP_PH) { fill(PP_PH, h); el.style.minHeight = PP_PH + 'px'; return; } }
       wh(31); fz(17.3); fill(1850, 31); return;
     }
-    const set = (z, one) => { el.style.setProperty('--pz', z.toFixed(1) + 'px'); el.style.minHeight = one ? '1040px' : ''; }; let z;
-    for (z = 18.7; z >= 15.3; z -= 0.4) { set(z); if (el.offsetHeight <= 1040) return set(z, true); }
+    const set = (z, one) => { el.style.setProperty('--pz', z.toFixed(1) + 'px'); el.style.minHeight = one ? PP_PH + 'px' : ''; }; let z;
+    // ورقة نصف السنة والنهائي: صفحة واحدة حتى خط 14.3px (نحو 11pt) قبل الصفحتين
+    for (z = 18.7; z >= 14.3; z -= 0.4) { set(z); if (el.offsetHeight <= PP_PH) return set(z, true); }
     // الأجوبة الطويلة: تُضغط قليلاً إن كان ذلك يكفيها في صفحتين
     for (z = 17.3; z >= 15.3; z -= 0.4) { set(z); if (el.offsetHeight <= 1960) return; }
     set(16);
