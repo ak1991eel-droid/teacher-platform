@@ -733,26 +733,26 @@ tbody tr:hover{background:var(--surface2)}
 </style>
 <style id="ui2">
 /* ===== الهوية الجديدة 2027: لون واحد هادئ، بلا تدرجات ولا توهج، خط عربي رسمي =====
-   اللون يختاره المدرّس من الإعدادات (html[data-pal]): blue أزرق رسمي (الافتراضي) أو green أخضر هادئ */
+   اللون يختاره المدرّس من الإعدادات (html[data-pal]): green أخضر هادئ (الافتراضي) أو blue أزرق رسمي */
 :root{
   --bg:#f3f5f8; --bg2:#eceff3; --surface:#ffffff; --surface2:#f7f8fa; --surface3:#eef1f5; --glass:rgba(255,255,255,.96);
   --border:#e3e7ed; --border2:#d2d8e0; --txt:#17202b; --muted:#566273; --muted2:#8a94a3;
-  --acc:#1f5fa8; --acc-h:#184c87; --acc-s:rgba(31,95,168,.08); --acc-m:rgba(31,95,168,.16); --on-acc:#fff;
+  --acc:#0e6b5b; --acc-h:#0a5547; --acc-s:rgba(14,107,91,.08); --acc-m:rgba(14,107,91,.16); --on-acc:#fff;
   --indigo:var(--acc); --indigo-hover:var(--acc-h); --cyan:#1d6f96; --violet:#4a5a8c; --emerald:#1a7f4b; --rose:#b42318; --amber:#a15c07;
   --grad:linear-gradient(var(--acc),var(--acc)); --grad-cyan:linear-gradient(var(--acc),var(--acc)); --grad-soft:linear-gradient(var(--acc-s),var(--acc-s)); --danger-grad:linear-gradient(#b42318,#b42318);
   --shadow:0 1px 2px rgba(16,24,40,.05); --shadow-lg:0 16px 40px -12px rgba(16,24,40,.22); --glow:0 0 0 1px var(--border2);
   --r:10px; --r-sm:7px; --side:244px;
   --font:'IBM Plex Sans Arabic','Tajawal','Cairo',system-ui,sans-serif;
 }
-html[data-pal="green"]{--acc:#0e6b5b; --acc-h:#0a5547; --acc-s:rgba(14,107,91,.08); --acc-m:rgba(14,107,91,.16)}
+html[data-pal="blue"]{--acc:#1f5fa8; --acc-h:#184c87; --acc-s:rgba(31,95,168,.08); --acc-m:rgba(31,95,168,.16)}
 [data-theme="dark"]{
   --bg:#0e1217; --bg2:#12171d; --surface:#161b22; --surface2:#1b2129; --surface3:#232a34; --glass:rgba(22,27,34,.97);
   --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.14); --txt:#e7ebf0; --muted:#9ba6b5; --muted2:#6c7787;
-  --acc:#6aa3e6; --acc-h:#8bb8ee; --acc-s:rgba(106,163,230,.12); --acc-m:rgba(106,163,230,.22); --on-acc:#0b1320;
+  --acc:#4fbfa6; --acc-h:#72cfb9; --acc-s:rgba(79,191,166,.12); --acc-m:rgba(79,191,166,.22); --on-acc:#0b1320;
   --cyan:#6cb6d9; --violet:#a3afd6; --emerald:#4cc38a; --rose:#f0857a; --amber:#e3a94b;
   --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lg:0 18px 44px -12px rgba(0,0,0,.7);
 }
-html[data-pal="green"][data-theme="dark"]{--acc:#4fbfa6; --acc-h:#72cfb9; --acc-s:rgba(79,191,166,.12); --acc-m:rgba(79,191,166,.22)}
+html[data-pal="blue"][data-theme="dark"]{--acc:#6aa3e6; --acc-h:#8bb8ee; --acc-s:rgba(106,163,230,.12); --acc-m:rgba(106,163,230,.22)}
 body{font-family:var(--font);background:var(--bg);letter-spacing:0}
 .bg-geo,.bg-grid{display:none!important}
 .cut::before,.cut-sm::before{display:none!important}
@@ -1761,10 +1761,10 @@ function subTabs(d) {
   const nm = x => /^reg_/.test(x) ? esc(((d.extraRegs || []).find(r => 'reg_' + r.id === x) || {}).name || 'سجل') : NAV_SUB[x];
   return `<nav class="subtabs" aria-label="${esc(g.l)}">${g.s.map(x => `<button class="${x === s ? 'on' : ''}" aria-current="${x === s ? 'page' : 'false'}" onclick="setSection('${x}')">${ico(/^reg_/.test(x) ? 'calc' : NAV_ICO[x] || 'fileText')}${nm(x)}</button>`).join('')}</nav>`;
 }
-/* لون المنصة: أزرق رسمي أو أخضر هادئ، يُحفظ في هذا الجهاز */
+/* لون المنصة: أخضر هادئ (الافتراضي) أو أزرق رسمي، يُحفظ في هذا الجهاز */
 const Pal = {
-  KEY: 'ct_pal', L: { blue: ['أزرق رسمي', '#1f5fa8'], green: ['أخضر هادئ', '#0e6b5b'] },
-  get() { try { const v = localStorage.getItem(this.KEY); return this.L[v] ? v : 'blue'; } catch (e) { return 'blue'; } },
+  KEY: 'ct_pal', L: { green: ['أخضر هادئ', '#0e6b5b'], blue: ['أزرق رسمي', '#1f5fa8'] },
+  get() { try { const v = localStorage.getItem(this.KEY); return this.L[v] ? v : 'green'; } catch (e) { return 'green'; } },
   apply() { document.documentElement.setAttribute('data-pal', this.get()); },
   set(v) { if (!this.L[v]) return; try { localStorage.setItem(this.KEY, v); } catch (e) {} this.apply(); render(); }
 };
