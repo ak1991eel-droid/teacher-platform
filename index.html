@@ -931,6 +931,21 @@ label{font-weight:600}
 .wz-dist th{font-size:.76rem;color:var(--muted);font-weight:600;text-align:right;padding:8px 8px;border-bottom:1px solid var(--border)}
 .wz-dist td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
 .wz-dist tr.qh td{background:var(--surface2);font-weight:700;padding:9px 8px}
+/* لكل سؤال لون هادئ خاص به في خطوة التوزيع (الشاشة فقط) */
+.wz-dist tr[class*="qc"]{--qc:#12806a;--qa:rgba(18,128,106,.07);--qb:rgba(18,128,106,.16);--qt:#0e6b5b}
+.wz-dist tr.qc1{--qc:#2f6fb2;--qa:rgba(47,111,178,.07);--qb:rgba(47,111,178,.16);--qt:#25598f}
+.wz-dist tr.qc2{--qc:#b7791f;--qa:rgba(183,121,31,.08);--qb:rgba(183,121,31,.18);--qt:#8a5a14}
+.wz-dist tr.qc3{--qc:#7a4fb0;--qa:rgba(122,79,176,.07);--qb:rgba(122,79,176,.16);--qt:#61408c}
+.wz-dist tr.qc4{--qc:#0f8a96;--qa:rgba(15,138,150,.07);--qb:rgba(15,138,150,.16);--qt:#0b6b75}
+.wz-dist tr.qc5{--qc:#c0446a;--qa:rgba(192,68,106,.07);--qb:rgba(192,68,106,.15);--qt:#9a3354}
+[data-theme="dark"] .wz-dist tr[class*="qc"]{--qt:#6fd0b6}[data-theme="dark"] .wz-dist tr.qc1{--qt:#8bbcf0}[data-theme="dark"] .wz-dist tr.qc2{--qt:#e8b467}
+[data-theme="dark"] .wz-dist tr.qc3{--qt:#bfa0ea}[data-theme="dark"] .wz-dist tr.qc4{--qt:#6fd3db}[data-theme="dark"] .wz-dist tr.qc5{--qt:#ee98b2}
+.wz-dist tr[class*="qc"] td{background:var(--qa)}
+.wz-dist tr[class*="qc"] td:first-child{border-right:4px solid var(--qc)}
+.wz-dist tr.qh[class*="qc"] td{background:var(--qb);color:var(--qt);border-top:12px solid var(--surface)}
+.wz-dist tr.qh[class*="qc"] td .text-muted{color:inherit!important;opacity:.8}
+.wz-dist tbody tr.qh:first-child td{border-top:0}
+.wz-dist tr[class*="qc"] select,.wz-dist tr[class*="qc"] input[type=number],.wz-dist tr[class*="qc"] .pk-btn{background:var(--surface)}
 .wz-dist select{padding:6px 8px;font-size:.88rem}
 .wz-dist input[type=number]{width:64px;padding:6px 4px;text-align:center}
 .wz-dist .ok{color:var(--emerald);font-size:.8rem}.wz-dist .lo{color:var(--amber);font-size:.8rem}
@@ -6161,8 +6176,8 @@ function ppS3(d, P, F, pool) {
   const num = (q, x, k, l) => `<input type="number" aria-label="${l}" min="${k === 'marks' ? 0 : 1}" inputmode="numeric" value="${P.qs[q][x][k]}" onchange="ppPart(${q},${x},'${k}',this.value)">`;
   const av0 = x => { const h = have(x.type); return h >= x.n * fm ? `<span class="ok">متوفر ${h}</span>` : h >= x.k ? `<span class="lo">متوفر ${h}${fm > 1 ? '، يتكرر بين النماذج' : ''}</span>` : `<span class="text-rose" style="font-size:.8rem">متوفر ${h} فقط</span>`; };
   const ids = new Set(pool.map(q => q.id)), av = (x, qi, xi) => { const c = (x.pick || []).filter(id => ids.has(id)).length; return `<button type="button" class="pk-btn" title="اختيار الأسئلة بنفسك" onclick="ppPk(${qi},${xi})">${av0(x)}<small>${c ? `اخترت ${c} من ${x.n}` : 'اختر الأسئلة'}</small></button>`; };
-  const rows = P.qs.map((q, qi) => `<tr class="qh"><td colspan="5">السؤال ${PP_ORD[qi] || qi + 1} <span class="text-muted" style="font-weight:500">· ${mkTxt(ppMarks(q))}</span></td><td style="text-align:left"><button class="btn btn-sm btn-ghost" onclick="ppAddPart(${qi})">${ico('plus')} فرع</button></td></tr>`
-    + q.map((x, xi) => `<tr><td><select aria-label="نوع الفرع" onchange="ppPart(${qi},${xi},'type',this.value)">${Object.entries(PT).map(([k, v]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td><td>${num(qi, xi, 'n', 'عدد ما يُطبع')}</td><td>${num(qi, xi, 'k', 'عدد ما يجيب عنه')}</td><td>${num(qi, xi, 'marks', 'الدرجة')}</td><td>${av(x, qi, xi)}</td><td style="text-align:left"><button class="icon-btn del" title="حذف الفرع" aria-label="حذف الفرع" onclick="ppRm(${qi},${xi})">${ico('trash')}</button></td></tr>`).join('')).join('');
+  const rows = P.qs.map((q, qi) => `<tr class="qh qc${qi % 6}"><td colspan="5">السؤال ${PP_ORD[qi] || qi + 1} <span class="text-muted" style="font-weight:500">· ${mkTxt(ppMarks(q))}</span></td><td style="text-align:left"><button class="btn btn-sm btn-ghost" onclick="ppAddPart(${qi})">${ico('plus')} فرع</button></td></tr>`
+    + q.map((x, xi) => `<tr class="qc${qi % 6}"><td><select aria-label="نوع الفرع" onchange="ppPart(${qi},${xi},'type',this.value)">${Object.entries(PT).map(([k, v]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td><td>${num(qi, xi, 'n', 'عدد ما يُطبع')}</td><td>${num(qi, xi, 'k', 'عدد ما يجيب عنه')}</td><td>${num(qi, xi, 'marks', 'الدرجة')}</td><td>${av(x, qi, xi)}</td><td style="text-align:left"><button class="icon-btn del" title="حذف الفرع" aria-label="حذف الفرع" onclick="ppRm(${qi},${xi})">${ico('trash')}</button></td></tr>`).join('')).join('');
   const pct = tot === null ? 0 : Math.min(100, Math.round(tot / T * 100)), per = Math.min(P.ans, nq), even = T % per === 0;
   return `<div class="wz-sec"><div class="row between wrap" style="gap:8px;margin-bottom:10px"><div><h3>توزيع الأسئلة والدرجات</h3><p class="sub" style="margin:0">${mine ? 'توزيعك المعتمد لهذا الامتحان.' : 'التوزيع الأصلي لهذا الامتحان.'} ${mon ? 'حدّد درجة الامتحان وعدد الأسئلة، وتتوزع الدرجات تلقائياً، ثم عدّل أي رقم إن شئت.' : `عدّل أي رقم، والمجموع يجب أن يبقى ${T}.`}</p></div>
       <div class="row wrap" style="gap:6px"><button class="btn btn-sm btn-ghost" onclick="ppReset()">التوزيع الأصلي</button><button class="btn btn-sm btn-secondary" onclick="ppSaveTpl()">${ico('check')} اعتماده دائماً</button></div></div>
