@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.8">
+<meta name="build" content="2027-01-01.9">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,7 +315,9 @@ tbody tr:hover{background:var(--surface2)}
 .modal-head h3{font-size:1.1rem;color:var(--txt);display:flex;align-items:center;gap:8px}
 .modal-close{font-size:1.4rem;width:32px;height:32px;border-radius:8px;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .modal-close:hover{background:var(--surface3);color:var(--txt)}
-.modal-body{padding:20px;max-height:70vh;overflow-y:auto}
+.modal-body{padding:20px;max-height:70vh;overflow-y:auto;overscroll-behavior:contain}
+/* ما دامت نافذة مفتوحة لا تتحرك الصفحة التي خلفها */
+html:has(#modal-root){overflow:hidden}html:has(#modal-root) body{overflow:hidden}
 .modal-foot{display:flex;gap:10px;justify-content:flex-start;padding:14px 20px;border-top:1px solid var(--border);background:var(--surface2)}
 .modal-body .opts label{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer;font-weight:500;color:var(--txt)}
 .modal-body .opts input{width:auto}
@@ -958,7 +960,13 @@ label{font-weight:600}
 .pk-it:last-child{border-bottom:0}.pk-it input{margin-top:3px;width:18px;height:18px;flex:none}
 .pk-it.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.pk-it.off{opacity:.45;cursor:not-allowed}
 .pk-it .tx{flex:1;min-width:0;font-size:.9rem;line-height:1.55}.pk-it .mt{display:block;font-size:.75rem;color:var(--muted);margin-top:2px}
-@media (max-width:640px){.pk-list{max-height:58vh}.pk-it{padding:12px 10px}}
+/* نافذة اختيار الأسئلة: تأخذ معظم الشاشة، والقائمة وحدها تتمرر */
+.modal.pk-modal{max-width:min(1100px,96vw);height:calc(100vh - 36px);height:calc(100dvh - 36px);display:flex;flex-direction:column}
+.pk-modal .modal-head,.pk-modal .modal-foot{flex:none}
+.pk-modal .modal-body{flex:1;min-height:0;max-height:none;overflow:hidden;display:flex;flex-direction:column}
+.pk-modal .pk-list{flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+@media (min-width:900px){.pk-modal .pk-list{display:grid;grid-template-columns:1fr 1fr;align-content:start}.pk-modal .pk-it{border-left:1px solid var(--border)}}
+@media (max-width:640px){.modal-root:has(.pk-modal){padding:6px}.modal.pk-modal{max-width:100%;height:calc(100vh - 12px);height:calc(100dvh - 12px)}.pk-it{padding:12px 10px}.pk-modal .modal-body{padding:12px}}
 .wz-tot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .wz-meter{flex:1;min-width:180px;height:8px;border-radius:4px;background:var(--surface3);overflow:hidden}
 .wz-meter i{display:block;height:100%;background:var(--acc)}
@@ -6272,7 +6280,7 @@ function ppPk(qi, xi) {
   const sel = new Set((x.pick || []).filter(id => pool.some(q => q.id === id))); state.ppPk = { qi, xi, sel, n: x.n };
   pool.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || (((ppPg(d, src.get(a.id)) || [1e6])[0]) - ((ppPg(d, src.get(b.id)) || [1e6])[0])));
   const L = pool.map(q => { const g = ppPg(d, src.get(q.id)), on = sel.has(q.id); return `<label class="pk-it${on ? ' on' : ''}" data-id="${esc(q.id)}" data-s="${esc(qiNorm((q.t || '') + ' ' + (q.a || '') + ' ' + (q.ch || []).join(' ')).toLowerCase())}"><input type="checkbox" ${on ? 'checked' : ''} onchange="ppPkTog(this)"><span class="tx">${esc(q.t || '')}<span class="mt">${g ? `صفحة ${g[0] === g[1] ? g[0] : g[0] + '–' + g[1]}` : 'بلا صفحة'}${x.type === 'ess' ? ' · ' + esc(PT[q.ty] || '') : ''}</span></span></label>`; }).join('');
-  openModal(`<div class="modal" style="max-width:680px"><div class="modal-head"><h3>${ico('checkSquare')} اختر أسئلة «${esc(PT[x.type] || '')}» — السؤال ${PP_ORD[qi] || qi + 1}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
+  openModal(`<div class="modal pk-modal"><div class="modal-head"><h3>${ico('checkSquare')} اختر أسئلة «${esc(PT[x.type] || '')}» — السؤال ${PP_ORD[qi] || qi + 1}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="modal-body"><p class="sub" style="margin:0 0 10px">اختر حتى ${x.n} ${x.n > 10 ? 'سؤالاً' : x.n > 2 ? 'أسئلة' : x.n === 2 ? 'سؤالين' : 'سؤالاً'}. ما لا تختاره يُكمل تلقائياً، والأسئلة التي تختارها تظهر في كل النماذج.</p>
     <div class="pk-top"><input type="search" placeholder="ابحث في الأسئلة" oninput="ppPkFind(this.value)" aria-label="ابحث في الأسئلة"><span class="pk-cnt" id="pk-cnt"></span></div>
     <div class="pk-list" id="pk-list">${L || '<div class="empty-state" style="padding:24px">لا توجد أسئلة من هذا النوع في الصفحات المحددة</div>'}</div></div>
