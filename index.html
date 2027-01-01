@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.15">
+<meta name="build" content="2027-01-01.16">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -969,7 +969,8 @@ label{font-weight:600}
 .pk-it{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer}
 .pk-it:last-child{border-bottom:0}.pk-it input{margin-top:3px;width:18px;height:18px;flex:none}
 .pk-it.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.pk-it.off{opacity:.45;cursor:not-allowed}
-.pk-it .tx{flex:1;min-width:0;font-size:.9rem;line-height:1.55}.pk-it .mt{display:block;font-size:.75rem;color:var(--muted);margin-top:2px}
+.pk-it .tx{flex:1;min-width:0;font-size:.9rem;line-height:1.55}.pk-it .pk-an{display:block;font-size:.78rem;line-height:1.5;color:#047857;margin-top:3px;white-space:pre-line;max-height:7.5em;overflow:hidden}.pk-it .pk-an b{font-weight:700}.pk-it .pk-an.no{color:var(--muted)}[data-theme=dark] .pk-it .pk-an{color:#6ee7b7}
+.pk-it .mt{display:block;font-size:.75rem;color:var(--muted);margin-top:2px}
 /* نافذة اختيار الأسئلة: تأخذ معظم الشاشة، والقائمة وحدها تتمرر */
 .modal.pk-modal{max-width:min(1100px,96vw);height:calc(100vh - 36px);height:calc(100dvh - 36px);display:flex;flex-direction:column}
 .pk-modal .modal-head,.pk-modal .modal-foot{flex:none}
@@ -6344,7 +6345,7 @@ function ppPk(qi, xi) {
   const inP = id => pool.some(q => q.id === id), per = !!x.fp, nm = ppNames(P.fn, P.forms), sels = per ? Array.from({ length: P.forms }, (_, f) => new Set((x.fp[f] || []).filter(inP).slice(0, x.n))) : null;
   const sel = per ? sels[0] : new Set((x.pick || []).filter(inP)); state.ppPk = { qi, xi, sel, n: x.n, sels, f: 0 };
   pool.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || (((ppPg(d, src.get(a.id)) || [1e6])[0]) - ((ppPg(d, src.get(b.id)) || [1e6])[0])));
-  const L = pool.map(q => { const g = ppPg(d, src.get(q.id)), on = sel.has(q.id); return `<label class="pk-it${on ? ' on' : ''}" data-id="${esc(q.id)}" data-s="${esc(qiNorm((q.t || '') + ' ' + (q.a || '') + ' ' + (q.ch || []).join(' ')).toLowerCase())}"><input type="checkbox" ${on ? 'checked' : ''} onchange="ppPkTog(this)"><span class="tx">${esc(q.t || '')}<span class="mt">${g ? `صفحة ${g[0] === g[1] ? g[0] : g[0] + '–' + g[1]}` : 'بلا صفحة'}${x.type === 'ess' ? ' · ' + esc(PT[q.ty] || '') : ''}</span></span></label>`; }).join('');
+  const L = pool.map(q => { const g = ppPg(d, src.get(q.id)), on = sel.has(q.id); return `<label class="pk-it${on ? ' on' : ''}" data-id="${esc(q.id)}" data-s="${esc(qiNorm((q.t || '') + ' ' + (q.a || '') + ' ' + (q.ch || []).join(' ')).toLowerCase())}"><input type="checkbox" ${on ? 'checked' : ''} onchange="ppPkTog(this)"><span class="tx">${esc(q.t || '')}${ppPkAns(q)}<span class="mt">${g ? `صفحة ${g[0] === g[1] ? g[0] : g[0] + '–' + g[1]}` : 'بلا صفحة'}${x.type === 'ess' ? ' · ' + esc(PT[q.ty] || '') : ''}</span></span></label>`; }).join('');
   openModal(`<div class="modal pk-modal"><div class="modal-head"><h3>${ico('checkSquare')} اختر أسئلة «${esc(PT[x.type] || '')}» — السؤال ${PP_ORD[qi] || qi + 1}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="modal-body"><p class="sub" style="margin:0 0 10px">اختر حتى ${x.n} ${x.n > 10 ? 'سؤالاً' : x.n > 2 ? 'أسئلة' : x.n === 2 ? 'سؤالين' : 'سؤالاً'}. ما لا تختاره يُكمل تلقائياً${per ? '. المعلَّم هو أسئلة الورقة الآن، ولكل نموذج اختياره' : '، والأسئلة التي تختارها تظهر في كل النماذج'}.</p>
     ${per && P.forms > 1 ? `<div class="seg pk-fm" role="tablist" aria-label="النموذج" style="margin-bottom:8px">${nm.map((t, f) => `<button role="tab" class="${f ? '' : 'on'}" aria-selected="${!f}" onclick="ppPkForm(${f})">${esc(t)}</button>`).join('')}</div>` : ''}
@@ -6353,6 +6354,8 @@ function ppPk(qi, xi) {
     <div class="modal-foot"><button class="btn btn-primary" onclick="ppPkOk()">${ico('check')} اعتماد الاختيار</button><button class="btn btn-ghost" onclick="ppPkClr()">مسح الاختيار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
   ppPkSync();
 }
+/* جواب السؤال تحته بخط صغير في نافذة الاختيار (على الشاشة فقط) */
+function ppPkAns(q) { const a = q.ch ? q.ch[q.c] : String(q.a || '').trim(); return a !== undefined && a !== '' ? `<span class="pk-an"><b>الجواب:</b> <bdi>${esc(a)}</bdi></span>` : '<span class="pk-an no">بلا جواب</span>'; }
 function ppPkForm(f) { const S = state.ppPk; if (!S || !S.sels) return; S.f = f; S.sel = S.sels[f]; document.querySelectorAll('.pk-fm button').forEach((b, i) => { b.classList.toggle('on', i === f); b.setAttribute('aria-selected', i === f); }); ppPkSync(); }
 function ppPkSync() {
   const S = state.ppPk; if (!S) return; const full = S.sel.size >= S.n, c = $('#pk-cnt'); if (c) c.textContent = `اخترت ${S.sel.size} من ${S.n}`;
