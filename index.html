@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.11">
+<meta name="build" content="2027-01-01.12">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -6171,13 +6171,20 @@ function secPapers() {
   return P ? ppWork(d, P) : ppList(d);
 }
 function ppStart() { ppNew(state.pp && state.pp.kind || 'm1'); state.pp.step = 1; state.pp.les = []; render(); }
+/* تعديل ورقة محفوظة: يفتح الخطوات الأربع بكل إعداداتها كأنها جديدة، والحفظ يحدّث الورقة نفسها بعد نسخة في «المحذوفة» */
+function ppEdit(id) {
+  const d = DB.load(), p = (d.papers || []).find(x => x.id === id); if (!p) return;
+  const A = p.ask && p.ask.qs ? p.ask : { qs: ((p.forms[0] || {}).qs || []).map(q => (q.parts || []).map(x => { const y = Object.assign({}, x); delete y.items; return y; })), ans: p.ans };
+  state.pp = { kind: p.kind, max: +p.max || PP_MAX, two: !!p.two, term: p.term || 1, stage: p.stage || '', year: p.year || PRINT_INFO.year, time: p.time, ans: A.ans, qs: ppClone(A.qs), forms: p.forms.length || 1, fn: ppFn(p), groups: (p.groups || []).slice(), p1: p.p1 || 0, p2: p.p2 || 0, dz: p.dz, dzS: p.dzS, sheet: p.sheet, ql: p.ql, les: [], step: 1, editId: p.id };
+  state.pp.fill = ppHasFill(state.pp); state.paperId = 'new'; render(); window.scrollTo(0, 0);
+}
 function ppList(d) {
   const all = (d.papers || []).slice().reverse(), K = state.ppK && all.some(x => x.kind === state.ppK) ? state.ppK : '', L = all.filter(x => !K || x.kind === K), T = (d.papersTrash || []).length;
   const head = `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>أوراق الامتحان</h2><div class="desc">${all.length ? `${all.length} ${all.length > 2 && all.length < 11 ? 'أوراق محفوظة' : 'ورقة محفوظة'}` : 'لا توجد أوراق بعد'}</div></div></div>
     <div class="row wrap" style="gap:8px">${T ? `<button class="btn btn-ghost" onclick="ppRestore()">${ico('upload')} المحذوفة (${T})</button>` : ''}${all.length ? `<button class="btn btn-primary" onclick="ppStart()">${ico('plus')} ورقة جديدة</button>` : ''}</div></div>`;
   if (!all.length) return head + `<div class="pl-empty"><div class="ic">${ico('fileText', 'lg')}</div><h3>أنشئ أول ورقة امتحان</h3><p class="text-muted" style="margin:6px auto 16px;max-width:520px">أربع خطوات: الامتحان والصف، صفحات الكتاب، توزيع الدرجات، ثم المراجعة. المنصة تختار الأسئلة من البنك بلا تكرار بين النماذج.</p><button class="btn btn-primary" onclick="ppStart()">${ico('plus')} ورقة جديدة</button></div>`;
   const chips = all.length > 1 ? `<div class="seg" style="margin-bottom:12px">${[['', 'الكل']].concat(Object.entries(PK_KIND).filter(([k]) => all.some(x => x.kind === k))).map(([k, v]) => `<button class="${k === K ? 'on' : ''}" onclick="state.ppK='${k}';render()">${v}</button>`).join('')}</div>` : '';
-  return head + chips + `<div class="table-wrap" style="box-shadow:none;border:0"><table class="pl-tbl"><thead><tr><th>الامتحان</th><th>الصف</th><th>الصفحات</th><th>النماذج</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="cl" onclick="ppOpen('${x.id}')"><td><b>${esc(PK_KIND[x.kind] || x.title)}</b>${x.kind === 'm1' || x.kind === 'm2' ? ` <span class="text-muted">· الفصل ${x.term === 2 ? 'الثاني' : 'الأول'}</span>` : ''}</td><td>${esc(x.stage || '—')}</td><td>${x.p1 || x.p2 ? pgTxt(x.p1 || 1, x.p2) : 'كل المادة'}</td><td>${x.forms.length}</td><td>${new Date(x.createdAt).toLocaleDateString('en-GB')}</td><td style="text-align:left;white-space:nowrap"><button class="icon-btn del" title="حذف الورقة" aria-label="حذف الورقة" onclick="event.stopPropagation();ppDel('${x.id}')">${ico('trash')}</button></td></tr>`).join('')}</tbody></table></div>`;
+  return head + chips + `<div class="table-wrap" style="box-shadow:none;border:0"><table class="pl-tbl"><thead><tr><th>الامتحان</th><th>الصف</th><th>الصفحات</th><th>النماذج</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="cl" onclick="ppOpen('${x.id}')"><td><b>${esc(PK_KIND[x.kind] || x.title)}</b>${x.kind === 'm1' || x.kind === 'm2' ? ` <span class="text-muted">· الفصل ${x.term === 2 ? 'الثاني' : 'الأول'}</span>` : ''}</td><td>${esc(x.stage || '—')}</td><td>${x.p1 || x.p2 ? pgTxt(x.p1 || 1, x.p2) : 'كل المادة'}</td><td>${x.forms.length}</td><td>${new Date(x.createdAt).toLocaleDateString('en-GB')}</td><td style="text-align:left;white-space:nowrap"><button class="icon-btn edit" title="تعديل الورقة" aria-label="تعديل الورقة" onclick="event.stopPropagation();ppEdit('${x.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف الورقة" aria-label="حذف الورقة" onclick="event.stopPropagation();ppDel('${x.id}')">${ico('trash')}</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 /* مدى صفحات الدرس رقمياً: ما كتبه المدرّس، وإلا أصغر وأكبر صفحة في أسئلته */
 function grpRng(d, gid) { const g = qGroups(d).find(x => x.id === gid); if (g && g.p1) return [g.p1, g.p2 || g.p1]; const p = d.questions.concat(wOf(d)).filter(q => q.group === gid && q.pg).map(q => q.pg); return p.length ? [Math.min(...p), Math.max(...p)] : null; }
@@ -6195,8 +6202,9 @@ function ppForm(d) {
   const steps = `<div class="wz-steps" role="list">${PP_STEPS.map(([t, f], i) => `<button role="listitem" class="${i + 1 === st ? 'on' : i + 1 < st ? 'done' : ''}" ${i + 1 === st ? 'aria-current="step"' : ''} ${can(i + 1) ? `onclick="ppStep(${i + 1})"` : 'disabled'}><span class="n">${i + 1 < st ? ico('check') : i + 1}</span><span class="t"><b>${t}</b><small>${esc(f(P, F))}</small></span></button>`).join('')}</div>`;
   const body = [ppS1, ppS2, ppS3, ppS4][st - 1](d, P, F, pool);
   const msg = st === 2 ? (badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : !pool.length ? '<span class="text-rose">لا توجد أسئلة في هذه الصفحات</span>' : `${pool.length} سؤال متوفر في هذه الصفحات`) : st === 3 ? (ok ? `${F.qs.length} أسئلة، يجيب عن ${F.ans}` : '') : st === 4 && !ok ? '<span class="text-rose">راجع الصفحات أو التوزيع</span>' : '';
-  const next = st < 4 ? `<button class="btn btn-primary" ${can(st + 1) ? '' : 'disabled'} onclick="ppStep(${st + 1})">التالي</button>` : `<button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('check')} توليد الورقة</button>`;
-  return `<div class="wz"><div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>ورقة امتحان جديدة</h2><div class="desc">${esc(ppTitle(P))}</div></div></div><button class="btn btn-ghost" onclick="ppBack()">إلغاء</button></div>
+  const next = st < 4 ? `<button class="btn btn-primary" ${can(st + 1) ? '' : 'disabled'} onclick="ppStep(${st + 1})">التالي</button>` : `<button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('check')} ${P.editId ? 'حفظ التعديل' : 'توليد الورقة'}</button>`;
+  return `<div class="wz"><div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>${P.editId ? 'تعديل ورقة الامتحان' : 'ورقة امتحان جديدة'}</h2><div class="desc">${esc(ppTitle(P))}</div></div></div><button class="btn btn-ghost" onclick="${P.editId ? `state.pp.editId='';ppOpen('${P.editId}')` : 'ppBack()'}">إلغاء</button></div>
+    ${P.editId ? '<div class="wz-note">تعدّل ورقة محفوظة. عند الحفظ تُولَّد أسئلتها من جديد بهذه الإعدادات، والأسئلة التي اخترتها بنفسك تبقى، وتُحفظ النسخة السابقة في «المحذوفة».</div>' : ''}
     ${steps}<div class="wz-card">${body}<div class="wz-foot">${st > 1 ? `<button class="btn btn-secondary" onclick="ppStep(${st - 1})">السابق</button>` : ''}<span class="msg">${msg}</span>${next}</div></div></div>`;
 }
 /* الخطوة 1: نوع الامتحان والصف */
@@ -6300,7 +6308,7 @@ function ppWork(d, p) {
   const rep = n > 1 ? ppRep(p) : 0, miss = ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length;
   const bar = `<div class="pw-bar"><button class="btn btn-ghost btn-sm" onclick="ppBack()" title="كل الأوراق">${ico('back')} أوراقي</button>
     <div class="ttl"><b>${esc(PK_KIND[p.kind] || p.title)}${p.kind === 'm1' || p.kind === 'm2' ? ` — الفصل ${p.term === 2 ? 'الثاني' : 'الأول'}` : ''}</b><small>${esc(p.stage || '')} · ${p.p1 || p.p2 ? pgTxt(p.p1 || 1, p.p2) : 'كل المادة'} · ${n} ${n > 1 && n < 11 ? 'نماذج' : 'نموذج'} · ${new Date(p.createdAt).toLocaleDateString('en-GB')}</small></div>
-    <button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} الكل مع الأجوبة</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button><button class="icon-btn del" title="حذف الورقة" aria-label="حذف الورقة" onclick="ppDel('${p.id}')">${ico('trash')}</button></div>`;
+    <button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} الكل مع الأجوبة</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button><button class="btn btn-secondary" onclick="ppEdit('${p.id}')">${ico('edit')} تعديل</button><button class="icon-btn del" title="حذف الورقة" aria-label="حذف الورقة" onclick="ppDel('${p.id}')">${ico('trash')}</button></div>`;
   const tabs = `<div class="pw-tabs" role="tablist" aria-label="النماذج">${p.forms.map((x, i) => `<button role="tab" aria-selected="${i === f}" class="tb ${i === f ? 'on' : ''}" onclick="state.paperF=${i};render()">${esc(x.name || 'النموذج')}</button>`).join('')}${n < 10 ? `<button class="tb" onclick="ppFormAdd()">${ico('plus')} نموذج</button>` : ''}<span class="sp"></span>
     <div class="seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">ورقة الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">الأجوبة</button></div></div>`;
   const opts = ppOpts(d, p, f, a, n, rep, miss);
@@ -6356,7 +6364,10 @@ function ppStage(i) { const s = distinctStages()[i]; if (s !== state.pp.stage) {
 function ppReset() { const P = state.pp, t = ppClone(PP_TPL[P.kind]); Object.assign(P, { qs: t.qs, ans: t.ans, time: t.time }); if (P.fill !== false && wOf(DB.load()).some(q => q.type === 'fill')) ppMix(P, true); if (ppMax(P) !== PP_MAX) ppSplit(P); ppDraw(); toast('عاد التوزيع الأصلي', 'success'); }
 function ppCreate() {
   const d = DB.load(), P = state.pp, F = ppPlan(d, P); if (!F.qs.length) return;
-  const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null })); d.papers = (d.papers || []).concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
+  const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null }));
+  const L = d.papers || [], i = P.editId ? L.findIndex(x => x.id === P.editId) : -1;
+  if (i >= 0) { const o = L[i]; ppKeep(d, o); Object.assign(p, { id: o.id, createdAt: o.createdAt, editedAt: Date.now() }); L[i] = p; d.papers = L; DB.save(d); state.pp.editId = ''; toast('تحدّثت الورقة، والنسخة السابقة في «المحذوفة»', 'success'); ppOpen(p.id); return; }
+  d.papers = L.concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
 }
 const PK_ICO = { m1: 'calendar', m2: 'calendar', mid: 'book', fin: 'award' };
 /* التحكم بكل نموذج بعد التوليد. قبل أي تغيير تُحفظ نسخة من الورقة في «المحذوفة» */
