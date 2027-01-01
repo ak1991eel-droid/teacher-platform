@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.3">
+<meta name="build" content="2027-01-01.4">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1223,10 +1223,15 @@ function render() {
   else if (state.view === 'print') html = viewPrint();
   if (state.stuPreview && (state.view === 'studentHome' || state.view === 'studentGrades') && state.stu)
     html = `<div style="position:sticky;top:0;z-index:60;background:#7c3aed;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700">${ico('eye')} وضع المعاينة — هذا ما يراه الطالب: ${esc(state.stu.student.name)} <button class="btn btn-sm" style="background:#fff;color:#7c3aed" onclick="studentExitAll()">${ico('logout')} رجوع للوحة التحكم</button></div>` + html;
+  // نماذج الأسئلة وتصميم الورقة: إعادة الرسم بعد تبديل سؤال أو أي تعديل تبقي الورقة والصفحة في مكانهما (لا ترجع لأول الورقة)
+  const K = state.view === 'teacher' && ['papers', 'paperDz'].includes(state.currentSection) ? [state.currentSection, state.paperId, state.paperF || 0, !!state.paperAns, state.dzG && state.dzG.sel, state.dz ? 1 : 0].join('|') : '';
+  const keep = K && K === _rKey ? { y: window.scrollY, s: RK_SCR.map(q => { const e = $(q); return e && [q, e.scrollTop, e.scrollLeft]; }).filter(Boolean) } : null; _rKey = K;
   const appEl = $('#app');
   if (appEl) appEl.innerHTML = html;
-  if (state.view !== 'studentExam') window.scrollTo(0, 0);
+  if (keep) { const back = () => { keep.s.forEach(([q, t, l]) => { const e = $(q); if (e) { e.scrollTop = t; e.scrollLeft = l; } }); window.scrollTo(0, keep.y); }; window.scrollTo(0, keep.y); setTimeout(back, 0); setTimeout(back, 80); }
+  else if (state.view !== 'studentExam') window.scrollTo(0, 0);
 }
+var _rKey = ''; const RK_SCR = ['#pp-pvw', '#dz-gpw', '#dz-pv', '.pp-flist', '.pp-plist'];
 function go(v) { state.view = v; render(); }
 
 /* ===== صفحات الدخول والهبوط ===== */
@@ -5596,8 +5601,8 @@ function dzPanel(d) {
 function dzPv() {
   const S = state.dz, box = $('#dz-pv'); if (!S || !box) return;
   const d = DB.load(), P = S.src === 'paper' ? (d.papers || []).find(x => x.id === state.paperId) : null, p = Object.assign({}, P || dzSample(), { sheet: S.sh }), z = dzNorm(S.z);
-  box.innerHTML = `<div class="dzs-pb">${ppPage(d, p, P ? Math.min(state.paperF || 0, P.forms.length - 1) : 0, false, false, z, 'dz')}</div>`;
-  dzFit($('#dzs-stage'), box, 0);
+  const st = box.scrollTop, sl = box.scrollLeft; box.innerHTML = `<div class="dzs-pb">${ppPage(d, p, P ? Math.min(state.paperF || 0, P.forms.length - 1) : 0, false, false, z, 'dz')}</div>`;
+  dzFit($('#dzs-stage'), box, 0); box.scrollTop = st; box.scrollLeft = sl;
 }
 function dzDraw() { const r = $('#dz-panel'); if (!r || !state.dz) return; r.innerHTML = dzPanel(DB.load()); const v = $('.dzs-ans'); if (v) [...v.children].forEach((b, i) => b.classList.toggle('on', !!state.dz.sh === !i)); dzPv(); }
 function dzSel(i, quiet) {
