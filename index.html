@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.1">
+<meta name="build" content="2027-01-01.2">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -598,6 +598,10 @@ tbody tr:hover{background:var(--surface2)}
 .pp-q{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px}.pp-p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}.pp-p>select{width:auto;flex:1 1 170px;height:38px;padding:0 10px}.pp-n{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem;white-space:nowrap}.pp-n input{width:62px;height:38px;padding:0 8px;text-align:center}.pp-n select{width:auto;height:36px;padding:0 10px}
 .pp-seg{display:inline-flex;flex-wrap:wrap}.pp-seg button{height:40px;padding:0 18px;font-size:.95rem}.pp-go{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:6px}.btn-lg{height:50px;padding:0 28px;font-size:1.05rem}.pp-go .btn:disabled{opacity:.45;cursor:not-allowed}.pp-d>summary{cursor:pointer;font-weight:700}.pp-d .pp-n,.pp-go{line-height:1.6}
 /* قوالب شكل ورقة الامتحان (dz-*): القالب الكلاسيكي = الشكل الأصلي بلا أي تغيير */
+.paper.ql-c .pq{padding:5px 0 8px}.paper.ql-c .hd{margin:6px 0 2px}.paper.ql-c .pq>.hd:first-child{margin-top:2px}.paper.ql-c .it{position:relative;padding-right:50px;margin:0 0 3px;line-height:1.5}.paper.ql-c .it>.no{position:absolute;right:22px;top:0;font-weight:700}.paper.ql-c .an,.paper.ql-c .wl,.paper.ql-c .sl{margin-right:50px;padding-right:0}
+.paper.ql-c .cg{margin:2px 0 0}.paper.ql-c .cg.cgi{display:inline-block;margin:0 1.4em 0 0;vertical-align:top}.paper.ql-c .co{display:inline-block;white-space:nowrap;margin-left:2.2em}.paper.ql-c .co:last-child{margin-left:0}.paper.ql-c .cg1>.co{display:block;white-space:normal;margin:0}.paper.ql-c .co>i{font-style:normal;font-weight:700;display:inline-block;width:1.45em;height:1.45em;line-height:1.4em;text-align:center;border:1px solid #444;border-radius:50%;font-size:.78em;margin-left:6px}.paper.ql-c .co.ok{text-decoration:none}.paper.ql-c .co.ok bdi{text-decoration:underline}.paper.ql-c .co.ok>i{background:#047857;border-color:#047857;color:#fff}.paper.ql-c .dfi .cg{margin:0}
+.paper.ql-c .tfi{display:flex;align-items:flex-start;gap:12px}.paper.ql-c .tfi>.tx{flex:1;min-width:0}.paper.ql-c .tfb{flex:none;width:3.8em;height:1.45em;line-height:1.4em;margin-top:.1em;border:1.3px solid #333;border-radius:5px;text-align:center;font-weight:700}.paper.ql-c .tfb.ok{text-decoration:none;border-color:#047857}
+.paper.ql-c .bl{display:inline-block;min-width:8em;height:1.05em;border-bottom:1.5px dotted #222;margin:0 4px;vertical-align:baseline}.paper.ql-c .mtt{margin:4px 0 6px;width:calc(100% - 22px);margin-right:22px}.paper.ql-c .mtt th{background:var(--acl,#f1f5f9)}.paper.ql-c .mtc td{vertical-align:middle}.paper.ql-c .mtc td:first-child{width:38%}.paper.ql-c .mtc .no{font-weight:700;margin-left:6px}.paper.ql-c .mtc .bx{width:3.6em;text-align:center;padding:3px 4px}.paper.ql-c .mtc .mtb{display:inline-block;width:2.3em;height:1.45em;line-height:1.4em;border:1.3px solid #333;border-radius:5px;font-weight:700;text-decoration:none}.paper.ql-c .mtc .mtb.ok{border-color:#047857}.paper.ql-c .mtt td{padding:4px 10px}.paper.ql-c .mtb{float:left;margin-right:8px}
 .paper .pt{text-align:center;line-height:1.5;margin-bottom:4px}.paper .pe{text-align:center;font-weight:700;margin-top:10px;line-height:1.5}
 .paper .pmt{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:.82em;text-align:center;line-height:1.3}.paper .pmt th,.paper .pmt td{border:1px solid #000;padding:2px 4px;height:1.9em;color:#000;background:none;font-weight:700}.paper .pmt th{background:var(--acl,#eee)}
 .print-doc.paper.dz-ft-simp{font-family:'Simplified Arabic','Times New Roman','Amiri',serif}.print-doc.paper.dz-ft-cairo{font-family:'Cairo','Tajawal',sans-serif}.print-doc.paper.dz-ft-tajawal{font-family:'Tajawal','Cairo',sans-serif}
@@ -5286,8 +5290,10 @@ function ppGen(d, P) {
     pick.end(all);
     return { name: P.forms > 1 || P.fn === 'r' ? names[fi] : '', qs };
   });
-  return { id: uid(), kind: P.kind, term: P.term, stage: P.stage, title: ppTitle(P), year: P.year, time: P.time, ans: P.ans, groups: P.groups, p1: P.p1 || 0, p2: P.p2 || 0, sheet: P.sheet === undefined ? P.kind === 'm1' || P.kind === 'm2' : P.sheet, forms, ask: P.ask || { qs: ppClone(P.qs), ans: P.ans }, dz: dzOf(d, P).id, dzS: ppClone(dzOf(d, P)), createdAt: Date.now() };
+  return { id: uid(), kind: P.kind, term: P.term, stage: P.stage, title: ppTitle(P), year: P.year, time: P.time, ans: P.ans, groups: P.groups, p1: P.p1 || 0, p2: P.p2 || 0, sheet: P.sheet === undefined ? P.kind === 'm1' || P.kind === 'm2' : P.sheet, forms, ask: P.ask || { qs: ppClone(P.qs), ans: P.ans }, dz: dzOf(d, P).id, dzS: ppClone(dzOf(d, P)), ql: P.ql !== undefined ? P.ql : ppQlDef(d), createdAt: Date.now() };
 }
+/* شكل الأسئلة في الأوراق الجديدة: المرتب ما لم يختر المدرّس المضغوط القديم */
+const ppQlDef = d => d.paperQl === 'old' ? '' : 'c';
 /* كم سؤالاً تكرر بين نماذج الامتحان */
 const ppRep = p => { const n = {}; p.forms.forEach(f => new Set(ppItems({ forms: [f] }).map(i => i.id)).forEach(id => { n[id] = (n[id] || 0) + 1; })); return Object.values(n).filter(x => x > 1).length; };
 const ppRepMax = p => { const n = {}; p.forms.forEach(f => new Set(ppItems({ forms: [f] }).map(i => i.id)).forEach(id => { n[id] = (n[id] || 0) + 1; })); return Math.max(1, ...Object.values(n)); };
@@ -5302,8 +5308,22 @@ function ppDoc(d, p, fi, ans, ed, dz, mode) {
   const T = s => esc(s).replace(/\n/g, '<br>'), mk = n => ` <span class="mk">(${mkTxt(n)})</span>`;
   const sw = (q, x, i) => ed ? `<button class="pp-sw" title="تبديل هذا السؤال" aria-label="تبديل هذا السؤال" onclick="ppSwap(${q},${x},${i})">⟳</button>` : '';
   const A = it => ans ? `<div class="an">${it.a ? T(it.a) : '<span class="noan">لا يوجد جواب محفوظ في البنك</span>'}</div>` : '';
+  /* الشكل المرتب (p.ql = 'c'): رقم معلّق، كل خيار بحرفه في شبكة، مربع لصح وخطأ، خط لكل فراغ */
+  const C = p.ql === 'c', AB = 'أبجدهوزحطيكلمن';
+  // الخيارات القصيرة تكمل سطر السؤال إن اتسع (وإلا تنزل كاملة تحته)، والمتوسطة تتتابع في سطر تحته، والطويلة كل خيار في سطر. لا ينكسر خيار بين سطرين
+  const cg = (L, f, lead) => { const w = Math.max(...L.map(c => String(c).length)), k = w > 44 ? 'cg1' : lead && w <= 16 ? 'cgi' : 'cgf'; return `<div class="cg ${k}">${L.map(f).join('')}</div>`; };
   const item = (it, no, b) => {
     const img = it.img ? `<img class="pim" src="${esc(imgSrc(it.img))}" alt="">` : '';
+    if (C) {
+      const n = `<span class="no">${no}-</span>`;
+      if (it.ty === 'mc') return `<div class="it">${n}${T(it.t)}${b}${img}${cg(it.ch, (c, i) => `<span class="co${ans && i === it.c ? ' ok' : ''}"><i>${AB[i]}</i><bdi>${esc(c)}</bdi></span>`, 1)}</div>`;
+      if (it.ty === 'tf') return `<div class="it tfi">${n}<span class="tx">${T(it.t)}${b}${img}</span><span class="tfb${ans ? ' ok' : ''}">${ans ? (it.c === 0 ? 'صح' : 'خطأ') : ''}</span></div>`;
+      if (it.ty === 'fill') {
+        const k = (it.t.match(FILL_RE) || []).length, one = ans && it.a && k === 1, h = T(it.t).replace(FILL_RE, () => one ? `<b class="ok"><bdi>${T(it.a)}</bdi></b>` : '<span class="bl"></span>');
+        return `<div class="it">${n}${h}${k ? '' : ' <span class="bl"></span>'}${b}</div>${one ? '' : A(it)}`;
+      }
+      return `<div class="it">${n}${T(it.t)}${b}</div>${A(it)}`;
+    }
     if (it.ty === 'mc') return `<div class="it">${no}- ${T(it.t)} ( ${it.ch.map((c, i) => ans && i === it.c ? `<b class="ok"><bdi>${esc(c)}</bdi></b>` : `<bdi>${esc(c)}</bdi>`).join(' ، ')} )${b}${img}</div>`;
     if (it.ty === 'tf') return `<div class="it">${no}- ${T(it.t)} ${ans ? `<b class="ok">( ${it.c === 0 ? 'صح' : 'خطأ'} )</b>` : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}${b}${img}</div>`;
     if (it.ty === 'fill') {
@@ -5319,10 +5339,16 @@ function ppDoc(d, p, fi, ans, ed, dz, mode) {
     if (x.type === 'fill') return `<div class="hd">${lead}${esc(H.fill)}${some ? ` <u>ل${arN(x.k)} فقط</u>` : ''}:${mkS}</div>${body}`;
     if (x.type === 'match') {
       const AB = 'أبجدهوزحطيكلمن', o = ppMatchOrd(L, fi), at = o.map((j, r) => [j, r]).reduce((m, [j, r]) => (m[j] = r, m), {});
+      if (C) {
+        // الشكل المرتب: عمود أوسط فيه مربع يكتب فيه الطالب الحرف (أو الحرف الصحيح في ورقة الأجوبة)
+        const bx = sh || ans, rows = L.map((it, r) => `<tr><td><span class="no">${r + 1}-</span><bdi>${T(it.t)}</bdi>${sw(qi, xi, r)}</td>${bx ? `<td class="bx"><span class="mtb${ans ? ' ok' : ''}">${ans ? AB[at[r]] || '' : ''}</span></td>` : ''}<td><span class="no">${AB[r] || ''}-</span><bdi>${T(L[o[r]].a || '')}</bdi></td></tr>`).join('');
+        return `<div class="hd">${lead}${esc(H.match)}:${mkS}</div><table class="mtt mtc"><tr><th>العمود (أ)</th>${bx ? '<th class="bx">الحرف</th>' : ''}<th>العمود (ب)</th></tr>${rows}</table>`;
+      }
       const rows = L.map((it, r) => `<tr><td>${r + 1}- ${T(it.t)}${sh ? ' <span class="mtb">(&nbsp;&nbsp;&nbsp;&nbsp;)</span>' : ''}${ans ? ` <b class="ok">← ${AB[at[r]] || ''}</b>` : ''}${sw(qi, xi, r)}</td><td>${AB[r] || ''}- ${T(L[o[r]].a || '')}</td></tr>`).join('');
       return `<div class="hd">${lead}${esc(H.match)}:${mkS}</div><table class="mtt"><tr><th>العمود (أ)</th><th>العمود (ب)</th></tr>${rows}</table>`;
     }
     if (sh && x.type === 'def' && !some) return `<div class="hd">${lead}${esc(H.def)}:${mkS}</div>` + L.map((it, i) => item(it, i + 1, sw(qi, xi, i)) + wl(W)).join('');
+    if (x.type === 'def' && C && !ans) return `<div class="hd">${lead}${dzSome(H.def, some, only)}:${mkS}</div><div class="it dfi">${cg(L.map(i => i.t), (t, i) => `<span class="co"><i>${i + 1}</i><bdi>${esc(t)}</bdi>${sw(qi, xi, i)}</span>`)}</div>${slots}`;
     if (x.type === 'def') return `<div class="hd">${lead}${dzSome(H.def, some, only)}:${mkS}</div>` + (ans ? body : `<div class="it">${L.map((it, i) => `<span class="df">&rlm;${i + 1}- &rlm;<bdi>${esc(it.t)}</bdi>&rlm;${sw(qi, xi, i)}</span>`).join(' &nbsp; ')}</div>${slots}`);
     if (L.length === 1) return `<div class="hd">${lead}${T(L[0].t)}${sw(qi, xi, 0)}${mkS}</div>${A(L[0])}${wl(W)}`;
     return `<div class="hd">${lead}${dzSome(H.ess, some, only)}:${mkS}</div>${some || !sh ? body + slots : L.map((it, i) => item(it, i + 1, sw(qi, xi, i)) + wl(WL[it.ty] || 3)).join('')}`;
@@ -5400,7 +5426,7 @@ const dzHdOf = z => { const H = Object.assign({}, DZ_HD); Object.keys(z.hd || {}
 /* «أجب عن ما يأتي» مع «اثنين فقط» تصبح «أجب عن اثنين فقط مما يأتي» */
 const dzSome = (t, some, only) => { const e = esc(t); return !some ? e : / ما يأتي/.test(e) ? e.replace(/ ما يأتي/, only + ' مما يأتي') : e + only; };
 /* الصفحة كاملة بإطارها ولون قالبها: للمعاينة والطباعة والمصغّرات */
-function ppPage(d, p, fi, ans, ed, dz, mode, cls) { dz = dz || dzOf(d, p); return `<div class="print-doc paper ${dzCls(dz)}${mode === 'dz' ? ' dzE' : ''}${cls ? ' ' + cls : ''}" data-dz="${esc(dz.id || '')}" style="${dzSty(dz)}">${ppDoc(d, p, fi, ans, ed, dz, mode)}</div>`; }
+function ppPage(d, p, fi, ans, ed, dz, mode, cls) { dz = dz || dzOf(d, p); return `<div class="print-doc paper ${dzCls(dz)}${p && p.ql === 'c' ? ' ql-c' : ''}${mode === 'dz' ? ' dzE' : ''}${cls ? ' ' + cls : ''}" data-dz="${esc(dz.id || '')}" style="${dzSty(dz)}">${ppDoc(d, p, fi, ans, ed, dz, mode)}</div>`; }
 /* رأس الورقة وتذييلها من أسطر القالب. E = المحرر: كل سطر قابل للسحب، والمناطق الفارغة ظاهرة */
 function dzParts(d, p, f, ans, sh, dz, E, note, total) {
   const V = { 'المدرسة': esc(d.schoolName || PRINT_INFO.school), 'المادة': 'الحاسوب', 'الصف': esc(p.stage), 'العنوان': (ans ? 'الأجوبة النموذجية — ' : '') + esc(p.title), 'السنة': esc(p.year), 'الوقت': esc(p.time), 'النموذج': esc(f.name || ''), 'التاريخ': '&nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;', 'الملاحظة': note, 'الاسم': '...................................................', 'الشعبة': '............', 'فراغ': '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)', 'الدرجة': total, 'المدرس': esc((state.teacher || {}).name || PRINT_INFO.teacher), 'المدير': esc(d.principalName || PRINT_INFO.principal) };
@@ -5435,7 +5461,7 @@ const dzCur = src => { const d = DB.load(); return src === 'paper' ? dzOf(d, (d.
 /* معرض القوالب: صور مصغّرة على جانب، والمعاينة الحقيقية للورقة على الجانب الآخر. src = 'paper' للورقة المفتوحة، 'new' لشاشة نموذج جديد، 'def' للقالب المعتمد */
 function dzPvPaper(d, src) {
   if (src === 'paper') { const p = (d.papers || []).find(x => x.id === state.paperId); if (p) return [p, Math.min(state.paperF || 0, p.forms.length - 1)]; }
-  const S = dzSample(); if (src === 'new' && state.pp) Object.assign(S, { kind: state.pp.kind, title: ppTitle(state.pp), time: state.pp.time, sheet: state.pp.kind === 'm1' || state.pp.kind === 'm2' }); return [S, 0];
+  const S = dzSample(); S.ql = ppQlDef(d); if (src === 'new' && state.pp) Object.assign(S, { kind: state.pp.kind, title: ppTitle(state.pp), time: state.pp.time, sheet: state.pp.kind === 'm1' || state.pp.kind === 'm2' }); return [S, 0];
 }
 function dzPick(src, sel) { const d = DB.load(); state.dzG = { src, sel: sel && dzGet(d, sel) ? sel : dzCur(src).id }; state.dz = null; closeModal(); setSection('paperDz'); window.scrollTo(0, 0); }
 /* تبويب «تصميم الورقة»: لوحة القوالب على جانب، والورقة كاملة ثابتة على الجانب الآخر بلا تمرير */
@@ -5727,6 +5753,7 @@ function ppWork(d, p) {
   const tools = `<section class="pp-tcol card cut-sm"><button class="pp-tb pp-papers" onclick="ppSideTog()">${ico('folder')}<span>أوراقي</span><span class="badge badge-gray">${all.length}</span></button><div class="pp-ttl"><b>${esc(PK_KIND[p.kind] || p.title)}</b><small>${esc(p.stage || '')}${p.p1 || p.p2 ? ` · ${pgTxt(p.p1 || 1, p.p2)}` : ''} · ${esc(p.forms[f].name || 'نموذج واحد')}</small></div>
       <div class="gb-seg pp-seg2" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">${ico('fileText')} الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">${ico('checkSquare')} الأجوبة</button></div>
       <div class="gb-seg pp-seg2" role="group" aria-label="مكان الجواب"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
+      <div class="gb-seg pp-seg2" role="group" aria-label="شكل الأسئلة"><button class="${p.ql === 'c' ? 'on' : ''}" onclick="ppQl(true)" title="كل خيار بحرفه، مربع لصح وخطأ، وخط لكل فراغ">أسئلة مرتبة</button><button class="${p.ql === 'c' ? '' : 'on'}" onclick="ppQl(false)" title="الشكل القديم: الخيارات بين قوسين في السطر">مضغوطة</button></div>
       <div class="pp-tg">${tb('printer', 'طباعة', "state.paperAll=false;printTemplate('paper','')", 'pri')}${tb('printer', 'الكل مع الأجوبة', "state.paperAll=true;printTemplate('paper','')")}${tb('download', 'Word', 'ppWord()')}</div>
       <div class="pp-tg">${tb('palette', 'القالب: ' + dzOf(d, p).name, "dzPick('paper')")}${tb('edit', 'تعديل الأسطر', "dzEdit('','paper')")}${tb('refresh', 'توليد كل النماذج', 'ppRegen()')}</div>
       <p class="hint" style="margin:6px 0 0">اضغط ⟳ بجانب أي سؤال في الورقة لتبديله.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
@@ -5776,6 +5803,8 @@ function ppFitPv() { dzFit($('#pp-stage'), $('#pp-pvw'), 0); }
 const ppSideOff = () => { try { const v = localStorage.getItem('ct_ppside'); return v === null ? innerWidth < 1500 : v === '1'; } catch (e) { return false; } };
 function ppSideTog() { const on = !ppSideOff(); try { localStorage.setItem('ct_ppside', on ? '1' : '0'); } catch (e) {} const r = $('#ppws'); if (r) r.classList.toggle('noside', on); setTimeout(() => dispatchEvent(new Event('resize')), 30); }
 window.addEventListener('resize', () => { ppFitPv(); if (state.dz) dzPv(); dzStageFit(); });
+/* شكل الأسئلة لهذه الورقة، ويصبح اختيار الأوراق الجديدة أيضاً */
+function ppQl(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || (p.ql === 'c') === v) return; p.ql = v ? 'c' : ''; d.paperQl = v ? '' : 'old'; DB.save(d); render(); }
 function ppSheet(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.sheet === v) return; p.sheet = v; DB.save(d); render(); }
 /* أسئلة أخرى بنفس الإعداد. الورقة السابقة تنتقل إلى المحذوفة ويمكن استرجاعها */
 function ppRegen() {
@@ -5857,6 +5886,12 @@ function ppWord() {
   const inl = (n, f) => [...n.childNodes].map(c => {
     if (c.nodeType === 3) return run(c.nodeValue.replace(/\n/g, ' '), f);
     if (c.nodeType !== 1) return ''; if (c.tagName === 'BR') return '<w:r><w:br/></w:r>';
+    // الشكل المرتب: الخيارات في سطر تحت السؤال، ومربع صح وخطأ وخط الفراغ نصاً
+    if (c.classList.contains('cg')) return (c.parentNode.classList.contains('dfi') ? '' : '<w:r><w:br/></w:r>') + [...c.children].map((e, i) => (i ? run('        ', f) : '') + inl(e, f)).join('');
+    if (c.tagName === 'I' && c.parentNode.classList.contains('co')) return run(c.textContent + ') ', Object.assign({}, f, { b: 1 }));
+    if (c.classList.contains('tfb')) return run(`   ( ${c.textContent || '          '} )`, c.textContent ? Object.assign({}, f, { b: 1, c: '047857' }) : f);
+    if (c.classList.contains('bl')) return run(' ..................... ', f);
+    if (c.classList.contains('no')) return run(c.textContent + ' ', f);
     const g = Object.assign({}, f); if (c.tagName === 'B') g.b = 1; if (c.tagName === 'U') g.u = 1; if (c.classList.contains('ok')) { g.c = '047857'; g.u = 1; } if (c.classList.contains('noan')) g.c = 'CC0000';
     return (c.classList.contains('mk') ? '<w:r><w:tab/></w:r>' : '') + inl(c, g);
   }).join('');
@@ -5866,7 +5901,7 @@ function ppWord() {
   let body = [...h.querySelectorAll('.pt>.ln')].map(e => P(e, { j: J(e) || 'center' })).join('') + (td.length ? `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="10400" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${td.map((t, i) => `<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/></w:tcPr>${P(t, { j: ['start', 'center', 'end'][i] })}</w:tc>`).join('')}</w:tr></w:tbl>` : '')
     + [...h.querySelectorAll('.pm')].map(e => P(e, { bf: 80, af: 80, j: J(e) || 'start' }, { b: 1 })).join('') + dzWordTbl(h.querySelector('.pmt'), P)
     + (h.querySelector('.pn') ? P(h.querySelector('.pn'), { sh: 1, j: 'center', af: 100, bd: 'single' }, { b: 1 }) : '');
-  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; if (c.contains('wl')) { body += [...e.children].map((_, k, A) => `<w:p><w:pPr>${last && k === A.length - 1 ? '<w:pBdr><w:bottom w:val="dashed" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>' : ''}<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs><w:bidi/><w:spacing w:before="100" w:after="0"/><w:ind w:start="250"/></w:pPr><w:r><w:tab/></w:r></w:p>`).join(''); return; } body += P(e, { kn: c.contains('hd') && !last, tab: c.contains('hd'), ld: c.contains('sl'), bf: c.contains('hd') ? 60 : c.contains('sl') ? 80 : 0, in: c.contains('an') ? 500 : c.contains('it') || c.contains('sl') ? 250 : 0, bd: last ? 'dashed' : '', af: last ? 60 : 0 }, { b: c.contains('hd') || c.contains('sl') }); }); });
+  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; if (e.tagName === 'TABLE') { body += dzWordTbl(e, P); return; } if (c.contains('wl')) { body += [...e.children].map((_, k, A) => `<w:p><w:pPr>${last && k === A.length - 1 ? '<w:pBdr><w:bottom w:val="dashed" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>' : ''}<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs><w:bidi/><w:spacing w:before="100" w:after="0"/><w:ind w:start="250"/></w:pPr><w:r><w:tab/></w:r></w:p>`).join(''); return; } body += P(e, { kn: c.contains('hd') && !last, tab: c.contains('hd'), ld: c.contains('sl'), bf: c.contains('hd') ? 60 : c.contains('sl') ? 80 : 0, in: c.contains('an') ? 500 : c.contains('it') || c.contains('sl') ? 250 : 0, bd: last ? 'dashed' : '', af: last ? 60 : 0 }, { b: c.contains('hd') || c.contains('sl') }); }); });
   body += [...h.querySelectorAll('.pe>.ln')].map(e => P(e, { j: J(e) || 'center', bf: 100 }, { b: 1 })).join('') + (h.querySelector('.pf') ? P(h.querySelector('.pf'), { j: 'end', bf: 120 }, { b: 1 }) : '');
   const bd = s => `<w:${s} w:val="single" w:sz="12" w:space="6" w:color="000000"/>`, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/';
   const doc = `${H}<w:document xmlns:w="${NS}wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="700" w:right="750" w:bottom="700" w:left="750" w:header="300" w:footer="300" w:gutter="0"/><w:pgBorders w:offsetFrom="text">${['top', 'left', 'bottom', 'right'].map(bd).join('')}</w:pgBorders><w:bidi/></w:sectPr></w:body></w:document>`;
