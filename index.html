@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.10">
+<meta name="build" content="2027-01-01.11">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -458,6 +458,7 @@ html:has(#modal-root){overflow:hidden}html:has(#modal-root) body{overflow:hidden
 .bk-pg:hover:not(:disabled){border-color:var(--acc);background:rgba(14,107,91,.06)}
 .bk-pg.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .bk-pg.z{opacity:.38;cursor:default;background:var(--surface2)}.bk-pg.z small{color:var(--muted)}
+.pg-ty{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.pg-ty button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface);cursor:pointer;color:var(--txt);font:inherit}.pg-ty button:hover{border-color:var(--acc);background:rgba(14,107,91,.06)}.pg-ty b{font-size:1rem}.pg-ty small{font-size:.75rem;color:var(--muted)}
 .bk-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}.bk-btns{display:flex;gap:6px;flex-wrap:wrap}
 @media (max-width:640px){.qb-find .qb-bk{padding:0 10px}.bk-modal .bk-grid.pk-list{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;padding:6px}.bk-pg{min-height:56px}}.qb-un{margin:20px 2px 10px;font-size:1.08rem}
 .qb-ch{padding:14px 16px;margin-bottom:12px}.qb-ch h4{margin:0 0 6px;font-size:1.02rem;color:var(--indigo)}
@@ -2725,18 +2726,34 @@ function qbPages() {
   const d = DB.load(), k = qbStage(d), { m, none } = qbPgMap(d, k), [lo, hi] = qbPgRange(d, k, m), cur = +state.qPg || 0;
   if (hi < lo) { toast('لا توجد أسئلة بأرقام صفحات في هذا الصف', 'info'); return; }
   const full = Object.keys(m).length, tot = Object.values(m).reduce((a, b) => a + b, 0), T = [];
-  for (let p = lo; p <= hi; p++) { const n = m[p] || 0, L = qbPgLes(d, k, p); T.push(`<button type="button" class="bk-pg${n ? '' : ' z'}${p === cur ? ' on' : ''}" ${n ? `onclick="qbPgGo(${p})"` : 'disabled'} title="${esc(L.length ? L.join('، ') : 'صفحة ' + p)}"><b>${p}</b><small>${n ? n + ' سؤال' : '—'}</small></button>`); }
+  for (let p = lo; p <= hi; p++) { const n = m[p] || 0, L = qbPgLes(d, k, p); T.push(`<button type="button" class="bk-pg${n ? '' : ' z'}${p === cur ? ' on' : ''}" onclick="qbPgGo(${p})" title="${esc(L.length ? L.join('، ') : 'صفحة ' + p)}${n ? '' : ' (لا أسئلة بعد، افتحها لتضيف)'}"><b>${p}</b><small>${n ? n + ' سؤال' : '—'}</small></button>`); }
   openModal(`<div class="modal pk-modal bk-modal"><div class="modal-head"><h3>${ico('book')} صفحات كتاب ${k === '_' ? 'الأسئلة بلا صف' : `الصف ال${esc(k)}`}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
-    <div class="modal-body"><p class="sub" style="margin:0 0 10px">من صفحة ${lo} إلى ${hi}. اختر صفحة لترى الأسئلة المستخرجة منها: ${tot} سؤالاً في ${full} صفحة${none ? `، و${none} بلا رقم صفحة` : ''}. الصفحات الباهتة ليس فيها أسئلة.</p>
+    <div class="modal-body"><p class="sub" style="margin:0 0 10px">من صفحة ${lo} إلى ${hi}. اختر صفحة لترى الأسئلة المستخرجة منها: ${tot} سؤالاً في ${full} صفحة${none ? `، و${none} بلا رقم صفحة` : ''}. الصفحات الباهتة ليس فيها أسئلة بعد، وتقدر تفتحها وتضيف لها.</p>
     <div class="bk-grid pk-list">${T.join('')}</div></div>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إغلاق</button></div></div>`);
   setTimeout(() => { const e = document.querySelector('.bk-pg.on') || document.querySelector('.bk-pg:not(.z)'); if (e) e.scrollIntoView({ block: 'center' }); }, 30);
 }
 function qbPgGo(p) { closeModal(); qbGo({ qStage: qbStage(DB.load()), qPg: p }); }
+/* إضافة سؤال لصفحة مفتوحة: اختر النوع، فتُفتح نافذة السؤال والصف والدرس والصفحة معبأة */
+function qbPgGrp(d, k, p) {
+  const L = qgAll(d).filter(x => (x.key || '_') === k), ids = new Set(L.map(x => x.id)), R = L.find(x => { const g = qGroups(d).find(y => y.id === x.id); return g && g.p1 && p >= g.p1 && p <= (g.p2 || g.p1); });
+  if (R) return R.id;
+  const Q = qbOf(d, k).filter(q => q.group && ids.has(q.group) && +q.pg > 0); if (!Q.length) return '';
+  const c = {}; Q.filter(q => +q.pg === p).forEach(q => { c[q.group] = (c[q.group] || 0) + 1; }); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; if (top) return top;
+  return Q.reduce((b, q) => Math.abs(+q.pg - p) < Math.abs(+b.pg - p) || (Math.abs(+q.pg - p) === Math.abs(+b.pg - p) && +q.pg < +b.pg) ? q : b).group;
+}
+function qbPgAddPick(p) {
+  const d = DB.load(), k = qbStage(d), c = {}; qbOf(d, k).filter(q => +q.pg === p).forEach(q => { const y = qbTy(q); c[y] = (c[y] || 0) + 1; });
+  openModal(`<div class="modal pk-modal"><div class="modal-head"><h3>${ico('plus')} سؤال جديد لصفحة ${p}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="modal-body"><p class="sub" style="margin:0 0 10px">اختر نوع السؤال. الصف والدرس ورقم الصفحة يتعبون وحدهم، وتقدر تغيّرهم.</p>
+    <div class="pg-ty">${QF_T.map(([y, l]) => `<button type="button" onclick="qbPgAdd(${p},'${y}')"><b>${l}</b><small>${c[y] ? c[y] + ' في الصفحة' : 'لا يوجد'}</small></button>`).join('')}</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
+}
+function qbPgAdd(p, t) { const d = DB.load(), k = qbStage(d); closeModal(); qfOpen('', t, { stage: k === '_' ? '' : k, group: qbPgGrp(d, k, p), pg: String(p) }); }
 /* التنقل بين الصفحات التي فيها أسئلة، واسم الدرس */
 function qbPgNav(d, k, P) {
   const { m } = qbPgMap(d, k), A = Object.keys(m).map(Number).sort((a, b) => a - b), prev = A.filter(p => p < P).pop(), next = A.find(p => p > P), L = qbPgLes(d, k, P);
-  return `<div class="bk-nav">${L.length ? `<span class="text-muted">${esc(L.join('، '))}</span>` : ''}<span class="bk-btns"><button class="btn btn-sm btn-ghost" ${next ? `onclick="qbPgGo(${next})"` : 'disabled'} title="الصفحة التالية التي فيها أسئلة">${next ? `صفحة ${next}` : 'لا صفحة بعدها'} ‹</button><button class="btn btn-sm btn-secondary" onclick="qbPages()">${ico('book')} كل الصفحات</button><button class="btn btn-sm btn-ghost" ${prev ? `onclick="qbPgGo(${prev})"` : 'disabled'} title="الصفحة السابقة التي فيها أسئلة">› ${prev ? `صفحة ${prev}` : 'لا صفحة قبلها'}</button></span></div>`;
+  return `<div class="bk-nav">${L.length ? `<span class="text-muted">${esc(L.join('، '))}</span>` : ''}<span class="bk-btns"><button class="btn btn-sm btn-primary" onclick="qbPgAddPick(${P})">${ico('plus')} إضافة سؤال لهذه الصفحة</button><button class="btn btn-sm btn-ghost" ${next ? `onclick="qbPgGo(${next})"` : 'disabled'} title="الصفحة التالية التي فيها أسئلة">${next ? `صفحة ${next}` : 'لا صفحة بعدها'} ‹</button><button class="btn btn-sm btn-secondary" onclick="qbPages()">${ico('book')} كل الصفحات</button><button class="btn btn-sm btn-ghost" ${prev ? `onclick="qbPgGo(${prev})"` : 'disabled'} title="الصفحة السابقة التي فيها أسئلة">› ${prev ? `صفحة ${prev}` : 'لا صفحة قبلها'}</button></span></div>`;
 }
 /* شاشة الأسئلة */
 function qbList(d) {
@@ -2753,17 +2770,18 @@ function qbList(d) {
       <div class="row wrap" style="gap:6px">${x ? `<button class="icon-btn edit" title="تعديل اسم الدرس وصفحاته" aria-label="تعديل اسم الدرس وصفحاته" onclick="openQGroupModal('${x.id}')">${ico('edit')}</button><button class="icon-btn del" title="حذف المجموعة (الأسئلة تبقى)" aria-label="حذف المجموعة (الأسئلة تبقى)" onclick="delQGroup('${x.id}')">${ico('trash')}</button>` : ''}<button class="btn btn-sm btn-secondary" onclick="state.qPick=!state.qPick;state.qSel=[];qbDraw()">${state.qPick ? 'إلغاء التحديد' : 'تحديد للنقل أو الحذف'}</button><button class="btn btn-sm btn-primary" onclick="qbGo({qStage:'${k}'})">رجوع إلى الدروس</button></div></div>
     <div class="qb-ty" role="group" aria-label="نوع السؤال">${chip('', 'الكل', B.length)}${Object.keys(QT).filter(y => c[y]).map(y => chip(y, QT[y], c[y])).join('')}</div>
     ${state.qPick ? `<div class="row wrap qb-sel"><label class="row" style="gap:6px;margin:0"><input type="checkbox" style="width:auto" ${L.length && sel.size === L.length ? 'checked' : ''} onchange="state.qSel=this.checked?qInView(DB.load()).map(q=>q.id):[];qbDraw()"> الكل</label><b id="qb-n">${sel.size} محدد</b><select id="q-move" aria-label="نقل إلى درس"><option value="">نقل إلى…</option>${qgOpts(d, '')}<option value="_none">بدون مجموعة</option><option value="_new">+ مجموعة جديدة</option></select><button class="btn btn-sm btn-primary" onclick="moveQSel()">نقل</button><button class="btn btn-sm btn-danger" onclick="delQSel()">${ico('trash')} حذف المحدد</button></div>` : ''}</div>
-  ${L.length ? L.slice(0, max).map(item).join('') : `<div class="card empty cut"><h3>لا توجد أسئلة هنا</h3></div>`}
+  ${L.length ? L.slice(0, max).map(item).join('') : `<div class="card empty cut"><h3>لا توجد أسئلة هنا</h3>${P ? `<p class="text-muted">هذه الصفحة ما بيها أسئلة بعد.</p><button class="btn btn-primary" onclick="qbPgAddPick(${P})">${ico('plus')} إضافة سؤال لصفحة ${P}</button>` : ''}</div>`}
   ${L.length > max ? `<button class="btn btn-secondary btn-block" style="margin-top:12px" onclick="state.qMax=${max + 60};qbDraw()">عرض المزيد (بقي ${L.length - max})</button>` : ''}`;
 }
 /* ===== نافذة السؤال: الصف ← الدرس ← الصفحة ← النوع، ثم حقول النوع نفسه ومعاينة كما يُطبع =====
    الاختيارات وصح/خطأ تُحفظ في d.questions (تدخل الاختبارات الإلكترونية)، والباقي في d.wBank. رقم الصفحة والدرس مطلوبان */
 const QF_T = [['mc', 'اختيارات'], ['tf', 'صح وخطأ'], ['def', 'تعريف'], ['list', 'تعداد'], ['exp', 'وضّح'], ['path', 'مسار'], ['func', 'وظيفة'], ['match', 'صل بين'], ['fill', 'فراغات'], ['cmp', 'قارن']];
 const QF_ARR = ' ‏←‏ ', qfSplitPath = a => String(a || '').split(/\s*‏?←‏?\s*/).map(s => s.trim()).filter(Boolean);
-function qfOpen(id, type) {
+function qfOpen(id, type, pre) {
   const d = DB.load(), q = id ? d.questions.find(x => x.id === id) || wOf(d).find(x => x.id === id) : null; if (id && !q) return;
   const last = state.qfLast || {}, g0 = q ? q.group || '' : (state.qfAgain ? last.group : wCurGrp() || last.group) || '', x0 = g0 && qgOne(d, g0);
   const F = state.qf = { id: id || '', obj: q ? !!q.choices : null, type: q ? qbTy(q) : type || last.type || 'mc', stage: x0 ? x0.key : state.qStage && state.qStage !== '_' ? state.qStage : last.stage || qbStages(d)[0] || '', group: g0, pg: q ? q.pg || '' : last.pg || '', text: q ? q.text : '', ans: q && !q.choices ? q.answer || '' : '', ch: q && q.choices && !isTfQ(q) ? q.choices.slice() : ['', '', '', ''], c: q && q.choices && !isTfQ(q) ? q.correct : 0, tf: q && isTfQ(q) ? tfWord(q.choices[q.correct]) : -1, pairs: [['', '']], lines: [''] };
+  if (pre && !q) { Object.assign(F, pre); if (!F.stage) F.stage = qbStages(d)[0] || ''; }
   if (q && F.type === 'match') F.pairs = [[q.text, q.answer || '']];
   if (q && F.type === 'list') F.lines = String(q.answer || '').split('\n').filter(Boolean);
   if (q && F.type === 'path') F.lines = qfSplitPath(q.answer);
