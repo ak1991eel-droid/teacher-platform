@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.2">
+<meta name="build" content="2027-01-01.3">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5820,11 +5820,18 @@ function ppRegen() {
 }
 function ppSwap(q, x, i) {
   const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return;
-  const part = p.forms[state.paperF || 0].qs[q].parts[x], old = part.items[i], pick = ppPicker(d, ppPool(d, p.groups || [], p)); pick.form(); p.forms.forEach((f, fi) => ppItems({ forms: [f] }).forEach(y => { if (y !== old) pick.seed(y, fi === (state.paperF || 0)); })); pick.seed(old, true);
+  // p.sw = الأسئلة التي ظهرت في هذه الورقة ثم بُدّلت: لا تعود حتى تمر كل أسئلة النوع في الصفحات المحددة
+  const part = p.forms[state.paperF || 0].qs[q].parts[x], old = part.items[i], pool = ppPool(d, p.groups || [], p), pick = ppPicker(d, pool); pick.form(); p.forms.forEach((f, fi) => ppItems({ forms: [f] }).forEach(y => { if (y !== old) pick.seed(y, fi === (state.paperF || 0)); })); pick.seed(old, true);
+  const inP = new Set(ppItems(p).map(y => y.id)), cand = pool.filter(y => ppFits(part.type, y.ty) && !inP.has(y.id)), sw = new Set(p.sw || []);
+  if (!cand.length) { toast(p.p1 || p.p2 ? 'لا توجد أسئلة أخرى من هذا النوع في هذه الصفحات' : 'لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return; }
+  let again = false; if (cand.every(y => sw.has(y.id))) { cand.forEach(y => sw.delete(y.id)); again = true; }
+  sw.forEach(id => pick.prev({ id }));
   const c = pick.take(part.type);
   if (!c) { toast('لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return; }
+  sw.add(old.id); p.sw = [...sw].slice(-400);
   part.items[i] = ppSnap(c); DB.save(d);
-  const y = window.scrollY; render(); window.scrollTo(0, y); toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
+  if (again) { const n = cand.length + 1; toast(`مرّت كل أسئلة هذا النوع في هذه الورقة (${n} ${n > 10 ? 'سؤالاً' : 'أسئلة'})، فعادت من البداية`, 'info'); }
+  const y = window.scrollY; render(); window.scrollTo(0, y); if (!again) toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
 }
 function ppPrintDoc(d) {
   const p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return '';
