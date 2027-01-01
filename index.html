@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.6">
+<meta name="build" content="2027-01-01.7">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -804,7 +804,8 @@ label{font-weight:600}
 .subtabs button.on{color:var(--acc);border-bottom-color:var(--acc);font-weight:700}
 .subtabs .svg-ico{width:16px;height:16px}
 .topbar-teacher{background:var(--glass);backdrop-filter:none}
-.topbar-teacher-inner{height:58px}
+.wz-steps .t{display:flex;flex-direction:column;min-width:0;overflow:hidden}.wz-steps b{display:block}
+@media(min-width:641px){.topbar-teacher-inner{height:58px}}
 .search-trigger{border-radius:var(--r-sm)}
 /* لوحة التحكم: اختصارات الأعمال اليومية */
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;margin-bottom:18px}
@@ -849,6 +850,41 @@ label{font-weight:600}
 .wz-step{display:flex;align-items:center;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface);height:42px}
 .wz-step button{width:40px;height:100%;font-size:1.2rem;color:var(--acc)}.wz-step button:disabled{color:var(--muted2)}.wz-step b{min-width:34px;text-align:center;font-size:1.05rem}
 .wz-split{padding:4px 12px;border-inline-start:3px solid var(--acc)}.wz-split small{display:block;color:var(--muted);font-size:.76rem}.wz-split b{font-size:1.02rem}
+/* ===== الهاتف: شريط علوي بسطر واحد، وأزرار النسخة والخروج داخل القائمة ===== */
+.side-acts{display:none}
+@media(max-width:900px){.side-acts{display:flex;flex-direction:column;gap:2px;padding:8px 10px 12px;border-top:1px solid var(--border)}.side-acts .nav-item{min-height:40px;padding:8px 12px;gap:11px;border-radius:8px;color:var(--muted);font-size:.9rem}.side-acts .nav-item.out{color:var(--rose)}.sidebar{display:flex;flex-direction:column}}
+@media(max-width:1000px){.pw-stage{position:relative;top:auto}}
+@media(max-width:640px){
+  .topbar-teacher-inner{flex-wrap:nowrap;height:56px;padding:0 10px;gap:6px}
+  .topbar-teacher-inner>.row:first-child{width:auto;flex:1;min-width:0;gap:8px}
+  .topbar-teacher-inner>.row:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.98rem}
+  .topbar-teacher-inner>.row:last-child{width:auto;flex:none;gap:4px;justify-content:flex-end}
+  .topbar-teacher .top-acts{display:none}
+  .topbar-teacher .icon-btn,.topbar-teacher .search-trigger,.hamburger{width:38px;height:38px}
+  #sync-badge .sb-t{display:none}
+  #sync-badge{padding:4px 8px;font-size:.8rem}
+  .subtabs{margin:-6px -12px 14px;padding:0 8px}
+  .subtabs button{padding:10px 11px;font-size:.86rem}
+  .page-head{gap:10px}
+  .page-head .ttl-row{min-width:0;flex:1}
+  .page-head-ico{width:36px;height:36px}
+  .wz-steps button:not(.on) .t{display:none}
+  .wz-steps button:not(.on){flex:0 0 auto;padding:10px 12px;justify-content:center}
+  .wz-steps button.on{flex:1}
+  .wz-steps small{display:none}
+  .wz-foot{flex-wrap:wrap}.wz-foot .msg{flex-basis:100%;order:-1}.wz-foot .btn-primary{flex:1}
+  .wz-mon .field{flex:1;min-width:130px}.wz-split{flex-basis:100%}
+  .wz-tile{padding:12px}
+  .pw-bar .ttl{flex-basis:100%}
+  .pw-bar .btn{flex:1;justify-content:center;padding:9px 10px}
+  .pw-tabs .sp{display:none}.pw-tabs .seg{width:100%}.pw-tabs .seg button{flex:1}
+  .pl-tbl th:nth-child(3),.pl-tbl td:nth-child(3),.pl-tbl th:nth-child(5),.pl-tbl td:nth-child(5){display:none}
+  .pl-tbl td,.pl-tbl th{padding:10px}
+  .quick{grid-template-columns:1fr 1fr}
+  .dh-acts .btn{flex:1 1 calc(50% - 10px)}
+  .qf-types button{padding:7px 10px;font-size:.84rem}
+  .modal-foot{flex-wrap:wrap}.modal-foot .btn{flex:1}
+}
 /* اختيار لون المنصة */
 .pal-pick{display:flex;gap:10px;flex-wrap:wrap}
 .pal-pick button{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface);font-weight:600}
@@ -1787,6 +1823,7 @@ function viewTeacherApp() {
         <button class="side-fold" onclick="toggleSidebar()" title="طيّ القائمة لتتسع الصفحة" aria-label="طيّ القائمة">${ico('sidebar')}</button>
       </div>
       <nav class="side-nav g2" aria-label="القائمة الرئيسية">${navGroups(d).map((g, i) => `${i === 6 ? '<div class="side-sep"></div>' : ''}<button class="nav-item ${g.s.includes(state.currentSection) ? 'active' : ''}" ${g.s.includes(state.currentSection) ? 'aria-current="page"' : ''} onclick="navGo('${g.k}')"><span class="hex">${ico(g.ic)}</span> <span>${g.l}</span></button>`).join('')}</nav>
+      <div class="side-acts">${appInstalled() ? '' : `<button class="nav-item" onclick="closeSidebar();installApp()"><span class="hex">${ico('monitor')}</span> <span>تثبيت على الجهاز</span></button>`}<button class="nav-item" onclick="closeSidebar();fullBackup()"><span class="hex">${ico('download')}</span> <span>نسخة احتياطية</span></button><button class="nav-item out" onclick="closeSidebar();openLogout()"><span class="hex">${ico('logout')}</span> <span>تسجيل الخروج</span></button></div>
     </aside>
     <div class="scrim" id="scrim" onclick="closeSidebar()"></div>
     <main class="main-area">
@@ -1907,7 +1944,7 @@ function syncUI(st) {
 function syncBadge() {
   if (!SRV.on) return '<span id="sync-badge"></span>';
   const m = { ok: ['badge-emerald', '✓ محفوظ على الخادم'], saving: ['badge-amber', '⏳ جارٍ الحفظ...'], err: ['badge-rose', '⚠ غير محفوظ على الخادم'] }[state.sync || (isDirty() ? 'err' : 'ok')];
-  return `<span id="sync-badge" class="badge ${m[0]}" ${state.sync === 'err' || (!state.sync && isDirty()) ? 'style="cursor:pointer" title="اضغط لإعادة المحاولة" onclick="retrySync()"' : ''}>${m[1]}</span>`;
+  return `<span id="sync-badge" class="badge ${m[0]}" title="${m[1].slice(2)}" ${state.sync === 'err' || (!state.sync && isDirty()) ? 'style="cursor:pointer" onclick="retrySync()"' : ''}>${m[1].slice(0, 1)}<span class="sb-t">${m[1].slice(1)}</span></span>`;
 }
 function retrySync() { if (!SRV.teacher) return openReloginModal(); if (DB.data) DB.saveLocal(); }
 let _retryT = null;
