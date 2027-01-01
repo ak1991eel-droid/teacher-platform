@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.4">
+<meta name="build" content="2027-01-01.5">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -6098,6 +6098,27 @@ function ppS4(d, P, F) {
       <div><label>شكل الأسئلة</label><div class="seg"><button class="${ql ? 'on' : ''}" onclick="ppSet('ql','c')" title="كل خيار بحرفه، ومربع لصح وخطأ، وخط لكل فراغ">مرتبة</button><button class="${ql ? '' : 'on'}" onclick="ppSet('ql','')" title="الخيارات بين قوسين في السطر">مضغوطة</button></div></div></div>
     <div style="margin-top:14px"><label>قالب الورقة</label><div class="row wrap" style="gap:8px"><b style="font-size:.92rem">${esc(dzOf(d, P).name)}</b><button class="btn btn-sm btn-secondary" onclick="dzPick('new')">${ico('palette')} تغيير القالب</button><button class="btn btn-sm btn-ghost" onclick="dzEdit('','new')">${ico('edit')} تعديل أسطر الرأس</button></div></div></div>`;
 }
+/* عمود خيارات الورقة؛ يُرسم وحده بعد تبديل سؤال */
+function ppOpts(d, p, f, a, n, rep, miss) {
+  return `<aside class="pw-opts" aria-label="خيارات الورقة"><h4>${esc(p.forms[f].name || 'هذا النموذج')}</h4>
+    <button class="btn btn-sm btn-secondary" onclick="ppFormRegen(${f})">${ico('refresh')} أسئلة أخرى لهذا النموذج</button><button class="btn btn-sm btn-ghost" onclick="ppFormRen(${f})">${ico('tag')} تغيير الاسم</button>
+    ${n > 1 ? `<div class="row" style="gap:6px"><button class="btn btn-sm btn-ghost" ${f ? '' : 'disabled'} onclick="ppFormMv(${f},-1)">${ico('chevUp')} تقديم</button><button class="btn btn-sm btn-ghost" ${f < n - 1 ? '' : 'disabled'} onclick="ppFormMv(${f},1)">${ico('chevDown')} تأخير</button></div><button class="btn btn-sm btn-ghost" style="color:var(--rose)" onclick="ppFormDel(${f})">${ico('trash')} حذف النموذج</button>` : ''}
+    <h4>مكان الجواب</h4><div class="seg"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
+    <h4>شكل الأسئلة</h4><div class="seg"><button class="${p.ql === 'c' ? 'on' : ''}" onclick="ppQl(true)">مرتبة</button><button class="${p.ql === 'c' ? '' : 'on'}" onclick="ppQl(false)">مضغوطة</button></div>
+    <h4>القالب</h4><button class="btn btn-sm btn-secondary" onclick="dzPick('paper')">${ico('palette')} ${esc(dzOf(d, p).name)}</button><button class="btn btn-sm btn-ghost" onclick="dzEdit('','paper')">${ico('edit')} تعديل أسطر الرأس</button>
+    <h4>كل النماذج</h4><button class="btn btn-sm btn-ghost" onclick="ppRegen()">${ico('refresh')} توليد كل النماذج من جديد</button>
+    <p class="hint">لتبديل سؤال اضغط ⟳ بجانبه في الورقة. النسخة السابقة تبقى في المحذوفة.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
+    ${n > 1 ? `<p class="hint">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</aside>`;
+}
+/* تبديل سؤال: تُرسم الورقة وعمود الخيارات في مكانهما فقط، بلا إعادة رسم الصفحة كلها، فلا تومض الورقة ولا يتغير موضعها */
+function ppPaperRedraw() {
+  const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId), b = $('#pp-pvw .dzs-pb'), o = $('.pw-opts');
+  if (!p || !b || state.view !== 'teacher' || state.currentSection !== 'papers') return render();
+  const n = p.forms.length, f = Math.min(state.paperF || 0, n - 1), a = !!state.paperAns;
+  b.innerHTML = ppPage(d, p, f, a, true, null, '', 'pv');
+  if (o) o.outerHTML = ppOpts(d, p, f, a, n, n > 1 ? ppRep(p) : 0, ppItems({ forms: [p.forms[f]] }).filter(i => i.ty !== 'mc' && i.ty !== 'tf' && !i.a).length);
+  ppFitPv();
+}
 /* لوحة الورقة: شريط علوي، النماذج كتبويبات، الورقة كبيرة، والخيارات في عمود جانبي واحد */
 function ppWork(d, p) {
   state.paperId = p.id; const n = p.forms.length, f = Math.min(state.paperF || 0, n - 1), a = !!state.paperAns;
@@ -6108,15 +6129,7 @@ function ppWork(d, p) {
     <button class="btn btn-primary" onclick="state.paperAll=false;printTemplate('paper','')">${ico('printer')} طباعة</button><button class="btn btn-secondary" onclick="state.paperAll=true;printTemplate('paper','')">${ico('printer')} الكل مع الأجوبة</button><button class="btn btn-secondary" onclick="ppWord()">${ico('download')} Word</button><button class="icon-btn del" title="حذف الورقة" aria-label="حذف الورقة" onclick="ppDel('${p.id}')">${ico('trash')}</button></div>`;
   const tabs = `<div class="pw-tabs" role="tablist" aria-label="النماذج">${p.forms.map((x, i) => `<button role="tab" aria-selected="${i === f}" class="tb ${i === f ? 'on' : ''}" onclick="state.paperF=${i};render()">${esc(x.name || 'النموذج')}</button>`).join('')}${n < 10 ? `<button class="tb" onclick="ppFormAdd()">${ico('plus')} نموذج</button>` : ''}<span class="sp"></span>
     <div class="seg" role="group" aria-label="العرض"><button class="${a ? '' : 'on'}" onclick="state.paperAns=false;render()">ورقة الأسئلة</button><button class="${a ? 'on' : ''}" onclick="state.paperAns=true;render()">الأجوبة</button></div></div>`;
-  const opts = `<aside class="pw-opts" aria-label="خيارات الورقة"><h4>${esc(p.forms[f].name || 'هذا النموذج')}</h4>
-    <button class="btn btn-sm btn-secondary" onclick="ppFormRegen(${f})">${ico('refresh')} أسئلة أخرى لهذا النموذج</button><button class="btn btn-sm btn-ghost" onclick="ppFormRen(${f})">${ico('tag')} تغيير الاسم</button>
-    ${n > 1 ? `<div class="row" style="gap:6px"><button class="btn btn-sm btn-ghost" ${f ? '' : 'disabled'} onclick="ppFormMv(${f},-1)">${ico('chevUp')} تقديم</button><button class="btn btn-sm btn-ghost" ${f < n - 1 ? '' : 'disabled'} onclick="ppFormMv(${f},1)">${ico('chevDown')} تأخير</button></div><button class="btn btn-sm btn-ghost" style="color:var(--rose)" onclick="ppFormDel(${f})">${ico('trash')} حذف النموذج</button>` : ''}
-    <h4>مكان الجواب</h4><div class="seg"><button class="${p.sheet ? 'on' : ''}" onclick="ppSheet(true)">على الورقة</button><button class="${p.sheet ? '' : 'on'}" onclick="ppSheet(false)">في الدفتر</button></div>
-    <h4>شكل الأسئلة</h4><div class="seg"><button class="${p.ql === 'c' ? 'on' : ''}" onclick="ppQl(true)">مرتبة</button><button class="${p.ql === 'c' ? '' : 'on'}" onclick="ppQl(false)">مضغوطة</button></div>
-    <h4>القالب</h4><button class="btn btn-sm btn-secondary" onclick="dzPick('paper')">${ico('palette')} ${esc(dzOf(d, p).name)}</button><button class="btn btn-sm btn-ghost" onclick="dzEdit('','paper')">${ico('edit')} تعديل أسطر الرأس</button>
-    <h4>كل النماذج</h4><button class="btn btn-sm btn-ghost" onclick="ppRegen()">${ico('refresh')} توليد كل النماذج من جديد</button>
-    <p class="hint">لتبديل سؤال اضغط ⟳ بجانبه في الورقة. النسخة السابقة تبقى في المحذوفة.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
-    ${n > 1 ? `<p class="hint">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</aside>`;
+  const opts = ppOpts(d, p, f, a, n, rep, miss);
   const main = `<section class="pw-stage" id="pp-stage" aria-label="الورقة"><div class="pp-pvw" id="pp-pvw"><div class="dzs-pb">${ppPage(d, p, f, a, true, null, '', 'pv')}</div></div>${pvBar()}</section>`;
   return `<div class="pw">${bar}${tabs}<div class="pw-body">${main}${opts}</div></div>`;
 }
@@ -6219,7 +6232,7 @@ function ppSwap(q, x, i) {
   sw.add(old.id); p.sw = [...sw].slice(-400);
   part.items[i] = ppSnap(c); DB.save(d);
   if (again) { const n = cand.length + 1; toast(`مرّت كل أسئلة هذا النوع في هذه الورقة (${n} ${n > 10 ? 'سؤالاً' : 'أسئلة'})، فعادت من البداية`, 'info'); }
-  const y = window.scrollY; render(); window.scrollTo(0, y); if (!again) toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
+  ppPaperRedraw(); if (!again) toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
 }
 function ppPrintDoc(d) {
   const p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return '';
