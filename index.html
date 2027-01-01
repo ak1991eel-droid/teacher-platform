@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.12">
+<meta name="build" content="2027-01-01.13">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5713,7 +5713,7 @@ function ppFit(d, P, div = 1) {
     if (t !== was) { notes.push(`${PT[t]} بدل ${PT[was]}`); const z = size(t); x.type = t; x.n = Math.min(z[0], h); x.k = Math.min(z[1], h); use(t, x.n); } else take(x);
   });
   // فرع الفراغات الذي عُوِّض بنوع الفرع المجاور يُدمج معه
-  qs.forEach(q => { for (let i = q.length - 1; i > 0; i--) { const a = q[i - 1], b = q[i]; if (a.n && b.n && a.type === b.type && (a.type === 'tf' || a.type === 'mc')) { a.n += b.n; a.k += b.k; a.marks += b.marks; if (b.pick) a.pick = (a.pick || []).concat(b.pick); q.splice(i, 1); } } });
+  qs.forEach(q => { for (let i = q.length - 1; i > 0; i--) { const a = q[i - 1], b = q[i]; if (a.n && b.n && a.type === b.type && (a.type === 'tf' || a.type === 'mc')) { a.n += b.n; a.k += b.k; a.marks += b.marks; if (b.pick) a.pick = (a.pick || []).concat(b.pick); if (a.fp || b.fp) a.fp = Array.from({ length: Math.max((a.fp || []).length, (b.fp || []).length) }, (_, f) => ((a.fp || [])[f] || []).concat((b.fp || [])[f] || [])); q.splice(i, 1); } } });
   let Q = qs.map(q => { const m = ppMarks(q), k = q.filter(x => x.n > 0); if (k.length && k.length < q.length) k[k.length - 1].marks += m - ppMarks(k); k.forEach(x => { delete x.ok; }); return k; }).filter(q => q.length);
   let ans = Math.min(P.ans, Q.length);
   // حُذف سؤال كامل: تُوزَّع الستون على الباقي
@@ -5779,10 +5779,10 @@ function ppNames(fn, n) {
   return Array.from({ length: n }, (_, i) => 'نموذج ' + ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'][i]);
 }
 /* الأسئلة التي اختارها المدرّس لفرع: الموجودة في الصفحات المحددة ومن نوع الفرع، بحد عدد ما يُطبع */
-const ppPicked = (x, byId) => [...new Set(x.pick || [])].map(id => byId.get(id)).filter(q => q && ppFits(x.type, q.ty)).slice(0, x.n);
+const ppPicked = (x, byId, fi) => [...new Set((x.fp && fi != null && x.fp[fi] ? x.fp[fi] : x.pick) || [])].map(id => byId.get(id)).filter(q => q && ppFits(x.type, q.ty)).slice(0, x.n);
 /* تعبئة فروع نموذج واحد: المختار أولاً (في كل النماذج)، والباقي تلقائياً */
-function ppFillParts(pick, parts, byId) {
-  const held = new Map(); parts.forEach(x => { const L = ppPicked(x, byId); L.forEach(q => pick.hold(q)); held.set(x, L); }); const all = [];
+function ppFillParts(pick, parts, byId, fi) {
+  const held = new Map(); parts.forEach(x => { const L = ppPicked(x, byId, fi); L.forEach(q => pick.hold(q)); held.set(x, L); }); const all = [];
   // المقالي المنوّع أخيراً حتى لا يأخذ أسئلة الأنواع المحددة
   parts.slice().sort((a, b) => (a.type === 'ess') - (b.type === 'ess')).forEach(x => {
     const mine = held.get(x), got = mine.slice(); for (let i = got.length; i < x.n; i++) { const c = pick.take(x.type); if (c) got.push(c); }
@@ -5795,7 +5795,8 @@ function ppFillParts(pick, parts, byId) {
 function ppGen(d, P) {
   const pool = ppPool(d, P.groups, P), names = ppNames(P.fn, P.forms), pick = ppPicker(d, pool, P.quota), byId = new Map(pool.map(q => [q.id, q]));
   const forms = Array.from({ length: P.forms }, (_, fi) => {
-    pick.form(); const qs = P.qs.map(q => ({ parts: q.map(x => Object.assign({}, x, { items: [] })) })), all = ppFillParts(pick, qs.flatMap(q => q.parts), byId);
+    pick.form(); const qs = P.qs.map(q => ({ parts: q.map(x => Object.assign({}, x, { items: [] })) })), all = ppFillParts(pick, qs.flatMap(q => q.parts), byId, fi);
+    qs.forEach(q => q.parts.forEach(x => { delete x.fp; }));
     pick.end(all);
     return { name: P.forms > 1 || P.fn === 'r' ? names[fi] : '', qs };
   });
@@ -6176,8 +6177,11 @@ function ppEdit(id) {
   const d = DB.load(), p = (d.papers || []).find(x => x.id === id); if (!p) return;
   const A = p.ask && p.ask.qs ? p.ask : { qs: ((p.forms[0] || {}).qs || []).map(q => (q.parts || []).map(x => { const y = Object.assign({}, x); delete y.items; return y; })), ans: p.ans };
   state.pp = { kind: p.kind, max: +p.max || PP_MAX, two: !!p.two, term: p.term || 1, stage: p.stage || '', year: p.year || PRINT_INFO.year, time: p.time, ans: A.ans, qs: ppClone(A.qs), forms: p.forms.length || 1, fn: ppFn(p), groups: (p.groups || []).slice(), p1: p.p1 || 0, p2: p.p2 || 0, dz: p.dz, dzS: p.dzS, sheet: p.sheet, ql: p.ql, les: [], step: 1, editId: p.id };
+  // أسئلة الورقة الحالية لكل نموذج تُعلَّم في «اختر الأسئلة» وتبقى عند الحفظ ما لم تغيّرها
+  state.pp.qs.forEach((q, qi) => q.forEach((x, xi) => { const L = p.forms.map(f => { const z = (((f.qs || [])[qi] || {}).parts || [])[xi]; return z && z.type === x.type ? (z.items || []).map(i => i.id) : null; }); if (L.some(a => a && a.length)) { x.fp = L.map(a => a || []); delete x.pick; } }));
   state.pp.fill = ppHasFill(state.pp); state.paperId = 'new'; render(); window.scrollTo(0, 0);
 }
+function ppFreshAll() { state.pp.qs.forEach(q => q.forEach(x => { delete x.fp; delete x.pick; })); ppDraw(); toast('ستُختار كل الأسئلة من جديد عند الحفظ', 'success'); }
 function ppList(d) {
   const all = (d.papers || []).slice().reverse(), K = state.ppK && all.some(x => x.kind === state.ppK) ? state.ppK : '', L = all.filter(x => !K || x.kind === K), T = (d.papersTrash || []).length;
   const head = `<div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>أوراق الامتحان</h2><div class="desc">${all.length ? `${all.length} ${all.length > 2 && all.length < 11 ? 'أوراق محفوظة' : 'ورقة محفوظة'}` : 'لا توجد أوراق بعد'}</div></div></div>
@@ -6192,7 +6196,7 @@ const PP_STEPS = [['الامتحان والصف', P => `${PK_KIND[P.kind]} · ${
 function ppStep(n) { state.pp.step = n; ppDraw(); window.scrollTo(0, 0); }
 /* الشهري: درجة الامتحان، عدد الأسئلة، وكم يجيب؛ كل تغيير يعيد توزيع الدرجات */
 function ppMaxSet(v) { const n = Math.round(+qiDig(v)); if (!(n > 0 && n <= 200)) { toast('اكتب درجة بين 1 و200', 'error'); return ppDraw(); } state.pp.max = n; ppSplit(state.pp); ppDraw(); }
-function ppNQ(dir) { const P = state.pp, Q = P.qs; if (dir > 0 && Q.length < 10) Q.push(ppClone(Q[Q.length - 1] || [pp('ess', 1, 1, 10)]).map(x => { delete x.pick; return x; })); if (dir < 0 && Q.length > 1) Q.pop(); P.ans = Math.min(P.ans, Q.length); ppSplit(P); ppDraw(); }
+function ppNQ(dir) { const P = state.pp, Q = P.qs; if (dir > 0 && Q.length < 10) Q.push(ppClone(Q[Q.length - 1] || [pp('ess', 1, 1, 10)]).map(x => { delete x.pick; delete x.fp; return x; })); if (dir < 0 && Q.length > 1) Q.pop(); P.ans = Math.min(P.ans, Q.length); ppSplit(P); ppDraw(); }
 function ppAnsSet(n) { state.pp.ans = n; ppSplit(state.pp); ppDraw(); }
 function ppSplitNow() { ppSplit(state.pp); ppDraw(); toast('توزعت الدرجات على الأسئلة', 'success'); }
 function ppTwo(v) { const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p || !!p.two === v) return; p.two = v; DB.save(d); render(); }
@@ -6204,7 +6208,7 @@ function ppForm(d) {
   const msg = st === 2 ? (badPg ? '<span class="text-rose">الصفحة الأخيرة قبل الأولى</span>' : !pool.length ? '<span class="text-rose">لا توجد أسئلة في هذه الصفحات</span>' : `${pool.length} سؤال متوفر في هذه الصفحات`) : st === 3 ? (ok ? `${F.qs.length} أسئلة، يجيب عن ${F.ans}` : '') : st === 4 && !ok ? '<span class="text-rose">راجع الصفحات أو التوزيع</span>' : '';
   const next = st < 4 ? `<button class="btn btn-primary" ${can(st + 1) ? '' : 'disabled'} onclick="ppStep(${st + 1})">التالي</button>` : `<button class="btn btn-primary btn-lg" ${ok ? '' : 'disabled'} onclick="ppCreate()">${ico('check')} ${P.editId ? 'حفظ التعديل' : 'توليد الورقة'}</button>`;
   return `<div class="wz"><div class="page-head"><div class="ttl-row"><div class="page-head-ico">${ico('fileText', 'lg')}</div><div><h2>${P.editId ? 'تعديل ورقة الامتحان' : 'ورقة امتحان جديدة'}</h2><div class="desc">${esc(ppTitle(P))}</div></div></div><button class="btn btn-ghost" onclick="${P.editId ? `state.pp.editId='';ppOpen('${P.editId}')` : 'ppBack()'}">إلغاء</button></div>
-    ${P.editId ? '<div class="wz-note">تعدّل ورقة محفوظة. عند الحفظ تُولَّد أسئلتها من جديد بهذه الإعدادات، والأسئلة التي اخترتها بنفسك تبقى، وتُحفظ النسخة السابقة في «المحذوفة».</div>' : ''}
+    ${P.editId ? `<div class="wz-note">تعدّل ورقة محفوظة. أسئلتها الحالية معلّمة في «اختر الأسئلة» لكل نموذج وتبقى عند الحفظ، إلا ما تغيّره أو يخرج عن الصفحات. النسخة السابقة تُحفظ في «المحذوفة». ${P.qs.some(q => q.some(x => x.fp || x.pick)) ? '<button class="btn btn-sm btn-ghost" onclick="ppFreshAll()">أسئلة جديدة لكل الورقة</button>' : ''}</div>` : ''}
     ${steps}<div class="wz-card">${body}<div class="wz-foot">${st > 1 ? `<button class="btn btn-secondary" onclick="ppStep(${st - 1})">السابق</button>` : ''}<span class="msg">${msg}</span>${next}</div></div></div>`;
 }
 /* الخطوة 1: نوع الامتحان والصف */
@@ -6243,7 +6247,7 @@ function ppS3(d, P, F, pool) {
   const tot = ppTotal(P.qs, P.ans), mine = ppTplOk((d.paperTpl || {})[P.kind]), fm = P.forms || 1, T = ppMax(P), mon = ppMon(P), nq = P.qs.length;
   const num = (q, x, k, l) => `<input type="number" aria-label="${l}" min="${k === 'marks' ? 0 : 1}" inputmode="numeric" value="${P.qs[q][x][k]}" onchange="ppPart(${q},${x},'${k}',this.value)">`;
   const av0 = x => { const h = have(x.type); return h >= x.n * fm ? `<span class="ok">متوفر ${h}</span>` : h >= x.k ? `<span class="lo">متوفر ${h}${fm > 1 ? '، يتكرر بين النماذج' : ''}</span>` : `<span class="text-rose" style="font-size:.8rem">متوفر ${h} فقط</span>`; };
-  const ids = new Set(pool.map(q => q.id)), av = (x, qi, xi) => { const c = (x.pick || []).filter(id => ids.has(id)).length; return `<button type="button" class="pk-btn" title="اختيار الأسئلة بنفسك" onclick="ppPk(${qi},${xi})">${av0(x)}<small>${c ? `اخترت ${c} من ${x.n}` : 'اختر الأسئلة'}</small></button>`; };
+  const ids = new Set(pool.map(q => q.id)), av = (x, qi, xi) => { const c = x.fp ? Math.max(0, ...x.fp.slice(0, P.forms).map(a => (a || []).filter(id => ids.has(id)).length)) : (x.pick || []).filter(id => ids.has(id)).length; return `<button type="button" class="pk-btn" title="اختيار الأسئلة بنفسك" onclick="ppPk(${qi},${xi})">${av0(x)}<small>${c ? `اخترت ${c} من ${x.n}` : 'اختر الأسئلة'}</small></button>`; };
   const rows = P.qs.map((q, qi) => `<tr class="qh qc${qi % 6}"><td colspan="5">السؤال ${PP_ORD[qi] || qi + 1} <span class="text-muted" style="font-weight:500">· ${mkTxt(ppMarks(q))}</span></td><td style="text-align:left"><button class="btn btn-sm btn-ghost" onclick="ppAddPart(${qi})">${ico('plus')} فرع</button></td></tr>`
     + q.map((x, xi) => `<tr class="qc${qi % 6}"><td><select aria-label="نوع الفرع" onchange="ppPart(${qi},${xi},'type',this.value)">${Object.entries(PT).map(([k, v]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td><td>${num(qi, xi, 'n', 'عدد ما يُطبع')}</td><td>${num(qi, xi, 'k', 'عدد ما يجيب عنه')}</td><td>${num(qi, xi, 'marks', 'الدرجة')}</td><td>${av(x, qi, xi)}</td><td style="text-align:left"><button class="icon-btn del" title="حذف الفرع" aria-label="حذف الفرع" onclick="ppRm(${qi},${xi})">${ico('trash')}</button></td></tr>`).join('')).join('');
   const pct = tot === null ? 0 : Math.min(100, Math.round(tot / T * 100)), per = Math.min(P.ans, nq), even = T % per === 0;
@@ -6331,22 +6335,25 @@ function ppGrp(id, on) { const s = new Set(state.pp.groups); on ? s.add(id) : s.
 function ppPart(q, x, k, v) {
   const o = state.pp.qs[q][x]; o[k] = k === 'type' ? v : k === 'marks' ? Math.max(0, Math.round(parseFloat(qiDig(String(v)).replace('،', '.')) || 0)) : Math.max(1, parseInt(v, 10) || 0);
   if (k === 'n' && o.k > o.n) o.k = o.n; if (k === 'k' && o.k > o.n) o.n = o.k;
-  if (k === 'type') delete o.pick; else if (o.pick && o.pick.length > o.n) o.pick = o.pick.slice(0, o.n);
+  if (k === 'type') { delete o.pick; delete o.fp; } else { if (o.pick && o.pick.length > o.n) o.pick = o.pick.slice(0, o.n); if (o.fp) o.fp = o.fp.map(a => (a || []).slice(0, o.n)); }
   ppDraw();
 }
 /* اختيار الأسئلة بنفسك لفرع واحد: الأسئلة المتوفرة من نوعه في الصفحات المحددة، بحد عدد ما يُطبع. ما لا يُختار يُكمل تلقائياً */
 function ppPk(qi, xi) {
   const d = DB.load(), P = state.pp, x = P.qs[qi][xi], pool = ppPool(d, P.groups, P).filter(q => ppFits(x.type, q.ty)), src = new Map(d.questions.concat(wOf(d)).map(q => [q.id, q]));
-  const sel = new Set((x.pick || []).filter(id => pool.some(q => q.id === id))); state.ppPk = { qi, xi, sel, n: x.n };
+  const inP = id => pool.some(q => q.id === id), per = !!x.fp, nm = ppNames(P.fn, P.forms), sels = per ? Array.from({ length: P.forms }, (_, f) => new Set((x.fp[f] || []).filter(inP).slice(0, x.n))) : null;
+  const sel = per ? sels[0] : new Set((x.pick || []).filter(inP)); state.ppPk = { qi, xi, sel, n: x.n, sels, f: 0 };
   pool.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || (((ppPg(d, src.get(a.id)) || [1e6])[0]) - ((ppPg(d, src.get(b.id)) || [1e6])[0])));
   const L = pool.map(q => { const g = ppPg(d, src.get(q.id)), on = sel.has(q.id); return `<label class="pk-it${on ? ' on' : ''}" data-id="${esc(q.id)}" data-s="${esc(qiNorm((q.t || '') + ' ' + (q.a || '') + ' ' + (q.ch || []).join(' ')).toLowerCase())}"><input type="checkbox" ${on ? 'checked' : ''} onchange="ppPkTog(this)"><span class="tx">${esc(q.t || '')}<span class="mt">${g ? `صفحة ${g[0] === g[1] ? g[0] : g[0] + '–' + g[1]}` : 'بلا صفحة'}${x.type === 'ess' ? ' · ' + esc(PT[q.ty] || '') : ''}</span></span></label>`; }).join('');
   openModal(`<div class="modal pk-modal"><div class="modal-head"><h3>${ico('checkSquare')} اختر أسئلة «${esc(PT[x.type] || '')}» — السؤال ${PP_ORD[qi] || qi + 1}</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
-    <div class="modal-body"><p class="sub" style="margin:0 0 10px">اختر حتى ${x.n} ${x.n > 10 ? 'سؤالاً' : x.n > 2 ? 'أسئلة' : x.n === 2 ? 'سؤالين' : 'سؤالاً'}. ما لا تختاره يُكمل تلقائياً، والأسئلة التي تختارها تظهر في كل النماذج.</p>
+    <div class="modal-body"><p class="sub" style="margin:0 0 10px">اختر حتى ${x.n} ${x.n > 10 ? 'سؤالاً' : x.n > 2 ? 'أسئلة' : x.n === 2 ? 'سؤالين' : 'سؤالاً'}. ما لا تختاره يُكمل تلقائياً${per ? '. المعلَّم هو أسئلة الورقة الآن، ولكل نموذج اختياره' : '، والأسئلة التي تختارها تظهر في كل النماذج'}.</p>
+    ${per && P.forms > 1 ? `<div class="seg pk-fm" role="tablist" aria-label="النموذج" style="margin-bottom:8px">${nm.map((t, f) => `<button role="tab" class="${f ? '' : 'on'}" aria-selected="${!f}" onclick="ppPkForm(${f})">${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="pk-top"><input type="search" placeholder="ابحث في الأسئلة" oninput="ppPkFind(this.value)" aria-label="ابحث في الأسئلة"><span class="pk-cnt" id="pk-cnt"></span></div>
     <div class="pk-list" id="pk-list">${L || '<div class="empty-state" style="padding:24px">لا توجد أسئلة من هذا النوع في الصفحات المحددة</div>'}</div></div>
     <div class="modal-foot"><button class="btn btn-primary" onclick="ppPkOk()">${ico('check')} اعتماد الاختيار</button><button class="btn btn-ghost" onclick="ppPkClr()">مسح الاختيار</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div></div>`);
   ppPkSync();
 }
+function ppPkForm(f) { const S = state.ppPk; if (!S || !S.sels) return; S.f = f; S.sel = S.sels[f]; document.querySelectorAll('.pk-fm button').forEach((b, i) => { b.classList.toggle('on', i === f); b.setAttribute('aria-selected', i === f); }); ppPkSync(); }
 function ppPkSync() {
   const S = state.ppPk; if (!S) return; const full = S.sel.size >= S.n, c = $('#pk-cnt'); if (c) c.textContent = `اخترت ${S.sel.size} من ${S.n}`;
   document.querySelectorAll('#pk-list .pk-it').forEach(el => { const on = S.sel.has(el.dataset.id), i = el.querySelector('input'); el.classList.toggle('on', on); el.classList.toggle('off', full && !on); i.checked = on; i.disabled = full && !on; });
@@ -6354,17 +6361,19 @@ function ppPkSync() {
 function ppPkTog(i) { const S = state.ppPk, id = i.closest('.pk-it').dataset.id; if (i.checked && S.sel.size < S.n) S.sel.add(id); else S.sel.delete(id); ppPkSync(); }
 function ppPkFind(v) { const k = qiNorm(String(v || '')).toLowerCase().trim(); document.querySelectorAll('#pk-list .pk-it').forEach(el => { el.style.display = !k || el.dataset.s.includes(k) ? '' : 'none'; }); }
 function ppPkClr() { state.ppPk.sel.clear(); ppPkSync(); }
-function ppPkOk() { const S = state.ppPk, x = state.pp.qs[S.qi] && state.pp.qs[S.qi][S.xi]; if (!x) return closeModal(); if (S.sel.size) x.pick = [...S.sel]; else delete x.pick; closeModal(); ppDraw(); toast(S.sel.size ? `اعتُمد ${S.sel.size} من ${x.n}، والباقي يُكمل تلقائياً` : 'سيُختار كل الفرع تلقائياً', 'success'); }
+function ppPkOk() { const S = state.ppPk, x = state.pp.qs[S.qi] && state.pp.qs[S.qi][S.xi]; if (!x) return closeModal();
+  if (S.sels) { x.fp = S.sels.map(s => [...s]); if (!x.fp.some(a => a.length)) delete x.fp; closeModal(); ppDraw(); toast(x.fp ? 'اعتُمد اختيارك لكل نموذج، والباقي يُكمل تلقائياً' : 'سيُختار كل الفرع تلقائياً', 'success'); return; }
+  if (S.sel.size) x.pick = [...S.sel]; else delete x.pick; closeModal(); ppDraw(); toast(S.sel.size ? `اعتُمد ${S.sel.size} من ${x.n}، والباقي يُكمل تلقائياً` : 'سيُختار كل الفرع تلقائياً', 'success'); }
 function ppAddPart(q) { state.pp.qs[q].push(pp('ess', 1, 1, 5)); ppDraw(); }
 function ppAddQ() { state.pp.qs.push([pp('ess', 1, 1, ppMarks(state.pp.qs[0] || []) || 10)]); ppDraw(); }
 function ppRm(q, x) { const Q = state.pp.qs; Q[q].splice(x, 1); if (!Q[q].length) Q.splice(q, 1); if (state.pp.ans > Q.length) state.pp.ans = Math.max(1, Q.length); ppDraw(); }
-function ppSaveTpl() { const d = DB.load(), P = state.pp, T = ppMax(P); if (ppTotal(P.qs, P.ans) !== T) { toast(`لا يُعتمد توزيع مجموعه ليس ${T}`, 'error'); return; } d.paperTpl = Object.assign({}, d.paperTpl, { [P.kind]: ppClone(Object.assign({ time: P.time, ans: P.ans, qs: P.qs.map(q => q.map(x => { const y = Object.assign({}, x); delete y.pick; return y; })) }, ppMon(P) ? { max: T } : {})) }); DB.save(d); toast(`حُفظ توزيع ${PK_KIND[P.kind]} للمرات القادمة`, 'success'); }
+function ppSaveTpl() { const d = DB.load(), P = state.pp, T = ppMax(P); if (ppTotal(P.qs, P.ans) !== T) { toast(`لا يُعتمد توزيع مجموعه ليس ${T}`, 'error'); return; } d.paperTpl = Object.assign({}, d.paperTpl, { [P.kind]: ppClone(Object.assign({ time: P.time, ans: P.ans, qs: P.qs.map(q => q.map(x => { const y = Object.assign({}, x); delete y.pick; delete y.fp; return y; })) }, ppMon(P) ? { max: T } : {})) }); DB.save(d); toast(`حُفظ توزيع ${PK_KIND[P.kind]} للمرات القادمة`, 'success'); }
 function ppKind(k) { if (state.pp.kind === k) return; const g = state.pp.groups, st = state.pp.step, L = state.pp.les; ppNew(k); Object.assign(state.pp, { groups: g, step: st, les: L }); ppDraw(); }
 function ppStage(i) { const s = distinctStages()[i]; if (s !== state.pp.stage) { state.pp.les = []; state.pp.p1 = 0; state.pp.p2 = 0; } state.pp.groups = stageGroups(DB.load(), s); ppSet('stage', s); }
 function ppReset() { const P = state.pp, t = ppClone(PP_TPL[P.kind]); Object.assign(P, { qs: t.qs, ans: t.ans, time: t.time }); if (P.fill !== false && wOf(DB.load()).some(q => q.type === 'fill')) ppMix(P, true); if (ppMax(P) !== PP_MAX) ppSplit(P); ppDraw(); toast('عاد التوزيع الأصلي', 'success'); }
 function ppCreate() {
   const d = DB.load(), P = state.pp, F = ppPlan(d, P); if (!F.qs.length) return;
-  const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null }));
+  const p = ppGen(d, Object.assign({}, P, { ask: { qs: ppClone(P.qs).map(q => q.map(x => { delete x.fp; return x; })), ans: P.ans }, qs: F.qs, ans: F.ans, quota: F.uniq ? F.quota : null }));
   const L = d.papers || [], i = P.editId ? L.findIndex(x => x.id === P.editId) : -1;
   if (i >= 0) { const o = L[i]; ppKeep(d, o); Object.assign(p, { id: o.id, createdAt: o.createdAt, editedAt: Date.now() }); L[i] = p; d.papers = L; DB.save(d); state.pp.editId = ''; toast('تحدّثت الورقة، والنسخة السابقة في «المحذوفة»', 'success'); ppOpen(p.id); return; }
   d.papers = L.concat(p); DB.save(d); toast('الورقة جاهزة', 'success'); ppOpen(p.id);
