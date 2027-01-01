@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.5">
+<meta name="build" content="2027-01-01.6">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2126,6 +2126,9 @@ async function initServer0() {
         state.view = 'teacher'; restoreSection();
       }
     }
+    // حماية الحاسبات المشتركة: بلا جلسة مدرّس لا تبقى نسخة بيانات المنصة (الطلاب والأكواد والدرجات) في ذاكرة المتصفح،
+    // حتى لو أُغلق المتصفح دون «تسجيل الخروج». تُستثنى تعديلات لم تصل للخادم بعد: تبقى لتُرفع عند الدخول القادم
+    if (!SRV.teacher && !isDirty()) { try { localStorage.removeItem(DB.KEY); } catch (e) {} DB.data = null; DB.init(); }
     setInterval(() => { if (liveWanted() && !LIVE.on) startLive(); }, 3000); if (state.view !== 'teacherLogin' && state.view !== 'landing') render(); /* شاشة الدخول لا تُرسم من جديد: لا يُمسح ما كُتب */ if (liveWanted()) startLive();
   } catch (e) {}
 }
