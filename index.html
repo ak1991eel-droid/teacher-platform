@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.14">
+<meta name="build" content="2027-01-01.15">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -6456,9 +6456,9 @@ function ppPrintDoc(d) {
    الطباعة: @page بلا هوامش فلا يطبع المتصفح الرابط والتاريخ ورقم الصفحة، وهامش الورقة 8mm من .pp-sheet (يتكرر في كل صفحة).
    عرض الورقة 733px = 194mm. المساحة القابلة للطباعة في الصفحة 281mm = 1062px، ويُترك تحتها نحو 12mm: PP_PH = 1015 */
 const PP_PH = 1015, PP_PH2 = 2010;
-function fitPaper(st) {
+function fitPaper(st, root) {
   st.textContent = '@page{size:A4 portrait;margin:0}.print-doc.paper{width:733px!important;max-width:none!important}@media print{.pp-sheet{padding:8mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}.pp-sheet+.pp-sheet{break-before:page}.print-wrap{padding:0!important;margin:0!important}}';
-  document.querySelectorAll('.print-doc.paper').forEach(el => {
+  (root || document).querySelectorAll('.print-doc.paper').forEach(el => {
     const wl = [...el.querySelectorAll('.wl')];
     if (wl.length) {
       // الجواب على الورقة: صفحة واحدة، والمساحة الباقية أسطر إضافية للكتابة؛ وإن لم تتسع فوجه وظهر
@@ -6499,37 +6499,66 @@ function dzWordTbl(t, P) {
   if (!t) return ''; const R = [...t.rows], n = R[0].cells.length, w = Math.floor(10400 / n), b = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="6" w:space="0" w:color="000000"/>`).join('');
   return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${w * n}" w:type="dxa"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${'<w:gridCol w:w="' + w + '"/>'.repeat(n)}</w:tblGrid>${R.map(r => `<w:tr><w:trPr><w:trHeight w:val="420"/></w:trPr>${[...r.cells].map(c => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${P(c, { j: 'center' }, { b: c.tagName === 'TH' ? 1 : 0 })}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>` + '<w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>';
 }
+/* عدد أسطر الكتابة كما في الورقة المطبوعة: نفس حساب fitPaper على نسخة مخفية من الورقة */
+function ppWordLines(d, p, fi) {
+  const box = document.createElement('div'); box.className = 'print-wrap'; box.style.cssText = 'position:absolute;left:-20000px;top:0;visibility:hidden;width:733px';
+  box.innerHTML = ppPage(d, p, fi, false); document.body.appendChild(box); const pd = box.querySelector('.print-doc'); if (pd) pd.style.width = '733px';
+  try { fitPaper({}, box); } catch (e) {}
+  const n = [...box.querySelectorAll('.wl')].map(w => w.children.length); box.remove(); return n;
+}
 function ppWord() {
   const d = DB.load(), p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return;
   const fi = Math.min(state.paperF || 0, p.forms.length - 1), a = !!state.paperAns, h = document.createElement('div'); h.innerHTML = ppDoc(d, p, fi, a);
+  const z = dzOf(d, p), AC = z.ac.slice(1).toUpperCase(), AL = dzMix(z.ac, .9).slice(1).toUpperCase(), two = !!(p.two && p.sheet && !a);
+  // أسطر الكتابة بعدد ما في الورقة المطبوعة
+  const WN = a ? [] : ppWordLines(d, p, fi); h.querySelectorAll('.wl').forEach((w, k) => { const n = WN[k] || +w.dataset.n || w.children.length; w.innerHTML = '<i></i>'.repeat(n); });
   const pic = h.querySelectorAll('img').length; h.querySelectorAll('img').forEach(x => x.replaceWith(' [صورة]'));
-  const x = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])), sz = a ? 26 : 28;
-  // المقاطع الإنجليزية منفصلة عن العربية حتى يبقى الترتيب صحيحاً في Word
-  const run = (t, f) => t.split(/([A-Za-z](?:[A-Za-z0-9 .+&\/-]*[A-Za-z0-9])?)/).filter(Boolean).map(s => `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${f.b ? '<w:b/><w:bCs/>' : ''}${f.c ? `<w:color w:val="${f.c}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${f.u ? '<w:u w:val="single"/>' : ''}${/[A-Za-z]/.test(s) ? '' : '<w:rtl/>'}</w:rPr><w:t xml:space="preserve">${x(s)}</w:t></w:r>`).join('');
+  const x = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])), sz = 26;
+  // المقاطع الإنجليزية والأرقام منفصلة عن العربية: يبقى الترتيب صحيحاً والأرقام 60 لا ٦٠
+  const run = (t, f) => t.split(/((?<![0-9])-?[0-9]+(?:\.[0-9]+)?|[A-Za-z](?:[A-Za-z0-9 .+&\/=*<>%-]*[A-Za-z0-9])?)/).filter(Boolean).map(s => { const L = /[A-Za-z0-9]/.test(s); return `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${f.b ? '<w:b/><w:bCs/>' : ''}<w:noProof/>${f.c ? `<w:color w:val="${f.c}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${f.u ? '<w:u w:val="single"/>' : ''}${L ? '' : '<w:rtl/>'}<w:lang w:val="en-US" w:bidi="${L ? 'en-US' : 'ar-IQ'}"/></w:rPr><w:t xml:space="preserve">${x(s)}</w:t></w:r>`; }).join('');
+  const BR = '<w:r><w:br/></w:r>', NB = s => s.replace(/ /g, '\u00A0');
+  // الخيارات كما في الورقة: كل خيار كتلة واحدة لا تنقسم، وتُرصّ في الأسطر بقدر عرضها؛ الطويل في سطر وحده
+  const choices = (c, f) => {
+    const L = [...c.children], one = c.classList.contains('cg1'), inl1 = c.classList.contains('cgi'), lab = e => { const i = e.querySelector(':scope>i'); return i ? i.textContent.trim() : ''; };
+    const txt = e => [...e.childNodes].filter(n => !(n.nodeType === 1 && n.tagName === 'I')).map(n => n.textContent).join('').trim();
+    const one1 = (e, first) => run('\u200F(' + lab(e) + ')\u200F ', Object.assign({}, f, { b: 1 })) + inl(Object.assign(document.createElement('span'), { textContent: NB(txt(e)) }), e.classList.contains('ok') ? Object.assign({}, f, { c: '047857', u: 1 }) : f);
+    const W = e => txt(e).length + 5, CAP = 74, q = c.parentNode, lead = (q.textContent || '').length - (c.textContent || '').length;
+    if (one) return L.map(e => BR + one1(e)).join('');
+    let out = '', used = inl1 && lead + L.reduce((s, e) => s + W(e) + 6, 0) <= CAP ? lead + 6 : 0; if (!used && !q.classList.contains('dfi')) out += BR; else if (used) out += run('      ', f);
+    L.forEach((e, i) => { const w = W(e); if (i && used + 8 + w > CAP) { out += BR; used = 0; } else if (i) { out += run('        ', f); used += 8; } out += one1(e); used += w; });
+    return out;
+  };
   const inl = (n, f) => [...n.childNodes].map(c => {
     if (c.nodeType === 3) return run(c.nodeValue.replace(/\n/g, ' '), f);
-    if (c.nodeType !== 1) return ''; if (c.tagName === 'BR') return '<w:r><w:br/></w:r>';
-    // الشكل المرتب: الخيارات في سطر تحت السؤال، ومربع صح وخطأ وخط الفراغ نصاً
-    // cgi: في سطر السؤال نفسه، cg1: كل خيار في سطر، cgf: سطر تحت السؤال
-    if (c.classList.contains('cg')) { const one = c.classList.contains('cg1'), inl1 = c.classList.contains('cgi'); const fit = inl1 && (c.parentNode.textContent || '').replace(/\s+/g, ' ').length <= 62; return (c.parentNode.classList.contains('dfi') || fit ? (fit ? run('      ', f) : '') : one ? '' : '<w:r><w:br/></w:r>') + [...c.children].map((e, i) => (one ? '<w:r><w:br/></w:r>' : i ? run('        ', f) : '') + inl(e, f)).join(''); }
-    if (c.tagName === 'I' && c.parentNode.classList.contains('co')) return run(c.textContent + ')\u200F ', Object.assign({}, f, { b: 1 }));
+    if (c.nodeType !== 1) return ''; if (c.tagName === 'BR') return BR;
+    if (c.classList.contains('cg')) return choices(c, f);
     if (c.classList.contains('tfb')) return '<w:r><w:tab/></w:r>' + run(`( ${c.textContent || '          '} )`, c.textContent ? Object.assign({}, f, { b: 1, c: '047857' }) : f);
     if (c.classList.contains('bl')) return run(' ..................... ', f);
     if (c.classList.contains('no')) return run(c.textContent.trim(), Object.assign({}, f, { b: 1 })) + '<w:r><w:tab/></w:r>';
     const g = Object.assign({}, f); if (c.tagName === 'B') g.b = 1; if (c.tagName === 'U') g.u = 1; if (c.classList.contains('ok')) { g.c = '047857'; g.u = 1; } if (c.classList.contains('noan')) g.c = 'CC0000';
-    return (c.classList.contains('mk') ? '<w:r><w:tab/></w:r>' : '') + inl(c, g);
+    if (c.classList.contains('mk')) { g.c = AC === '000000' ? g.c : AC; g.b = 1; return '<w:r><w:tab/></w:r>' + inl(c, g); }
+    if (c.classList.contains('qn')) g.c = AC === '000000' ? g.c : AC;
+    return inl(c, g);
   }).join('');
-  const P = (n, o = {}, f = {}) => `<w:p><w:pPr>${o.kn ? '<w:keepNext/>' : ''}${o.bd ? `<w:pBdr><w:bottom w:val="${o.bd}" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>` : ''}${o.sh ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : ''}${o.tab || o.ld || o.hg ? `<w:tabs>${o.hg ? `<w:tab w:val="start" w:pos="${o.in}"/>` : ''}${o.tab ? '<w:tab w:val="end" w:pos="10300"/>' : o.ld ? '<w:tab w:val="end" w:leader="dot" w:pos="10250"/>' : ''}</w:tabs>` : ''}<w:bidi/><w:spacing w:before="${o.bf || 0}" w:after="${o.af || 0}"/>${o.in ? `<w:ind w:start="${o.in}"${o.hg ? ` w:hanging="${o.hg}"` : ''}/>` : ''}<w:jc w:val="${o.j || 'start'}"/></w:pPr>${inl(n, f)}${o.ld ? '<w:r><w:tab/></w:r>' : ''}</w:p>`;
-  const td = [...h.querySelectorAll('.ph td')], W = [3600, 3900, 2900], J = e => ({ right: 'start', left: 'end', center: 'center' })[e.style.textAlign] || '';
+  const bdr = (side, v, sz, col) => `<w:${side} w:val="${v}" w:sz="${sz}" w:space="4" w:color="${col || '000000'}"/>`;
+  const P = (n, o = {}, f = {}) => `<w:p><w:pPr>${o.kn ? '<w:keepNext/>' : ''}${o.bd || o.bar ? `<w:pBdr>${o.bar ? bdr('right', 'single', 36, AC) : ''}${o.bd ? bdr('bottom', o.bd, 8, o.bc) : ''}</w:pBdr>` : ''}${o.sh ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.sh}"/>` : ''}${o.tab || o.ld || o.hg ? `<w:tabs>${o.hg ? `<w:tab w:val="start" w:pos="${o.in}"/>` : ''}${o.tab ? '<w:tab w:val="end" w:pos="10300"/>' : o.ld ? '<w:tab w:val="end" w:leader="dot" w:pos="10250"/>' : ''}</w:tabs>` : ''}<w:bidi/><w:spacing w:before="${o.bf || 0}" w:after="${o.af || 0}"/>${o.in ? `<w:ind w:start="${o.in}"${o.hg ? ` w:hanging="${o.hg}"` : ''}/>` : ''}<w:jc w:val="${o.j || 'start'}"/></w:pPr>${inl(n, f)}${o.ld ? '<w:r><w:tab/></w:r>' : ''}</w:p>`;
+  const td = [...h.querySelectorAll('.ph td')], W = [3200, 4700, 2500], J = e => ({ right: 'start', left: 'end', center: 'center' })[e.style.textAlign] || '';
+  const band = ['band', 'card', 'box'].includes(z.lay), hdSh = band ? AL : '', colC = AC === '000000' ? '' : AC;
   // أسطر القالب: أعلى الورقة، الترويسة، بيانات الطالب، جدول الدرجات، الملاحظة
-  let body = [...h.querySelectorAll('.pt>.ln')].map(e => P(e, { j: J(e) || 'center' })).join('') + (td.length ? `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="10400" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${td.map((t, i) => `<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/></w:tcPr>${P(t, { j: ['start', 'center', 'end'][i] })}</w:tc>`).join('')}</w:tr></w:tbl>` : '')
+  let body = [...h.querySelectorAll('.pt>.ln')].map(e => P(e, { j: J(e) || 'center' })).join('') + (td.length ? `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="10400" w:type="dxa"/><w:tblBorders>${z.hl === 'none' ? '' : `<w:bottom w:val="${z.hl === 'double' ? 'double' : 'single'}" w:sz="12" w:space="0" w:color="${AC}"/>`}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${td.map((t, i) => `<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/>${hdSh ? `<w:shd w:val="clear" w:color="auto" w:fill="${hdSh}"/>` : ''}</w:tcPr>${P(t, { j: ['start', 'center', 'end'][i] }, i === 1 && colC ? { c: colC } : {})}</w:tc>`).join('')}</w:tr></w:tbl>` : '')
     + [...h.querySelectorAll('.pm')].map(e => P(e, { bf: 80, af: 80, j: J(e) || 'start' }, { b: 1 })).join('') + dzWordTbl(h.querySelector('.pmt'), P)
-    + (h.querySelector('.pn') ? P(h.querySelector('.pn'), { sh: 1, j: 'center', af: 100, bd: 'single' }, { b: 1 }) : '');
-  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; if (e.tagName === 'TABLE') { body += dzWordTbl(e, P); return; } if (c.contains('wl')) { body += [...e.children].map((_, k, A) => `<w:p><w:pPr>${last && k === A.length - 1 ? '<w:pBdr><w:bottom w:val="dashed" w:sz="8" w:space="3" w:color="000000"/></w:pBdr>' : ''}<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs><w:bidi/><w:spacing w:before="100" w:after="0"/><w:ind w:start="250"/></w:pPr><w:r><w:tab/></w:r></w:p>`).join(''); return; } const num = c.contains('it') && !!e.querySelector(':scope>.no, :scope>.tx>.no');
-    body += P(e, { kn: c.contains('hd') && !last, tab: c.contains('hd') || !!e.querySelector('.tfb'), ld: c.contains('sl'), bf: c.contains('hd') ? 60 : c.contains('sl') ? 80 : 0, in: num ? 700 : c.contains('an') ? 700 : c.contains('it') || c.contains('sl') ? 250 : 0, hg: num ? 450 : 0, bd: last ? 'dashed' : '', af: last ? 60 : 0 }, { b: c.contains('hd') || c.contains('sl') }); }); });
+    + (h.querySelector('.pn') ? P(h.querySelector('.pn'), { sh: z.ns === 'line' ? '' : AC === '000000' ? 'D9D9D9' : AL, j: 'center', af: 100, bd: 'single', bc: AC }, { b: 1, c: z.ns === 'accent' && colC ? colC : '' }) : '');
+  const SEP = { none: '', dash: 'dashed', dots: 'dotted', solid: 'single' }[z.sep], qSh = ['bar', 'badge', 'box', 'pill'].includes(z.qh) ? AL : '';
+  // سطر كتابة بارتفاع سطر الورقة (31px، و34px في الوجه والظهر)
+  const WLH = two ? 510 : 465;
+  h.querySelectorAll('.pq').forEach(q => { const K = [...q.children]; K.forEach((e, i) => { const c = e.classList, last = i === K.length - 1; if (e.tagName === 'TABLE') { body += dzWordTbl(e, P); return; }
+    if (c.contains('wl')) { body += [...e.children].map((_, k, A) => `<w:p><w:pPr>${last && k === A.length - 1 && SEP ? `<w:pBdr>${bdr('bottom', SEP, 8, AC)}</w:pBdr>` : ''}<w:tabs><w:tab w:val="end" w:leader="dot" w:pos="10250"/></w:tabs><w:bidi/><w:spacing w:before="0" w:after="0" w:line="${WLH}" w:lineRule="exact"/><w:ind w:start="700"/></w:pPr><w:r><w:rPr><w:sz w:val="${sz}"/></w:rPr><w:tab/></w:r></w:p>`).join(''); return; }
+    const num = c.contains('it') && !!e.querySelector(':scope>.no, :scope>.tx>.no'), hd = c.contains('hd');
+    body += P(e, { kn: hd && !last, tab: hd || !!e.querySelector('.tfb'), ld: c.contains('sl'), bf: hd ? 80 : c.contains('sl') ? 80 : 0, af: hd ? 40 : last ? 60 : 0, in: num ? 700 : c.contains('an') ? 700 : c.contains('it') || c.contains('sl') ? 250 : 0, hg: num ? 450 : 0, bd: last ? SEP : '', bc: AC, sh: hd ? qSh : '', bar: hd && z.qh === 'bar' }, { b: hd || c.contains('sl') }); }); });
   body += [...h.querySelectorAll('.pe>.ln')].map(e => P(e, { j: J(e) || 'center', bf: 100 }, { b: 1 })).join('') + (h.querySelector('.pf') ? P(h.querySelector('.pf'), { j: 'end', bf: 120 }, { b: 1 }) : '');
-  const bd = s => `<w:${s} w:val="single" w:sz="12" w:space="6" w:color="000000"/>`, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/';
-  const doc = `${H}<w:document xmlns:w="${NS}wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="700" w:right="750" w:bottom="700" w:left="750" w:header="300" w:footer="300" w:gutter="0"/><w:pgBorders w:offsetFrom="text">${['top', 'left', 'bottom', 'right'].map(bd).join('')}</w:pgBorders><w:bidi/></w:sectPr></w:body></w:document>`;
+  const FR = { none: '', double: 'double', thick: 'thick', dash: 'dashed' }, fv = z.fr in FR ? FR[z.fr] : 'single', bd = s => `<w:${s} w:val="${fv}" w:sz="${fv === 'thick' ? 24 : 12}" w:space="6" w:color="${AC}"/>`;
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/';
+  const doc = `${H}<w:document xmlns:w="${NS}wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="700" w:right="750" w:bottom="700" w:left="750" w:header="300" w:footer="300" w:gutter="0"/>${fv ? `<w:pgBorders w:offsetFrom="text">${['top', 'left', 'bottom', 'right'].map(bd).join('')}</w:pgBorders>` : ''}<w:bidi/></w:sectPr></w:body></w:document>`;
   const blob = zipStore([['[Content_Types].xml', `${H}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
     ['_rels/.rels', `${H}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`], ['word/document.xml', doc]]);
   const l = document.createElement('a'); l.href = URL.createObjectURL(blob);
