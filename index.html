@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="منصة الحاسوب">
-<meta name="build" content="2027-01-01.16">
+<meta name="build" content="2027-01-02.2">
 <title>منصة مدرّس الحاسوب | الإصدار الاحترافي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -969,7 +969,8 @@ label{font-weight:600}
 .pk-it{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer}
 .pk-it:last-child{border-bottom:0}.pk-it input{margin-top:3px;width:18px;height:18px;flex:none}
 .pk-it.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.pk-it.off{opacity:.45;cursor:not-allowed}
-.pk-it .tx{flex:1;min-width:0;font-size:.9rem;line-height:1.55}.pk-it .pk-an{display:block;font-size:.78rem;line-height:1.5;color:#047857;margin-top:3px;white-space:pre-line;max-height:7.5em;overflow:hidden}.pk-it .pk-an b{font-weight:700}.pk-it .pk-an.no{color:var(--muted)}[data-theme=dark] .pk-it .pk-an{color:#6ee7b7}
+.pk-it .tx{flex:1;min-width:0;font-size:.9rem;line-height:1.55}.dup-modal{max-width:min(760px,96vw)}.dup-modal h4{margin:14px 0 8px;font-size:.95rem}.dup-modal h4:first-child{margin-top:0}.dup-it{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--surface)}.dup-why{font-weight:600;font-size:.88rem;margin-bottom:6px;line-height:1.7}.dup-why .badge{display:inline-block;margin-left:6px;vertical-align:1px}.dup-q{font-size:.86rem;line-height:1.7;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0}.dup-q b{color:var(--muted);font-weight:600;white-space:nowrap}.dup-q .btn{margin-right:auto}.dup-ok{color:#047857;font-weight:600;line-height:1.8}[data-theme=dark] .dup-ok{color:#6ee7b7}
+.pk-it .pk-an{display:block;font-size:.78rem;line-height:1.5;color:#047857;margin-top:3px;white-space:pre-line;max-height:7.5em;overflow:hidden}.pk-it .pk-an b{font-weight:700}.pk-it .pk-an.no{color:var(--muted)}[data-theme=dark] .pk-it .pk-an{color:#6ee7b7}
 .pk-it .mt{display:block;font-size:.75rem;color:var(--muted);margin-top:2px}
 /* نافذة اختيار الأسئلة: تأخذ معظم الشاشة، والقائمة وحدها تتمرر */
 .modal.pk-modal{max-width:min(1100px,96vw);height:calc(100vh - 36px);height:calc(100dvh - 36px);display:flex;flex-direction:column}
@@ -5752,26 +5753,87 @@ function ppMatchOrd(L, fi) {
   return o;
 }
 /* منتقي الأسئلة. الأولوية: لم يظهر في نماذج هذا الامتحان، ثم لا يشبه سؤالاً في الورقة، ثم لا يشبه سؤالاً في نموذج آخر، ثم الأقل ظهوراً في الامتحانات السابقة، ثم التوزيع على المواضيع */
+/* فحص تكرار المعلومة: لكل سؤال بصمة (ما يسأل عنه، وما يظهر للطالب، وكلماته المهمة)، وتُقارن الأسئلة مثنى مثنى.
+   بلا ذكاء اصطناعي مدفوع: كل الحساب داخل المنصة على أسئلة الصفحات المحددة نفسها */
+const DUP_STOP = new Set('ما من في على الى عن او ثم هو هي مع كل اي هل كيف عدد عددي اذكر اهم انواع وضح اشرح عرف بين قارن حيث فقط ثلاثا ثلاث اثنين الذي التي هذا هذه يمكن طريق باختصار اكتب مسار خطوات علل ناقش العباره الفرق وظيفه وظائف الاتيه نختار نستخدم يستخدم تستخدم يكون تكون امر الامر الاوامر اوامر اي نريد ذلك كيفيه بخطوات ما اين نجد لا نعم او و ب ل ك به له منه عند عن بعد قبل داخل حاله'.split(' '));
+const dupNorm = t => qiNorm(t).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/([a-z0-9])([\u0600-\u06ff])|([\u0600-\u06ff])([a-z0-9])/g, '$1$3 $2$4');
+const dupToks = t => dupNorm(t).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').map(w => /^[a-z0-9]/.test(w) ? w : w.replace(/^(وال|بال|كال|فال|لل|ال)(?=.{3})/, '').replace(/^و(?=ال.{3})/, '')).filter(Boolean);
+/* الكلمات اللاتينية المتتالية في النص: Save As و Extend Volume كل منها مصطلح واحد */
+const dupRuns = t => (qiNorm(t).match(/[A-Za-z][A-Za-z0-9.+]*(?:-[A-Za-z0-9]+)*(?: +[A-Za-z0-9][A-Za-z0-9.+]*(?:-[A-Za-z0-9]+)*)*/g) || []).map(r => dupToks(r).join(' ')).filter(r => r && !DUP_GEN.test(r));
+/* أسماء البرامج وأزرار التنقل ليست معلومة يُسأل عنها */
+const DUP_GEN = /^(ms|microsoft|microsoft office|office|windows|the|in|of|and|or|mb|kb|gb|ok|yes|no|next|finish|cancel|start|home|file|this pc|pc|ms word|word|ms excel|excel|ms powerpoint|powerpoint|ms publisher|publisher|ms access|access|internet|google)$/;
+/* Shrink و Shrink Volume أمر واحد؛ أما New و New Slide فأمران مختلفان */
+const DUP_TAIL = /^(volume|command|tab|group|menu|bar|button|icon|key)$/;
+const dupAns = q => q.ty === 'mc' ? String((q.ch || [])[q.c] ?? '') : q.ty === 'tf' ? '' : String(q.a || '');
+/* ما يقرؤه الطالب ويدل على الجواب: نص السؤال، وللاختيار الجواب الصحيح فقط (البدائل الخاطئة لا تكشف شيئاً) */
+const dupSeen = q => q.t + (q.ty === 'mc' ? ' ' + String((q.ch || [])[q.c] ?? '') : '');
+/* ما يسأل عنه السؤال: جواب الاختيار والفراغ، ومصطلح التعريف، والمصطلحات المذكورة في «قارن» و«ما وظيفة» */
+function dupKeys(q) {
+  const one = s => { const L = dupRuns(s), ar = dupToks(String(s).replace(/[A-Za-z][A-Za-z0-9 .+\-]*/g, ' ')).filter(w => !DUP_STOP.has(w)); return ar.length ? L.concat(ar.join(' ')) : L; };
+  if (q.ty === 'mc' || q.ty === 'fill') return one(dupAns(q));
+  if (q.ty === 'def' || q.ty === 'match') return one(q.t);
+  if (q.ty === 'cmp' || q.ty === 'func') return dupRuns(q.t);
+  return [];
+}
+/* بصمات أسئلة المجموعة (أسئلة الصفحات المحددة): ندرة كل كلمة ومصطلح فيها */
+function dupIndex(pool) {
+  const F = new Map(), df = new Map(), add = s => s.forEach(w => df.set(w, (df.get(w) || 0) + 1));
+  const tk = s => ' ' + dupToks(s).join(' ') + ' ';
+  const fp = q => { const sT = tk(dupSeen(q)), aT = tk(dupAns(q)), W = new Set((sT + aT).split(' ').filter(w => w && !DUP_STOP.has(w))); return { q, tT: tk(q.t), sT, aT, W, rS: dupRuns(dupSeen(q)), rA: dupRuns(dupAns(q)), keys: [...new Set(dupKeys(q))] }; };
+  pool.forEach(q => { const f = fp(q); F.set(q.id, f); add(f.W); add([...new Set(f.rS.concat(f.rA))].map(r => '#' + r)); });
+  const N = Math.max(1, pool.length), idf = w => Math.log((N + 1) / ((df.get(w) || 0) + 1));
+  // مصطلح نادر = يكشف الجواب إن ظهر في سؤال آخر؛ الكلمات الشائعة في هذه الصفحات (مثل Home أو «الشريحة») لا تُحسب
+  // مصطلح نادر = يكشف الجواب إن ظهر في سؤال آخر؛ الكلمات والعبارات الشائعة في هذه الصفحات (Home، «نظام التشغيل») لا تُحسب
+  const pdf = new Map(), lat = k => /^[a-z0-9]/.test(k);
+  const kdf = k => { if (lat(k)) return df.get('#' + k) || 0; if (!k.includes(' ')) return df.get(k) || 0; if (!pdf.has(k)) { let n = 0; F.forEach(f => { if ((f.sT + f.aT).includes(' ' + k + ' ')) n++; }); pdf.set(k, n); } return pdf.get(k); };
+  const rare = k => k.length > 2 && kdf(k) <= Math.max(lat(k) ? 3 : 2, N * (lat(k) ? 0.04 : 0.02));
+  // كلمة عربية واحدة (مثل «خمسة») تُحسب فقط إن اشترك السؤالان في كلمتين مهمتين أخريين على الأقل
+  const ctx = (X, Y, k) => { if (lat(k) || k.includes(' ')) return true; let n = 0; X.W.forEach(w => { if (w !== k && Y.W.has(w) && idf(w) > 1.5) n++; }); return n >= 2; };
+  // المصطلح اللاتيني يُطابق مصطلحاً كاملاً أو بداية مصطلح أطول (Shrink ← Shrink Volume)، لا كلمة في وسطه
+  const has = (s, R, k) => /^[a-z0-9]/.test(k) ? R.some(r => r === k || (r.startsWith(k + ' ') && DUP_TAIL.test(r.slice(k.length + 1)))) : s.includes(' ' + k + ' ');
+  const wsum = S => { let s = 0; S.forEach(w => { s += idf(w); }); return s; };
+  return {
+    fp(q) { let f = F.get(q.id); if (!f || f.q.t !== q.t) { f = fp(q); } return f; },
+    /* k: 3 = السؤال نفسه، 2 = جواب أحدهما (who) مكتوب في نص الآخر، 1 = نفس المعلومة (term = المصطلح المشترك، أو صياغة متقاربة جداً)؛ cross = بين نموذجين */
+    clash(a, b, cross) {
+      if (a.id === b.id) return { k: 3 };
+      const A = this.fp(a), B = this.fp(b);
+      if (!cross) {
+        for (const [X, Y] of [[A, B], [B, A]]) for (const k of X.keys) if (rare(k) && has(Y.sT, Y.rS, k) && !has(X.tT, dupRuns(X.q.t), k) && ctx(X, Y, k)) return { k: X.q.ty === 'mc' ? 1 : 2, term: dupShow(X, k), who: X.q.id };
+      }
+      let c = 0; A.W.forEach(w => { if (B.W.has(w)) c += idf(w); });
+      const sa = wsum(A.W), sb = wsum(B.W), lo = Math.min(sa, sb), sim = lo > 0 ? c / lo : 0, jac = c / Math.max(1e-9, sa + sb - c);
+      if (jac >= (cross ? 0.55 : 0.4) || (!cross && sim >= 0.7 && lo >= 8)) return { k: 1, sim: +jac.toFixed(2) };
+      if (!cross) for (const [X, Y] of [[A, B], [B, A]]) for (const k of X.keys) if (rare(k) && has(Y.aT, Y.rA, k) && ctx(X, Y, k) && (Y.aT.length > X.aT.length + 20 || Y.q.ty !== X.q.ty)) return { k: 1, term: dupShow(X, k) };
+      return null;
+    }
+  };
+}
+/* المصطلح كما كُتب في السؤال (لا بحروف صغيرة) */
+const dupShow = (X, k) => { if (!/^[a-z0-9]/.test(k)) return ppCut(String(X.q.ty === 'def' || X.q.ty === 'match' ? X.q.t : dupAns(X.q)).replace(/[A-Za-z][A-Za-z0-9 .+\-]*|[()]/g, ' '), 30).trim(); const src = dupSeen(X.q) + '\n' + dupAns(X.q), L = qiNorm(src).match(/[A-Za-z][A-Za-z0-9 .+\-]*/g) || []; return (L.map(r => r.trim()).find(r => dupToks(r).join(' ') === k)) || k; };
+const ppCut = (t, n = 40) => { t = qiNorm(t).replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 function ppPicker(d, pool, quota) {
-  const W = new Map(pool.map(q => [q.id, ppWords(q.t + (q.ty === 'mc' ? ' ' + q.ch[q.c] : ''))])), hist = {}, used = new Map(), prev = new Set(), other = {}; let inF, near, perG, perT;
+  const W = new Map(pool.map(q => [q.id, ppWords(q.t + (q.ty === 'mc' ? ' ' + q.ch[q.c] : ''))])), hist = {}, used = new Map(), prev = new Set(), other = {}; let inF, near, perG, perT, dup;
+  // تكرار المعلومة: dup = ما يكشف جواب سؤال في النموذج نفسه (2) أو يكرر معلومته (1)؛ xdup = معلومة موجودة في نموذج آخر
+  const X = dupIndex(pool), xdup = {}, clashMark = (it, F) => pool.forEach(q => { if (q.id === it.id || (F ? dup[q.id] === 2 : xdup[q.id])) return; const r = X.clash(it, q, !F); if (r) { if (F) dup[q.id] = Math.max(dup[q.id] || 0, r.k); else xdup[q.id] = 1; } });
   const use1 = id => used.set(id, (used.get(id) || 0) + 1);
   (d.papers || []).forEach(p => new Set(ppItems(p).map(i => i.id)).forEach(id => { hist[id] = (hist[id] || 0) + 1; }));
   const mark = (id, w, F) => pool.forEach(q => { if (q.id === id) return; const s = ppSim(w, W.get(q.id)); if (F && s >= 0.5) near[q.id] = Math.max(near[q.id] || 0, s); if (s >= 0.75) other[q.id] = 1; });
-  const score = q => (used.get(q.id) || 0) * 1e6 + (prev.has(q.id) ? 5e5 : 0) + (near[q.id] || 0) * 1e4 + (other[q.id] && !near[q.id] ? 1e3 : 0) + (hist[q.id] || 0) * 20 + (perG[q.g] || 0);
+  const score = q => (dup[q.id] === 2 ? 4e6 : dup[q.id] ? 2e6 : 0) + (used.get(q.id) || 0) * 1e6 + (prev.has(q.id) ? 5e5 : 0) + (xdup[q.id] ? 2e5 : 0) + (near[q.id] || 0) * 1e4 + (other[q.id] && !near[q.id] ? 1e3 : 0) + (hist[q.id] || 0) * 20 + (perG[q.g] || 0);
   return {
-    form() { inF = new Set(); near = {}; perG = {}; perT = {}; },
-    seed(it, F) { const w = ppWords(it.t); if (F) inF.add(it.id); else use1(it.id); mark(it.id, w, F); },
+    form() { inF = new Set(); near = {}; perG = {}; perT = {}; dup = {}; },
+    seed(it, F) { const w = ppWords(it.t); if (F) inF.add(it.id); else use1(it.id); mark(it.id, w, F); clashMark(it, F); },
     // النسخة السابقة من النموذج نفسه عند «توليد من جديد»: تُتجنّب بعد أسئلة النماذج الأخرى
     prev(it) { prev.add(it.id); },
     take(type, filt) {
       const c = ppShuf(pool.filter(q => ppFits(type, q.ty) && !inF.has(q.id) && (!quota || (perT[q.ty] || 0) < quota[q.ty]) && (!filt || filt(q)))).map(q => [score(q), q]).sort((a, b) => a[0] - b[0])[0]; if (!c) return null;
-      const q = c[1]; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); return q;
+      const q = c[1]; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); clashMark(q, true); return q;
     },
     // سؤال اختاره المدرّس بنفسه: يُحجز في النموذج فلا يأخذه فرع آخر
-    hold(q) { if (inF.has(q.id)) return; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); },
+    hold(q) { if (inF.has(q.id)) return; inF.add(q.id); perG[q.g] = (perG[q.g] || 0) + 1; perT[q.ty] = (perT[q.ty] || 0) + 1; mark(q.id, W.get(q.id), true); clashMark(q, true); },
     // بديل صح/خطأ بجواب مختلف: لم يُستعمل ولا يشبه غيره
-    alt(c0) { return pool.find(q => q.ty === 'tf' && q.c !== c0 && !inF.has(q.id) && !used.get(q.id) && !prev.has(q.id) && !near[q.id]); },
-    end(items) { items.forEach(i => use1(i.id)); }
+    alt(c0) { return pool.find(q => q.ty === 'tf' && q.c !== c0 && !inF.has(q.id) && !used.get(q.id) && !prev.has(q.id) && !near[q.id] && !dup[q.id]); },
+    end(items) { items.forEach(i => { use1(i.id); clashMark(i, false); }); }
   };
 }
 /* أسماء النماذج: حتى 10 نماذج */
@@ -5875,7 +5937,7 @@ function ppDoc(d, p, fi, ans, ed, dz, mode) {
    20 قالباً جاهزاً في الكود (لا تُعدَّل)، وقوالب المدرّس في d.paperDesigns والمحذوف منها في d.paperDesignsTrash.
    الورقة تحفظ p.dz = رقم القالب و p.dzS = نسخة منه تُستعمل إن حُذف القالب. ورقة بلا p.dz = «الرسمي الكلاسيكي» (الشكل القديم نفسه). d.paperDesign = آخر قالب اختاره المدرّس. */
 const DZ_Z = { t: 'أعلى الورقة', r: 'يمين الترويسة', c: 'وسط الترويسة', l: 'يسار الترويسة', i: 'بيانات الطالب', n: 'الملاحظة', e: 'بعد الأسئلة', f: 'التوقيع' };
-const DZ_PH = ['المدرسة', 'المادة', 'الصف', 'العنوان', 'السنة', 'الوقت', 'النموذج', 'التاريخ', 'الملاحظة', 'الاسم', 'الشعبة', 'فراغ', 'الدرجة', 'المدرس', 'المدير'];
+const DZ_PH = ['المدرسة', 'المادة', 'الصف', 'العنوان', 'الامتحان', 'الدور', 'السنة', 'الوقت', 'النموذج', 'التاريخ', 'الملاحظة', 'الاسم', 'الشعبة', 'فراغ', 'الدرجة', 'المدرس', 'المدير'];
 const DZ_HD = { mc: 'اختر الإجابة الصحيحة من بين الأقواس', mcs: 'ضع دائرة حول الإجابة الصحيحة', tf: 'ضع كلمة (صح) أو (خطأ) أمام العبارات الآتية', fill: 'املأ الفراغات الآتية بما يناسبها', def: 'عرّف ما يأتي', match: 'صل بين العمود (أ) وما يناسبه من العمود (ب)', ess: 'أجب عن ما يأتي' };
 const DZ_HDN = { mc: 'الاختيار (الجواب في الدفتر)', mcs: 'الاختيار (الجواب على الورقة)', tf: 'صح وخطأ', fill: 'الفراغات', def: 'التعاريف', match: 'صل بين', ess: 'الأسئلة المقالية' };
 const DZ_OPT = {
@@ -5893,6 +5955,10 @@ const DZ_OPT = {
 const DZ_COLORS = ['#000000', '#111827', '#334155', '#1e3a8a', '#1d4ed8', '#0369a1', '#0f766e', '#047857', '#14532d', '#6d28d9', '#312e81', '#7f1d1d', '#92400e', '#78350f'];
 const DZ_BASE = { lay: 'tri', fr: 'single', hl: 'line', tt: 'plain', qh: 'plain', qm: 'paren', sep: 'dash', ns: 'shade', ft: 'times', mt: 0, ac: '#000000' };
 const dzL = (z, t, o) => Object.assign({ z, t }, o || {});
+/* رأس الورقة حسب نوع الامتحان (k): الشهري = اسم الامتحان واسم الطالب والصف والشعبة والدرجة؛
+   نصف السنة والنهائي = الإدارة والمدرسة يميناً، الامتحان والسنة والدور في الوسط، الصف والمادة والوقت يساراً */
+const DZ_HK = () => [dzL('c', '{الامتحان}', { b: 1, k: 'm' }), dzL('c', '{النموذج}', { k: 'm' }), dzL('i', 'اسم الطالب / {الاسم}    الصف / {الصف}    الشعبة / {الشعبة}', { k: 'm' }), dzL('i', 'الدرجة / {فراغ} من {الدرجة}', { k: 'm' }),
+  dzL('r', 'إدارة', { k: 'y' }), dzL('r', '{المدرسة}', { k: 'y' }), dzL('c', '{الامتحان}', { b: 1, k: 'y' }), dzL('c', 'السنة الدراسية {السنة}', { k: 'y' }), dzL('c', '{الدور}', { k: 'y' }), dzL('l', 'الصف / {الصف}', { k: 'y' }), dzL('l', 'المادة / {المادة}', { k: 'y' }), dzL('l', 'الوقت / {الوقت}', { k: 'y' }), dzL('i', 'اسم الطالب / {الاسم}  الشعبة / {الشعبة}  الدرجة / {فراغ} من {الدرجة}', { k: 'y' })];
 const DZ_CL = () => [dzL('r', 'إدارة / {المدرسة}'), dzL('r', 'المادة / {المادة}'), dzL('r', 'الصف / {الصف}'), dzL('c', 'بسم الله الرحمن الرحيم'), dzL('c', '{العنوان}', { b: 1 }), dzL('c', 'للسنة الدراسية {السنة}'), dzL('l', 'الوقت / {الوقت}'), dzL('l', '{النموذج}'), dzL('l', 'التاريخ / {التاريخ}')];
 const DZ_IN = () => [dzL('i', 'اسم الطالب / {الاسم}  الشعبة / {الشعبة}  الدرجة / {فراغ} من {الدرجة}'), dzL('n', 'ملاحظة / {الملاحظة}')];
 const DZ_SG = () => [dzL('f', 'مدرس المادة'), dzL('f', '{المدرس}')];
@@ -5918,13 +5984,13 @@ const DZ_LIST = [
   ['teal', 'النخبة', { lay: 'band', fr: 'ornate', tt: 'ribbon', qh: 'badge', ns: 'accent', ft: 'cairo', ac: '#0f766e' }, () => [...DZ_CL(), ...DZ_IN(), ...DZ_SG()]],
   ['iraq', 'التقليدي العراقي', { fr: 'double', hl: 'double', tt: 'under', ft: 'simp', ac: '#14532d' }, () => [dzL('r', 'جمهورية العراق'), dzL('r', 'وزارة التربية'), dzL('r', 'المديرية العامة للتربية'), dzL('r', '{المدرسة}'), dzL('c', 'بسم الله الرحمن الرحيم'), dzL('c', '{العنوان}', { b: 1 }), dzL('c', 'للعام الدراسي {السنة}'), dzL('l', 'المادة / {المادة}'), dzL('l', 'الصف / {الصف}'), dzL('l', 'الزمن / {الوقت}'), dzL('l', '{النموذج}'), ...DZ_IN(), dzL('e', 'انتهت الأسئلة، مع تمنياتنا لكم بالنجاح والتوفيق'), ...DZ_SG()]],
   ['royal', 'الفاخر المزخرف', { fr: 'ornate', hl: 'double', tt: 'ribbon', qh: 'box', ns: 'accent', ft: 'simp', ac: '#78350f' }, () => [...DZ_CL(), ...DZ_IN(), dzL('e', 'مع أطيب التمنيات بالنجاح'), ...DZ_SG()]]
-].map(([id, name, o, ln]) => Object.assign({ id, name, bi: 1 }, DZ_BASE, o, { lines: ln(), hd: {} }));
+].map(([id, name, o, ln]) => Object.assign({ id, name, bi: 1 }, DZ_BASE, o, { lines: [...DZ_HK(), ...ln().filter(l => 'nef'.includes(l.z))], hd: {} }));
 const dzHex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#000000';
 const dzMix = (c, w) => { c = dzHex(c); const n = i => parseInt(c.slice(i, i + 2), 16); return '#' + [1, 3, 5].map(i => Math.round(n(i) + (255 - n(i)) * w).toString(16).padStart(2, '0')).join(''); };
 /* قالب كامل بقيم صحيحة: ما لا يُعرف يرجع للأصل */
 function dzNorm(x) {
   const z = Object.assign({}, DZ_BASE, x); Object.keys(DZ_OPT).forEach(k => { if (!(String(z[k]) in DZ_OPT[k][1])) z[k] = DZ_BASE[k]; });
-  z.mt = +z.mt ? 1 : 0; z.ac = dzHex(z.ac); z.lines = (Array.isArray(x.lines) ? x.lines : []).filter(l => l && DZ_Z[l.z]).map(l => ({ z: l.z, t: String(l.t || ''), b: l.b ? 1 : 0, s: +l.s || 100, a: l.a || '' }));
+  z.mt = +z.mt ? 1 : 0; z.ac = dzHex(z.ac); z.lines = (Array.isArray(x.lines) ? x.lines : []).filter(l => l && DZ_Z[l.z]).map(l => Object.assign({ z: l.z, t: String(l.t || ''), b: l.b ? 1 : 0, s: +l.s || 100, a: l.a || '' }, l.k === 'm' || l.k === 'y' ? { k: l.k } : {}));
   z.hd = Object.assign({}, x.hd || {}); return z;
 }
 const dzMine = d => d.paperDesigns || [];
@@ -5939,11 +6005,19 @@ const dzSome = (t, some, only) => { const e = esc(t); return !some ? e : / ما 
 /* الصفحة كاملة بإطارها ولون قالبها: للمعاينة والطباعة والمصغّرات */
 function ppPage(d, p, fi, ans, ed, dz, mode, cls) { dz = dz || dzOf(d, p); return `<div class="print-doc paper ${dzCls(dz)}${p && p.ql === 'c' ? ' ql-c' : ''}${mode === 'dz' ? ' dzE' : ''}${cls ? ' ' + cls : ''}" data-dz="${esc(dz.id || '')}"${p && p.two && p.sheet && !ans ? ' data-two="1"' : ''} style="${dzSty(dz)}">${ppDoc(d, p, fi, ans, ed, dz, mode)}</div>`; }
 /* رأس الورقة وتذييلها من أسطر القالب. E = المحرر: كل سطر قابل للسحب، والمناطق الفارغة ظاهرة */
+/* نوع رأس الورقة: m = شهري، y = نصف السنة والنهائي */
+const dzKind = p => p && (p.kind === 'mid' || p.kind === 'fin') ? 'y' : 'm';
+/* الدور في رأس نصف السنة والنهائي: اسم النموذج إن كان «الدور …»، وإلا الدور الأول ومعه اسم النموذج */
+const ppRound = (p, f) => { const n = String((f && f.name) || '').trim(); return /^(الدور|احتياط)/.test(n) ? esc(n) : 'الدور الأول' + (p.forms && p.forms.length > 1 && n ? ' — ' + esc(n) : ''); };
 function dzParts(d, p, f, ans, sh, dz, E, note, total) {
-  const V = { 'المدرسة': esc(d.schoolName || PRINT_INFO.school), 'المادة': 'الحاسوب', 'الصف': esc(p.stage), 'العنوان': (ans ? 'الأجوبة النموذجية — ' : '') + esc(p.title), 'السنة': esc(p.year), 'الوقت': esc(p.time), 'النموذج': esc(f.name || ''), 'التاريخ': '&nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;', 'الملاحظة': note, 'الاسم': '...................................................', 'الشعبة': '............', 'فراغ': '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)', 'الدرجة': total, 'المدرس': esc((state.teacher || {}).name || PRINT_INFO.teacher), 'المدير': esc(d.principalName || PRINT_INFO.principal) };
+  const K = dzKind(p), pre = ans ? 'الأجوبة النموذجية — ' : '', sch = esc(d.schoolName || PRINT_INFO.school);
+  const V = { 'المدرسة': sch, 'المادة': 'الحاسوب', 'الصف': esc(p.stage), 'العنوان': pre + esc(p.title), 'الامتحان': pre + esc(String(p.title || '').replace(/^أسئلة\s+/, '')), 'الدور': ppRound(p, f), 'السنة': esc(p.year), 'الوقت': esc(p.time), 'النموذج': esc(f.name || ''), 'التاريخ': '&nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;', 'الملاحظة': note, 'الاسم': '...................................................', 'الشعبة': '............', 'فراغ': '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)', 'الدرجة': total, 'المدرس': esc((state.teacher || {}).name || PRINT_INFO.teacher), 'المدير': esc(d.principalName || PRINT_INFO.principal) };
   const sel = E && state.dz ? state.dz.sel : -1, Z = {}; Object.keys(DZ_Z).forEach(k => { Z[k] = []; });
   dz.lines.forEach((ln, i) => {
-    let drop = false, h = esc(ln.t).replace(/ {2,}/g, s => ' ' + '&nbsp; '.repeat(s.length - 1)).replace(/\{([^{}]+)\}/g, (a, k) => { if (!(k in V)) return a; if (k === 'النموذج' && !V[k]) drop = true; return V[k]; });
+    if (ln.k && ln.k !== K) return;
+    // في يمين الترويسة: «للبنين» في سطر تحت اسم المدرسة
+    const Vz = ln.z === 'r' ? Object.assign({}, V, { 'المدرسة': sch.replace(/\s+(للبنين|للبنات)\s*$/, '<br>$1') }) : V;
+    let drop = false, h = esc(ln.t).replace(/ {2,}/g, s => ' ' + '&nbsp; '.repeat(s.length - 1)).replace(/\{([^{}]+)\}/g, (a, k) => { if (!(k in Vz)) return a; if (k === 'النموذج' && !Vz[k]) drop = true; return Vz[k]; });
     if (drop && !E) return; if (drop) h = '<span class="dz-emp">{النموذج}: يظهر عند تعدد النماذج</span>';
     if (!h.trim()) h = E ? '<span class="dz-emp">سطر فارغ</span>' : '&nbsp;';
     const st = (ln.s && ln.s !== 100 ? `font-size:${ln.s}%;` : '') + (ln.a ? `text-align:${{ r: 'right', c: 'center', l: 'left' }[ln.a]};` : '');
@@ -5953,7 +6027,8 @@ function dzParts(d, p, f, ans, sh, dz, E, note, total) {
   const inl = (z, sep) => Z[z].map(x => `<span class="${x.c}"${x.a}>${x.h}</span>`).join(sep) + emp(z), blk = (z, tag) => Z[z].map(x => `<${tag} class="${x.c}"${x.a}>${x.h}</${tag}>`).join('') + emp(z);
   const top = (Z.t.length || E ? `<div class="pt"${zA('t')}>${blk('t', 'div')}</div>` : '') + (Z.r.length + Z.c.length + Z.l.length || E ? `<table class="ph" dir="rtl"><tr><td class="r"${zA('r')}>${inl('r', '<br>')}</td><td class="c"${zA('c')}>${inl('c', '<br>')}</td><td class="l"${zA('l')}>${inl('l', '<br>')}</td></tr></table>` : '');
   const mt = sh && dz.mt ? `<table class="pmt"><tr><th>رقم السؤال</th>${f.qs.map((_, i) => `<th>س${i + 1}</th>`).join('')}<th>المجموع</th></tr><tr><td>الدرجة</td>${f.qs.map(() => '<td></td>').join('')}<td></td></tr></table>` : '';
-  const info = sh ? (Z.i.length || E ? `<div class="pmz"${zA('i')}>${Z.i.map(x => `<div class="pm ${x.c}"${x.a}>${x.h}</div>`).join('') + emp('i')}</div>` : '') + mt : E ? `<div class="pmz"${zA('i')}><span class="dz-emp">بيانات الطالب تظهر عند «الجواب على الورقة»</span></div>` : '';
+  // الشهري: اسم الطالب والصف والشعبة والدرجة في الرأس دائماً
+  const info = sh || (K === 'm' && Z.i.length) ? (Z.i.length || E ? `<div class="pmz"${zA('i')}>${Z.i.map(x => `<div class="pm ${x.c}"${x.a}>${x.h}</div>`).join('') + emp('i')}</div>` : '') + mt : E ? `<div class="pmz"${zA('i')}><span class="dz-emp">بيانات الطالب تظهر عند «الجواب على الورقة»</span></div>` : '';
   const nt = Z.n.length || E ? `<div class="pn"${zA('n')}>${inl('n', '<br>')}</div>` : '';
   const end = (Z.e.length || E ? `<div class="pe"${zA('e')}>${blk('e', 'div')}</div>` : '') + (Z.f.length || E ? `<div class="pf${sh ? ' one' : ''}"${zA('f')}>${inl('f', sh ? ' / ' : '<br>')}</div>` : '');
   return { head: top + info + nt, end };
@@ -6067,11 +6142,12 @@ function dzRestore(src) { const d = DB.load(), T = d.paperDesignsTrash || [], ha
 /* فتح المحرر على نسخة من القالب. لا يُحفظ شيء حتى يضغط المدرّس «حفظ» */
 function dzEdit(id, src) {
   const d = DB.load(), z = dzGet(d, id) || dzCur(src), own = dzMine(d).some(x => x.id === z.id), p = src === 'paper' ? (d.papers || []).find(x => x.id === state.paperId) : null;
-  state.dz = { z: ppClone(z), id: own ? z.id : '', src, sel: -1, sh: p ? !!p.sheet : true, op: { g: 1, l: 1, h: 0 } };
+  state.dz = { z: ppClone(z), id: own ? z.id : '', src, sel: -1, sh: p ? !!p.sheet : true, op: { g: 1, l: 1, h: 0 }, k: p ? dzKind(p) : src === 'new' && state.pp ? dzKind(state.pp) : 'm' };
   if (!own) state.dz.z.name = z.name + ' — نسختي';
   closeModal(); if (!state.dzG) state.dzG = { src, sel: z.id }; else state.dzG.src = src; setSection('paperDz'); window.scrollTo(0, 0);
 }
 function dzClose() { state.dz = null; render(); }
+function dzK(k) { state.dz.k = k; state.dz.sel = -1; const v = $('.dzs-k'); if (v) [...v.children].forEach((b, i) => b.classList.toggle('on', (k === 'y') === !!i)); dzDraw(); }
 function dzEditor(d) {
   const S = state.dz;
   return `<div class="dzs dzs-ed${panOff(dzOffKey) ? ' off' : ''}" id="dzs"><div id="dz-root" class="dzs-root">
@@ -6079,6 +6155,7 @@ function dzEditor(d) {
       <div class="dzs-hd"><button class="btn btn-sm btn-ghost" onclick="dzClose()">${ico('back')} رجوع إلى القوالب</button></div>
       <p class="hint" style="margin:0 0 8px">عدّل نص أي سطر، واسحبه من المقبض ⋮⋮ أو من الورقة إلى أي مكان، ثم احفظه.</p>
       <div class="gb-seg dzs-ans" role="group" aria-label="مكان الجواب في المعاينة"><button class="${S.sh ? 'on' : ''}" onclick="state.dz.sh=true;dzDraw()">الجواب على الورقة</button><button class="${S.sh ? '' : 'on'}" onclick="state.dz.sh=false;dzDraw()">في الدفتر</button></div>
+      ${S.z.lines.some(l => l.k) ? `<div class="gb-seg dzs-k" role="group" aria-label="رأس أي امتحان"${S.src === 'paper' ? ' hidden' : ''}><button class="${S.k !== 'y' ? 'on' : ''}" onclick="dzK('m')">رأس الشهري</button><button class="${S.k === 'y' ? 'on' : ''}" onclick="dzK('y')">رأس نصف السنة والنهائي</button></div>` : ''}
       <div id="dz-panel">${dzPanel(d)}</div></aside>
     <section class="dzs-stage" id="dzs-stage"><button class="dzs-tog" onclick="panTog(dzOffKey,'dzs')" title="إظهار أدوات التعديل أو طيّها" aria-label="إظهار أدوات التعديل أو طيّها">${ico('sidebar')}</button><div class="dzs-pw" id="dz-pv"></div>${pvBar()}</section></div></div>`;
 }
@@ -6088,7 +6165,7 @@ function dzPanel(d) {
   const row = i => { const ln = L[i], blk = ['t', 'i', 'n', 'e'].includes(ln.z);
     return `<div class="dz-row${i === S.sel ? ' dz-on' : ''}" data-li="${i}"><span class="dz-h" onpointerdown="dzDown(event,${i})" title="اسحب لتحريك السطر" aria-hidden="true">⋮⋮</span><input value="${esc(ln.t)}" placeholder="سطر فارغ" aria-label="نص السطر" onfocus="dzSel(${i},1)" oninput="dzTxt(${i},this.value)">
       <span class="dz-ctl"><button class="dz-mini${ln.b ? ' on' : ''}" title="خط عريض" aria-label="خط عريض" onclick="dzTog(${i})"><b>B</b></button><select class="dz-sz" title="حجم الخط" aria-label="حجم الخط" onchange="dzSet(${i},'s',+this.value)">${[80, 90, 100, 115, 130, 150].map(s => `<option value="${s}" ${(ln.s || 100) === s ? 'selected' : ''}>${s}%</option>`).join('')}</select>${blk ? `<select class="dz-sz" title="المحاذاة" aria-label="المحاذاة" onchange="dzSet(${i},'a',this.value)">${[['', 'تلقائي'], ['r', 'يمين'], ['c', 'وسط'], ['l', 'يسار']].map(([v, l]) => `<option value="${v}" ${(ln.a || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}<button class="dz-mini" title="تحريك للأعلى" aria-label="تحريك للأعلى" onclick="dzMv(${i},-1)">▲</button><button class="dz-mini" title="تحريك للأسفل" aria-label="تحريك للأسفل" onclick="dzMv(${i},1)">▼</button><button class="icon-btn del" title="حذف السطر" aria-label="حذف السطر" onclick="dzRm(${i})">${ico('trash')}</button></span></div>`; };
-  const zone = k => `<div class="dz-z" data-z="${k}"><div class="dz-zh"><span>${DZ_Z[k]}${k === 'i' ? ' <small class="text-muted">(عند الجواب على الورقة)</small>' : ''}</span><button class="btn btn-sm btn-ghost" onclick="dzAdd('${k}')">${ico('plus')} سطر</button></div>${L.map((ln, i) => ln.z === k ? row(i) : '').join('') || '<div class="dz-none">اسحب سطراً إلى هنا</div>'}</div>`;
+  const zone = k => `<div class="dz-z" data-z="${k}"><div class="dz-zh"><span>${DZ_Z[k]}${k === 'i' ? ` <small class="text-muted">(${(S.k || 'm') === 'm' && L.some(l => l.k) ? 'تظهر دائماً في الشهري' : 'عند الجواب على الورقة'})</small>` : ''}</span><button class="btn btn-sm btn-ghost" onclick="dzAdd('${k}')">${ico('plus')} سطر</button></div>${L.map((ln, i) => ln.z === k && (!ln.k || ln.k === (S.k || 'm')) ? row(i) : '').join('') || '<div class="dz-none">اسحب سطراً إلى هنا</div>'}</div>`;
   return `<div>
     <div class="field"><label>اسم القالب</label><input value="${esc(z.name)}" oninput="state.dz.z.name=this.value" aria-label="اسم القالب"></div>
     <div class="row wrap" style="gap:8px;margin-bottom:12px">${S.id ? `<button class="btn btn-primary" onclick="dzSave(false)">${ico('check')} حفظ التعديلات</button><button class="btn btn-secondary" onclick="dzSave(true)">${ico('copy')} حفظ باسم جديد</button>` : `<button class="btn btn-primary" onclick="dzSave(true)">${ico('check')} حفظ باسم جديد</button>`}<button class="btn btn-ghost" onclick="dzClose()">إلغاء</button></div>
@@ -6106,7 +6183,7 @@ function dzPanel(d) {
 /* المعاينة وحدها تُرسم عند الكتابة، فلا يضيع مكان المؤشر */
 function dzPv() {
   const S = state.dz, box = $('#dz-pv'); if (!S || !box) return;
-  const d = DB.load(), P = S.src === 'paper' ? (d.papers || []).find(x => x.id === state.paperId) : null, p = Object.assign({}, P || dzSample(), { sheet: S.sh }), z = dzNorm(S.z);
+  const d = DB.load(), P = S.src === 'paper' ? (d.papers || []).find(x => x.id === state.paperId) : null, p = Object.assign({}, P || dzSample(), { sheet: S.sh }, P || S.k !== 'y' ? {} : { kind: 'fin', title: 'أسئلة الامتحان النهائي', time: 'ساعتان', forms: [Object.assign({}, dzSample().forms[0], { name: 'الدور الأول' })] }), z = dzNorm(S.z);
   const st = box.scrollTop, sl = box.scrollLeft; box.innerHTML = `<div class="dzs-pb">${ppPage(d, p, P ? Math.min(state.paperF || 0, P.forms.length - 1) : 0, false, false, z, 'dz')}</div>`;
   dzFit($('#dzs-stage'), box, 0); box.scrollTop = st; box.scrollLeft = sl;
 }
@@ -6119,7 +6196,7 @@ function dzTxt(i, v) { state.dz.z.lines[i].t = v; dzPv(); }
 function dzSet(i, k, v) { state.dz.z.lines[i][k] = v; dzPv(); }
 function dzTog(i) { const l = state.dz.z.lines[i]; l.b = l.b ? 0 : 1; state.dz.sel = i; dzDraw(); }
 function dzRm(i) { state.dz.z.lines.splice(i, 1); state.dz.sel = -1; dzDraw(); }
-function dzAdd(z) { const L = state.dz.z.lines; let j = -1; L.forEach((x, k) => { if (x.z === z) j = k; }); const at = j < 0 ? L.length : j + 1; L.splice(at, 0, { z, t: '' }); state.dz.sel = at; dzDraw(); dzSel(at); }
+function dzAdd(z) { const L = state.dz.z.lines; let j = -1; L.forEach((x, k) => { if (x.z === z) j = k; }); const at = j < 0 ? L.length : j + 1; L.splice(at, 0, Object.assign({ z, t: '' }, 'trcli'.includes(z) && L.some(l => l.k) ? { k: state.dz.k || 'm' } : {})); state.dz.sel = at; dzDraw(); dzSel(at); }
 function dzOpt(k, v, full) { state.dz.z[k] = k === 'mt' ? +v : v; if (full) dzDraw(); else dzPv(); }
 function dzHd(k, v) { state.dz.z.hd = Object.assign({}, state.dz.z.hd, { [k]: v }); dzPv(); }
 function dzIns(t) {
@@ -6294,8 +6371,53 @@ function ppOpts(d, p, f, a, n, rep, miss) {
     <h4>شكل الأسئلة</h4><div class="seg"><button class="${p.ql === 'c' ? 'on' : ''}" onclick="ppQl(true)">مرتبة</button><button class="${p.ql === 'c' ? '' : 'on'}" onclick="ppQl(false)">مضغوطة</button></div>
     <h4>القالب</h4><button class="btn btn-sm btn-secondary" onclick="dzPick('paper')">${ico('palette')} ${esc(dzOf(d, p).name)}</button><button class="btn btn-sm btn-ghost" onclick="dzEdit('','paper')">${ico('edit')} تعديل أسطر الرأس</button>
     <h4>كل النماذج</h4><button class="btn btn-sm btn-ghost" onclick="ppRegen()">${ico('refresh')} توليد كل النماذج من جديد</button>
+    <h4>تكرار المعلومة</h4>${(() => { const c = ppDupList(d, p, f).filter(y => !y.cross || y.r.k === 3).length; return `<button class="btn btn-sm ${c ? 'btn-secondary dup-btn' : 'btn-ghost'}" onclick="ppDupShow()">${ico('search')} فحص التكرار${c ? ` <span class="badge badge-amber">${c}</span>` : ''}</button>`; })()}
     <p class="hint">لتبديل سؤال اضغط ⟳ بجانبه في الورقة. النسخة السابقة تبقى في المحذوفة.${a && miss ? ` <span class="text-rose">${miss} سؤال بلا جواب في البنك.</span>` : ''}</p>
     ${n > 1 ? `<p class="hint">${rep ? `تكرر ${rep} سؤال بين النماذج لأن أسئلة هذه الصفحات لا تكفي.` : 'لا يوجد سؤال مكرر بين النماذج.'}</p>` : ''}</aside>`;
+}
+/* فحص التكرار في الورقة: داخل كل نموذج (جواب مكتوب في سؤال آخر، أو نفس المعلومة مرتين)، وبين النماذج (السؤال نفسه أو نفس المعلومة).
+   only = رقم نموذج: أزواجه فقط (للعداد في عمود الخيارات) */
+function ppDupList(d, p, only) {
+  const X = dupIndex(ppPool(d, p.groups || [], p)), L = [], out = [];
+  p.forms.forEach((f, fi) => f.qs.forEach((q, qi) => q.parts.forEach((x, xi) => x.items.forEach((it, ii) => L.push({ it, f: fi, q: qi, x: xi, i: ii, np: q.parts.length })))));
+  for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+    const A = L[a], B = L[b], cross = A.f !== B.f; if (only != null && A.f !== only && B.f !== only) continue;
+    const r = X.clash(A.it, B.it, cross); if (r) out.push({ A, B, r, cross });
+  }
+  return out.sort((x, y) => x.cross - y.cross || y.r.k - x.r.k);
+}
+const ppDupLab = (p, c) => (p.forms.length > 1 ? (p.forms[c.f].name || 'نموذج') + ' · ' : '') + 'س' + (c.q + 1) + (c.np > 1 ? ' ' + ['أ', 'ب', 'ج', 'د', 'هـ', 'و'][c.x] : '') + ' · ' + (c.i + 1);
+function ppDupWhy(p, c) {
+  const r = c.r, T = t => `«<bdi>${esc(t)}</bdi>»`, lab = x => `<bdi>${esc(ppDupLab(p, x))}</bdi>`; if (r.k === 3) return 'السؤال نفسه في نموذجين';
+  if (r.k === 2) { const [X, Y] = r.who === c.A.it.id ? [c.A, c.B] : [c.B, c.A]; return `${T(r.term)} جواب ${lab(X)}، وهو مكتوب في نص ${lab(Y)}`; }
+  return (r.term ? `السؤالان عن ${T(r.term)}` : 'نفس المعلومة بصياغة ثانية') + (c.cross ? ' في نموذجين' : '');
+}
+function ppDupShow() {
+  const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return;
+  const L = ppDupList(d, p), inF = L.filter(c => !c.cross), tag = k => k === 2 ? '<span class="badge badge-amber">يكشف الجواب</span>' : k === 3 ? '<span class="badge badge-gray">مكرر</span>' : '<span class="badge badge-gray">نفس المعلومة</span>';
+  const row = c => `<div class="dup-it"><div class="dup-why">${tag(c.r.k)} ${ppDupWhy(p, c)}</div>
+    <div class="dup-q"><b><bdi>${esc(ppDupLab(p, c.A))}</bdi></b> <span>${esc(ppCut(c.A.it.t, 110))}</span></div>
+    <div class="dup-q"><b><bdi>${esc(ppDupLab(p, c.B))}</bdi></b> <span>${esc(ppCut(c.B.it.t, 110))}</span><button class="btn btn-sm btn-secondary" onclick="ppDupSwap(${c.B.f},${c.B.q},${c.B.x},${c.B.i})">${ico('refresh')} بدّله</button></div></div>`;
+  const cr = L.filter(c => c.cross);
+  openModal(`<div class="modal dup-modal"><div class="modal-head"><h3>${ico('search')} فحص تكرار المعلومة</h3><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="modal-body">${!L.length ? `<p class="dup-ok">${ico('check')} لا تتكرر أي معلومة في ${p.forms.length > 1 ? 'النماذج' : 'النموذج'}: لا يوجد جواب مكتوب في سؤال آخر، ولا سؤالان عن الشيء نفسه.</p>` : ''}
+      ${inF.length ? `<h4>داخل النموذج (${inF.length})</h4>${inF.map(row).join('')}` : L.length ? `<p class="dup-ok">${ico('check')} لا تتكرر معلومة داخل أي نموذج.</p>` : ''}
+      ${cr.length ? `<h4>بين النماذج (${cr.length})</h4><p class="hint">الطالب يرى نموذجاً واحداً، فهذا أخف، لكن الأفضل أن يختلف كل نموذج عن غيره.</p>${cr.map(row).join('')}` : ''}</div>
+    <div class="modal-foot">${inF.length ? `<button class="btn btn-primary" onclick="ppDupFix()">${ico('refresh')} بدّل المكرر داخل النماذج تلقائياً</button>` : ''}<button class="btn btn-ghost" onclick="closeModal()">إغلاق</button></div></div>`);
+}
+function ppDupSwap(f, q, x, i) { const was = state.paperF; state.paperF = f; if (!ppSwap(q, x, i)) state.paperF = was; ppDupShow(); }
+/* تبديل واحد من كل زوج متكرر داخل النموذج، ثم فحص من جديد (حتى 3 مرات) */
+function ppDupFix() {
+  const was = state.paperF, done = new Set(); let n = 0;
+  for (let round = 0; round < 3; round++) {
+    const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return;
+    const L = ppDupList(d, p).filter(c => !c.cross && !done.has(c.B.f + '.' + c.B.q + '.' + c.B.x + '.' + c.B.i)); if (!L.length) break;
+    const seen = new Set(); L.forEach(c => { const k = c.B.f + '.' + c.B.q + '.' + c.B.x + '.' + c.B.i; if (seen.has(k)) return; seen.add(k); done.add(k); state.paperF = c.B.f; if (ppSwap(c.B.q, c.B.x, c.B.i, true)) n++; });
+  }
+  state.paperF = was; ppPaperRedraw();
+  const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId), left = p ? ppDupList(d, p).filter(c => !c.cross).length : 0;
+  toast(n ? `تم تبديل ${n} ${n > 10 ? 'سؤالاً' : n > 2 ? 'أسئلة' : 'سؤال'}` + (left ? `، وبقي ${left} لأن أسئلة هذه الصفحات لا تكفي` : '، ولا تكرار داخل النماذج الآن') : 'لم أجد بديلاً لا يتكرر في هذه الصفحات', n && !left ? 'success' : 'info');
+  ppDupShow();
 }
 /* تبديل سؤال: تُرسم الورقة وعمود الخيارات في مكانهما فقط، بلا إعادة رسم الصفحة كلها، فلا تومض الورقة ولا يتغير موضعها */
 function ppPaperRedraw() {
@@ -6435,20 +6557,22 @@ function ppRegen() {
     d.papersTrash = (d.papersTrash || []).concat(p); d.papers = d.papers.map(x => x.id === p.id ? n : x); DB.save(d); state.paperId = n.id; render(); toast('ورقة جديدة جاهزة', 'success');
   }, 'توليد');
 }
-function ppSwap(q, x, i) {
-  const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return;
+function ppSwap(q, x, i, quiet) {
+  const d = DB.load(), p = (d.papers || []).find(y => y.id === state.paperId); if (!p) return false;
   // p.sw = الأسئلة التي ظهرت في هذه الورقة ثم بُدّلت: لا تعود حتى تمر كل أسئلة النوع في الصفحات المحددة
   const part = p.forms[state.paperF || 0].qs[q].parts[x], old = part.items[i], pool = ppPool(d, p.groups || [], p), pick = ppPicker(d, pool); pick.form(); p.forms.forEach((f, fi) => ppItems({ forms: [f] }).forEach(y => { if (y !== old) pick.seed(y, fi === (state.paperF || 0)); })); pick.seed(old, true);
   const inP = new Set(ppItems(p).map(y => y.id)), cand = pool.filter(y => ppFits(part.type, y.ty) && !inP.has(y.id)), sw = new Set(p.sw || []);
-  if (!cand.length) { toast(p.p1 || p.p2 ? 'لا توجد أسئلة أخرى من هذا النوع في هذه الصفحات' : 'لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return; }
+  if (!cand.length) { if (!quiet) toast(p.p1 || p.p2 ? 'لا توجد أسئلة أخرى من هذا النوع في هذه الصفحات' : 'لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return false; }
   let again = false; if (cand.every(y => sw.has(y.id))) { cand.forEach(y => sw.delete(y.id)); again = true; }
   sw.forEach(id => pick.prev({ id }));
   const c = pick.take(part.type);
-  if (!c) { toast('لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return; }
+  if (!c) { if (!quiet) toast('لا يوجد سؤال آخر من هذا النوع في المواضيع المحددة', 'error'); return false; }
   sw.add(old.id); p.sw = [...sw].slice(-400);
   part.items[i] = ppSnap(c); DB.save(d);
+  if (quiet) return true;
   if (again) { const n = cand.length + 1; toast(`مرّت كل أسئلة هذا النوع في هذه الورقة (${n} ${n > 10 ? 'سؤالاً' : 'أسئلة'})، فعادت من البداية`, 'info'); }
   ppPaperRedraw(); if (!again) toast(old.ty === c.ty ? 'تم تبديل السؤال' : `تم التبديل بسؤال ${PT[c.ty]}`, 'success');
+  return true;
 }
 function ppPrintDoc(d) {
   const p = (d.papers || []).find(x => x.id === state.paperId); if (!p) return '';
